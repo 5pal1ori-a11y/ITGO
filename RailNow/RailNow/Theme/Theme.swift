@@ -48,11 +48,12 @@ enum Palette {
     static let ink = Color(light: "#191F28", dark: "#F2F3F5")
     static let sub = Color(light: "#6B7684", dark: "#9AA0A8")
     static let faint = Color(light: "#B0B8C1", dark: "#5A5F68")
-    static let accent = Color(light: "#1A6DFF", dark: "#4D8EFF")
-    static let accentSoft = Color(light: "#E8F0FF", dark: "#1A2740")
+    static let accent = Color(light: "#2F7BF6", dark: "#4D8EFF")
+    static let accentSoft = Color(light: "#E8F1FE", dark: "#1A2740")
     static let star = Color(light: "#FFB020", dark: "#FFC043")
     static let brand = [Color(hex: "#0A3BE0"), Color(hex: "#0A6CF5"), Color(hex: "#2FA8FF")]
     static let live = Color(light: "#15A85A", dark: "#2EDB8A")
+    static let track = Color(light: "#E5E8EB", dark: "#2A2C31")   // 고르기 칸의 바탕
     static let night = Color(hex: "#15171B")   // 안내 카드처럼 늘 어두운 면
 
     // 브랜드: 남색 머리 영역과 파랑→하늘 그라데이션

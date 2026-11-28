@@ -465,7 +465,7 @@ struct LinePickerSheet: View {
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "antenna.radiowaves.left.and.right.slash")
                         .font(.system(size: 11))
-                    Text("실시간 미제공 노선")
+                    Text("실시간 위치를 주지 않는 노선이에요")
                 }
                 .font(.pre(13))
                 .foregroundStyle(Palette.sub)

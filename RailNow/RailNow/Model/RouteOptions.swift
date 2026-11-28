@@ -74,6 +74,14 @@ enum RoutePlanner {
             }
         }
 
+        // 가장 빠른 길보다 20분 넘게 더 걸리는 길은 요금이 싸도 추천하지 않는다.
+        let fastestMinutes = list.map(\.totalMinutes).min() ?? 0
+        list.removeAll { $0.totalMinutes > fastestMinutes + 20 }
+        // 걸어서 25분 넘게 가야 하는 역에서 타는 길은 빼되, 그것밖에 없으면 남긴다.
+        if list.contains(where: { $0.walkMinutes <= 25 }) {
+            list.removeAll { $0.walkMinutes > 25 }
+        }
+
         // 다른 길보다 모든 면에서 못한 길은 뺀다(추천 이유가 붙은 길은 남긴다).
         let kept = list.filter { option in
             if !option.tags.isEmpty { return true }

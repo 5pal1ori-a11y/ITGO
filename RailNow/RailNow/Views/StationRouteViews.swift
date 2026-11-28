@@ -162,12 +162,12 @@ private struct ArrivalColumn: View {
                     }
                     .font(.pre(13.5, .bold))
                 } else {
-                    Text("다음 열차 정보 없음")
+                    Text("다음 열차 정보가 없어요")
                         .font(.pre(12.5))
                         .foregroundStyle(Palette.faint)
                 }
             } else {
-                Text("열차 없음")
+                Text("열차가 없어요")
                     .font(.pre(18, .bold))
                     .foregroundStyle(Palette.faint)
                     .padding(.top, 12)
@@ -295,7 +295,7 @@ struct LegView: View {
                     withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("\(leg.hops)개 역 · \(leg.minutes)분")
+                        Text("\(leg.hops)개 역, \(leg.minutes)분 타요")
                             .font(.pre(13, .bold))
                         if leg.hops > 1 {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")
@@ -369,7 +369,7 @@ struct WalkRow: View {
                         .foregroundStyle(Palette.sub)
                         .monospacedDigit()
                 }
-                Text("\(name)역까지 도보 \(minutes)분 · \(distance)")
+                Text("\(name)역까지 \(minutes)분 걸어가요 · \(distance)")
                     .font(.pre(14, .semibold))
                     .foregroundStyle(Palette.accent)
             }
@@ -481,7 +481,7 @@ struct StationStrip: View {
                                 .animation(.easeInOut(duration: 0.6), value: p.row)
                         }
                         if visible.isEmpty {
-                            Text("열차 없음")
+                            Text("지금은 열차가 없어요")
                                 .font(.pre(13))
                                 .foregroundStyle(Palette.faint)
                                 .frame(width: w)

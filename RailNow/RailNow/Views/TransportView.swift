@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 /// 교통수단 탭: 위쪽에서 길찾기 · 지하철 · 기차를 고른다.
@@ -14,7 +15,7 @@ struct TransportView: View {
                     mode("기차", icon: "train.side.front.car", .rail)
                 }
                 .padding(4)
-                .background(Color.white.opacity(0.1), in: Capsule())
+                .background(Palette.track, in: Capsule())
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
                 .padding(.bottom, store.transportMode == .rail ? 18 : 12)
@@ -39,10 +40,10 @@ struct TransportView: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .bold))
                 Text(title).font(.pre(14.5, on ? .bold : .semibold))
             }
-            .foregroundStyle(on ? Palette.navy : Color.white.opacity(0.7))
+            .foregroundStyle(on ? Palette.ink : Palette.sub)
             .frame(maxWidth: .infinity)
             .frame(height: 38)
-            .background(on ? Color.white : Color.clear, in: Capsule())
+            .background(on ? Palette.surface : Color.clear, in: Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.96))
     }
@@ -79,9 +80,9 @@ struct RoutesPane: View {
             // 남색 입력 영역은 스크롤 밖에 고정한다(스크롤·키보드에 밀려 빈칸이 생기지 않게).
             BrandHeader {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지")
-                        .font(.pre(28, .bold))
-                        .foregroundStyle(.white)
+                    Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지 가는 길이에요")
+                        .font(.pre(26, .bold))
+                        .foregroundStyle(Palette.ink)
                     fields
                 }
                 .padding(.horizontal, 20)
@@ -188,8 +189,7 @@ struct RoutesPane: View {
             }
             .padding(.trailing, 12)
         }
-        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func fieldRow(dot: Color, label: String, value: String, isHere: Bool, empty: Bool = false, action: @escaping () -> Void) -> some View {
@@ -301,7 +301,7 @@ struct RoutesPane: View {
         if from.isEmpty && location.location == nil {
             Card {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(location.denied ? "위치를 쓸 수 없어요" : "위치 찾는 중")
+                    Text(location.denied ? "위치를 쓸 수 없어요" : "위치를 찾고 있어요")
                         .font(.pre(16, .bold))
                         .foregroundStyle(Palette.ink)
                     Text("타는 역을 직접 골라도 돼요")
@@ -395,7 +395,7 @@ private struct RouteOptionCard: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
-                        .background(Palette.brandGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
                 }
@@ -458,71 +458,387 @@ private struct TimeBar: View {
     }
 }
 
-/// 추천 경로를 역별로 자세히.
+/// 추천 경로 자세히: 위는 지도(노선색 경로·출발/도착 핀·환승 표시), 아래는 시간 막대와 역별 안내.
 struct RouteDetailSheet: View {
+    @EnvironmentObject private var store: TrainStore
+    @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var router: WalkRouter
     @Environment(\.dismiss) private var dismiss
     let option: RouteOption
     let from: String
     let to: String
     let onStart: () -> Void
+    @State private var camera: MapCameraPosition = .automatic
 
-    var body: some View {
-        let now = Date()
-        var clock = now.addingTimeInterval(Double(option.walkMinutes) * 60)
-        var times: [(Date, Date)] = []
+    private var legCoordinates: [(leg: RouteLeg, points: [CLLocationCoordinate2D])] {
+        option.plan.legs.map { leg in
+            (leg, leg.stations.compactMap { name in
+                leg.line.coords[name].flatMap { $0.count == 2 ? CLLocationCoordinate2D(latitude: $0[0], longitude: $0[1]) : nil }
+            })
+        }
+    }
+
+    private var walkPoints: [CLLocationCoordinate2D] {
+        guard let walk = option.walk else { return [] }
+        if let route = router.walk(to: walk.name), route.points.count >= 2 { return route.points }
+        if let here = location.location?.coordinate { return [here, walk.coordinate] }
+        return []
+    }
+
+    private var times: [(Date, Date)] {
+        var clock = Date().addingTimeInterval(Double(option.walkMinutes) * 60)
+        var out: [(Date, Date)] = []
         for leg in option.plan.legs {
             let end = clock.addingTimeInterval(Double(leg.minutes) * 60)
-            times.append((clock, end))
+            out.append((clock, end))
             clock = end.addingTimeInterval(RouteFinder.transferMinutes * 60)
         }
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "\(from == RouteSheet.here ? "여기" : from)에서 \(to)까지") { dismiss() }
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text("\(option.totalMinutes)분")
-                        .font(.pre(30, .bold))
-                        .foregroundStyle(Palette.ink)
-                    Text("약 \(option.fareText) · 갈아타기 \(option.plan.transfers)번 · 약 \(String(format: "%.1f", option.km))km")
-                        .font(.pre(13.5, .semibold))
+        return out
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            map
+                .frame(height: 300)
+                .overlay(alignment: .topTrailing) {
+                    CircleButton(icon: "xmark", tint: Palette.ink, fill: Palette.surface, label: "닫기") { dismiss() }
+                        .padding(14)
+                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    summary
+                    SegmentBar(option: option)
+                        .padding(.top, 14)
+                    timeline
+                        .padding(.top, 22)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, 120)
+            }
+            .background(Palette.surface)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
+            .offset(y: -20)
+            .padding(.bottom, -20)
+        }
+        .background(Palette.surface.ignoresSafeArea())
+        .overlay(alignment: .bottom) { actions }
+        .onAppear { fit() }
+        .task {
+            for leg in option.plan.legs { await store.refreshSubway(leg.line, minInterval: 15) }
+        }
+    }
+
+    // MARK: 지도
+
+    private var map: some View {
+        Map(position: $camera) {
+            if walkPoints.count >= 2 {
+                MapPolyline(coordinates: walkPoints)
+                    .stroke(Palette.sub, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [1, 8]))
+            }
+            ForEach(legCoordinates, id: \.leg.id) { item in
+                MapPolyline(coordinates: item.points)
+                    .stroke(Color.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
+                MapPolyline(coordinates: item.points)
+                    .stroke(Color(hex: item.leg.line.color), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+            }
+            // 갈아타는 곳: [이전 노선] ▸ [다음 노선]
+            ForEach(Array(legCoordinates.dropFirst().enumerated()), id: \.offset) { k, item in
+                if let c = item.points.first {
+                    Annotation("", coordinate: c, anchor: .bottom) {
+                        HStack(spacing: 3) {
+                            LineBadge(line: legCoordinates[k].leg.line, size: 20)
+                            Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7)).foregroundStyle(Palette.ink)
+                            LineBadge(line: item.leg.line, size: 20)
+                        }
+                        .padding(4)
+                        .background(Color.white, in: Capsule())
+                        .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                    }
+                    .annotationTitles(.hidden)
+                }
+            }
+            if let start = legCoordinates.first?.points.first {
+                Annotation("", coordinate: start, anchor: .bottom) { Pin(text: "출발", color: Palette.accent) }
+                    .annotationTitles(.hidden)
+            }
+            if let end = legCoordinates.last?.points.last {
+                Annotation("", coordinate: end, anchor: .bottom) { Pin(text: "도착", color: Color(hex: "#F04452")) }
+                    .annotationTitles(.hidden)
+            }
+            UserAnnotation()
+        }
+        .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+    }
+
+    private func fit() {
+        var points = legCoordinates.flatMap(\.points) + walkPoints
+        if points.isEmpty, let here = location.location?.coordinate { points = [here] }
+        guard let first = points.first else { return }
+        var minLat = first.latitude, maxLat = first.latitude, minLon = first.longitude, maxLon = first.longitude
+        for p in points {
+            minLat = min(minLat, p.latitude); maxLat = max(maxLat, p.latitude)
+            minLon = min(minLon, p.longitude); maxLon = max(maxLon, p.longitude)
+        }
+        camera = .region(MKCoordinateRegion(
+            center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2 - (maxLat - minLat) * 0.1, longitude: (minLon + maxLon) / 2),
+            span: MKCoordinateSpan(latitudeDelta: max((maxLat - minLat) * 1.6, 0.01), longitudeDelta: max((maxLon - minLon) * 1.4, 0.01))
+        ))
+    }
+
+    // MARK: 요약
+
+    private var summary: some View {
+        let start = Date()
+        let end = start.addingTimeInterval(Double(option.totalMinutes) * 60)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                ForEach(option.tags, id: \.rawValue) { tag in
+                    Text(tag.rawValue)
+                        .font(.pre(12, .bold))
+                        .foregroundStyle(Palette.accent)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Palette.accentSoft, in: Capsule())
+                }
+            }
+            Text("\(option.totalMinutes)분")
+                .font(.pre(30, .bold))
+                .foregroundStyle(Palette.ink)
+            Text("\(KST.hm(start)) - \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "한 번에 가요" : "\(option.plan.transfers)번 갈아타요")")
+                .font(.pre(14, .semibold))
+                .foregroundStyle(Palette.sub)
+                .monospacedDigit()
+        }
+    }
+
+    // MARK: 역별 안내
+
+    private var timeline: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let walk = option.walk {
+                TimelineRow(marker: .dot(Palette.sub), title: from == RouteSheet.here ? "지금 계신 곳" : from, trailing: KST.hm(Date()))
+                TimelineRow(marker: .walk, title: nil, trailing: nil) {
+                    Text("\(walk.name)역까지 \(router.walk(to: walk.name)?.distanceText ?? walk.distanceText), \(option.walkMinutes)분 걸어가요")
+                        .font(.pre(14.5, .semibold))
                         .foregroundStyle(Palette.sub)
                 }
-                .padding(.bottom, 14)
+            }
+            ForEach(option.plan.legs) { leg in
+                let time = times[leg.id]
+                if leg.id > 0 {
+                    TimelineRow(marker: .walk, title: nil, trailing: nil) {
+                        Text("\(Int(RouteFinder.transferMinutes))분 걸어서 \(leg.line.name)으로 갈아타요")
+                            .font(.pre(14.5, .semibold))
+                            .foregroundStyle(Palette.sub)
+                    }
+                }
+                TimelineRow(marker: .line(leg.line), title: "\(leg.from)역", subtitle: leg.line.name, trailing: KST.hm(time.0)) {
+                    ArrivalBox(leg: leg)
+                        .padding(.top, 8)
+                }
+                TimelineRow(marker: .bar(leg.line), title: nil, trailing: nil) {
+                    Text("\(leg.hops)개 역을 지나요 · \(leg.minutes)분")
+                        .font(.pre(14, .semibold))
+                        .foregroundStyle(Color(hex: leg.line.color))
+                }
+                if leg.id == option.plan.legs.count - 1 {
+                    TimelineRow(marker: .end(leg.line), title: "\(leg.to)역", subtitle: "도착", trailing: KST.hm(time.1))
+                }
+            }
+        }
+    }
 
-                Card {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let walk = option.walk {
-                            WalkRow(name: walk.name, minutes: option.walkMinutes, distance: walk.distanceText, start: now)
+    private var actions: some View {
+        let end = Date().addingTimeInterval(Double(option.totalMinutes) * 60)
+        return HStack(spacing: 10) {
+            ShareLink(item: "잇고로 확인한 도착 예정 시간이에요. \(to)역에 \(KST.hm(end))쯤 도착해요. (\(option.plan.legs.map(\.line.name).joined(separator: " → ")))") {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 56, height: 56)
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            }
+            .accessibilityLabel("도착 시간 보내기")
+            PrimaryButton(title: "안내 시작", icon: "location.north.line.fill", action: onStart)
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .background(Palette.surface.opacity(0.96).ignoresSafeArea(edges: .bottom))
+    }
+}
+
+/// 지도 핀: 글자가 들어간 말풍선
+private struct Pin: View {
+    let text: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(text)
+                .font(.pre(12, .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(color, in: Capsule())
+            Image(systemName: "arrowtriangle.down.fill")
+                .font(.system(size: 9))
+                .foregroundStyle(color)
+                .offset(y: -2)
+        }
+        .shadow(color: .black.opacity(0.2), radius: 3, y: 2)
+    }
+}
+
+/// 걷기·노선 시간이 적힌 색 막대
+private struct SegmentBar: View {
+    let option: RouteOption
+
+    var body: some View {
+        let parts: [(line: SubwayLine?, minutes: Int)] =
+            (option.walkMinutes > 0 ? [(nil, option.walkMinutes)] : [])
+            + option.plan.legs.flatMap { leg -> [(line: SubwayLine?, minutes: Int)] in
+                leg.id > 0 ? [(nil, Int(RouteFinder.transferMinutes)), (leg.line, leg.minutes)] : [(leg.line, leg.minutes)]
+            }
+        let sum = CGFloat(max(parts.reduce(0) { $0 + $1.minutes }, 1))
+        GeometryReader { geo in
+            let usable = geo.size.width - CGFloat(parts.count - 1) * 2
+            HStack(spacing: 2) {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
+                    let width = max(usable * CGFloat(part.minutes) / sum, part.line == nil ? 30 : 52)
+                    HStack(spacing: 3) {
+                        if let line = part.line {
+                            LineBadge(line: line, size: 16)
                         }
-                        ForEach(option.plan.legs) { leg in
-                            if leg.id > 0 {
-                                HStack(spacing: 12) {
-                                    VStack(spacing: 3) {
-                                        ForEach(0..<3, id: \.self) { _ in
-                                            Circle().fill(Palette.faint).frame(width: 3, height: 3)
-                                        }
-                                    }
-                                    .frame(width: 40)
-                                    Image(systemName: "figure.walk")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(Palette.sub)
-                                    Text("환승 \(Int(RouteFinder.transferMinutes))분")
-                                        .font(.pre(13, .semibold))
-                                        .foregroundStyle(Palette.sub)
-                                }
-                                .frame(height: 38)
-                            }
-                            LegView(leg: leg, depart: times[leg.id].0, arrive: times[leg.id].1)
+                        Text("\(part.minutes)분")
+                            .font(.pre(11, .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor(hex: part.line?.color ?? "#000000"))
+                    .frame(width: width, height: 24)
+                    .background(part.line.map { Color(hex: $0.color) } ?? Palette.raised, in: Capsule())
+                }
+            }
+        }
+        .frame(height: 24)
+    }
+}
+
+/// 타임라인 한 줄: 왼쪽 표시, 제목, 오른쪽 시각, 아래 덧붙임
+private struct TimelineRow<Extra: View>: View {
+    enum Marker {
+        case dot(Color), walk, line(SubwayLine), bar(SubwayLine), end(SubwayLine)
+    }
+
+    let marker: Marker
+    let title: String?
+    var subtitle: String? = nil
+    let trailing: String?
+    @ViewBuilder var extra: () -> Extra
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            markerView
+                .frame(width: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                if let title {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(title)
+                            .font(.pre(17, .bold))
+                            .foregroundStyle(Palette.ink)
+                        if let subtitle {
+                            Text(subtitle)
+                                .font(.pre(13, .semibold))
+                                .foregroundStyle(Palette.sub)
+                        }
+                        Spacer()
+                        if let trailing {
+                            Text(trailing)
+                                .font(.pre(14, .semibold))
+                                .foregroundStyle(Palette.sub)
+                                .monospacedDigit()
                         }
                     }
                 }
-
-                PrimaryButton(title: "안내 시작", icon: "location.north.line.fill", action: onStart)
-                    .padding(.top, 18)
-                    .padding(.bottom, 30)
+                extra()
             }
-            .padding(.horizontal, 20)
+            .padding(.vertical, title == nil ? 10 : 6)
         }
-        .background(Palette.background.ignoresSafeArea())
+        .frame(minHeight: 40, alignment: .top)
+    }
+
+    @ViewBuilder
+    private var markerView: some View {
+        switch marker {
+        case .dot(let color):
+            Circle().stroke(color, lineWidth: 3).frame(width: 14, height: 14).padding(.top, 10)
+        case .walk:
+            VStack(spacing: 4) {
+                ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
+                Image(systemName: "figure.walk").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.sub)
+                ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
+            }
+            .padding(.top, 4)
+        case .line(let line):
+            LineBadge(line: line, size: 26).padding(.top, 4)
+        case .bar(let line):
+            Rectangle().fill(Color(hex: line.color)).frame(width: 5).frame(minHeight: 40)
+        case .end(let line):
+            Circle().fill(Color.white).frame(width: 16, height: 16)
+                .overlay(Circle().stroke(Color(hex: line.color), lineWidth: 4)).padding(.top, 8)
+        }
+    }
+}
+
+extension TimelineRow where Extra == EmptyView {
+    init(marker: Marker, title: String?, subtitle: String? = nil, trailing: String?) {
+        self.init(marker: marker, title: title, subtitle: subtitle, trailing: trailing) { EmptyView() }
+    }
+}
+
+/// 타는 역에서 내 방향으로 들어오는 열차 두 대
+private struct ArrivalBox: View {
+    @EnvironmentObject private var store: TrainStore
+    let leg: RouteLeg
+
+    var body: some View {
+        if let spot = store.spot(lineID: leg.line.id, name: leg.from), leg.stations.count > 1 {
+            let next = leg.stations[1]
+            let toward: Bool? = spot.upNext == next ? true : (spot.downNext == next ? false : nil)
+            if let toward {
+                let list = store.arrivals(at: spot, towardStart: toward, limit: 2)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(next) 방면")
+                        .font(.pre(13, .bold))
+                        .foregroundStyle(Palette.ink)
+                    if list.isEmpty {
+                        Text("들어오는 열차가 없어요")
+                            .font(.pre(13))
+                            .foregroundStyle(Palette.sub)
+                    }
+                    ForEach(list) { item in
+                        HStack(spacing: 6) {
+                            Text(item.destinationText.isEmpty ? "열차" : item.destinationText)
+                                .font(.pre(13.5, .semibold))
+                                .foregroundStyle(Palette.ink)
+                            Text(item.whenText)
+                                .font(.pre(13.5, .bold))
+                                .foregroundStyle(Color(hex: "#F04452"))
+                                .monospacedDigit()
+                            Text(item.whereText)
+                                .font(.pre(12.5))
+                                .foregroundStyle(Palette.sub)
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+        }
     }
 }
 

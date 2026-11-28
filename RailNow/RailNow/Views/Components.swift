@@ -149,8 +149,6 @@ extension View {
     /// 흰 카드: 얇은 테두리와 옅은 그림자
     func cardSurface(_ radius: CGFloat = 22) -> some View {
         background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.05), radius: 14, y: 6)
     }
 
     /// 지도 위에 뜨는 조작부: iOS 26은 유리 재질, 그 전에는 반투명 재질
@@ -166,20 +164,15 @@ extension View {
     }
 }
 
-/// 남색 머리 영역. 위로는 상태 표시줄 뒤까지 칠하고 아래 모서리를 둥글린다.
+/// 화면 머리 영역(밝은 바탕에 큰 제목). 예전 남색 머리를 대신한다.
 struct BrandHeader<Content: View>: View {
-    var bottomRadius: CGFloat = 28
+    var bottomRadius: CGFloat = 0
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Palette.navyGradient
-                    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, style: .continuous))
-                    .ignoresSafeArea(edges: .top)
-            )
-            .environment(\.colorScheme, .dark)
+            .background(Palette.background.ignoresSafeArea(edges: .top))
     }
 }
 
@@ -240,8 +233,7 @@ struct PrimaryButton: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Palette.brandGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(color: Palette.brandStart.opacity(0.35), radius: 12, y: 6)
+            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -274,8 +266,8 @@ struct Chip: View {
     let title: String
     var dot: Color? = nil
     let selected: Bool
-    var selectedFill: Color = Palette.navy
-    var selectedText: Color = .white
+    var selectedFill: Color = Palette.ink
+    var selectedText: Color = Palette.background
     let action: () -> Void
 
     var body: some View {
@@ -292,7 +284,6 @@ struct Chip: View {
             .padding(.horizontal, 14)
             .frame(height: 36)
             .background(selected ? selectedFill : Palette.surface, in: Capsule())
-            .overlay(Capsule().stroke(selected ? Color.clear : Palette.hairline, lineWidth: 1))
         }
         .buttonStyle(PressStyle(scale: 0.95))
     }

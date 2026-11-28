@@ -148,7 +148,7 @@ struct GuidanceView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Palette.navy, in: Capsule())
+                                .background(Palette.ink, in: Capsule())
                         }
                         Image(systemName: "tram.fill")
                             .font(.system(size: pin.mine ? 13 : 10, weight: .bold))
@@ -271,7 +271,7 @@ struct GuidanceView: View {
                     .padding(.top, 8)
             }
             .padding(16)
-            .background(Palette.navyGradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
             .padding(.horizontal, 12)
             .padding(.top, 4)
@@ -284,18 +284,18 @@ struct GuidanceView: View {
             return "도착했어요"
         case .waiting:
             if let walk = guide.walkMinutesLeft {
-                return "도보 \(router.walk(to: current.name)?.minutes ?? walk)분"
+                return "역까지 \(router.walk(to: current.name)?.minutes ?? walk)분 걸어가요"
             }
             if current.kind == .transfer, let line = guide.currentLeg?.line {
                 if let incoming = guide.incoming {
-                    return "\(line.name) 환승 · \(whenText(incoming))"
+                    return "\(line.name)으로 갈아타요 · \(whenText(incoming))"
                 }
-                return "\(line.name) 환승"
+                return "\(line.name)으로 갈아타요"
             }
             if let incoming = guide.incoming {
                 return "\(incoming.destination.isEmpty ? "다음 열차" : incoming.destination) · \(whenText(incoming))"
             }
-            return "열차 찾는 중"
+            return "열차를 찾고 있어요"
         default:
             if let next = guide.next { return "다음 역 \(next.name)" }
             return ""
@@ -401,15 +401,15 @@ struct GuidanceView: View {
         case .waiting:
             return guide.walkMinutesLeft != nil
                 ? "역으로 걸어가세요"
-                : "탑승 자동 감지 중"
+                : "타시면 자동으로 알아채요"
         case .finished:
-            return "안내 끝"
+            return "안내가 끝났어요"
         default:
             switch guide.source {
-            case .train: return "\(guide.trainNumber.map { "\($0) 열차" } ?? "탄 열차") 추적 중"
-            case .gps: return "GPS 확인"
-            case .manual: return "직접 선택한 역"
-            case .time: return "시간으로 추정 중"
+            case .train: return "\(guide.trainNumber.map { "\($0) 열차" } ?? "탄 열차")를 따라가고 있어요"
+            case .gps: return "GPS로 위치를 확인했어요"
+            case .manual: return "직접 고른 역부터 안내해요"
+            case .time: return "시간으로 어림하고 있어요"
             }
         }
     }

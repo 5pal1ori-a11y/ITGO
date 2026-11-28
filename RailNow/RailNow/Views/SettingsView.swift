@@ -25,18 +25,18 @@ struct SettingsView: View {
                             .resizable()
                             .scaledToFit()
                             .frame(width: 34)
-                            .foregroundStyle(Palette.brandEnd)
+                            .foregroundStyle(Palette.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("설정")
                                 .font(.pre(28, .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(Palette.ink)
                             Text("잇고 \(version)")
                                 .font(.pre(13, .semibold))
-                                .foregroundStyle(.white.opacity(0.6))
+                                .foregroundStyle(Palette.sub)
                         }
                         Spacer()
                         if !inTab {
-                            CircleButton(icon: "xmark", tint: .white, fill: .white.opacity(0.12), label: "닫기") { dismiss() }
+                            CircleButton(icon: "xmark", tint: Palette.sub, fill: Palette.surface, label: "닫기") { dismiss() }
                         }
                     }
                     .padding(.horizontal, 20)
@@ -114,11 +114,7 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(
             // 맨 위로 당겼을 때 상태 표시줄 뒤도 남색으로 이어지게
-            VStack(spacing: 0) {
-                Palette.navyRaised.frame(height: 240)
-                Palette.background
-            }
-            .ignoresSafeArea()
+            Palette.background.ignoresSafeArea()
         )
         .onAppear {
             seoulDraft = settings.seoulKey

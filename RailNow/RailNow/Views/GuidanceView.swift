@@ -359,7 +359,7 @@ struct GuidanceBar: View {
                 }
                 .padding(.horizontal, 14)
                 .frame(height: 56)
-                .background(Palette.navyGradient, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Palette.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 6)

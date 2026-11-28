@@ -173,8 +173,8 @@ struct NetworkMapView: View {
     private func map(dots: [TrainDot]) -> some View {
         // 역 표시는 충분히 확대했을 때 화면 안에 있는 것만 그린다.
         let span = region.span.latitudeDelta
-        let showStations = span < 0.1
-        let showNames = span < 0.055
+        let showStations = span < 0.12
+        let showNames = span < 0.07
         let stations = showStations ? geometry.stations.filter { inView($0.coordinate) } : []
         // 멀리서 볼 때는 열차 점을 빼서 노선 모양이 먼저 보이게 한다.
         let visibleDots = span < 0.2 ? dots.filter { inView($0.coordinate) } : []
@@ -183,13 +183,11 @@ struct NetworkMapView: View {
         return MapReader { proxy in
             Map(position: $camera) {
                 // 노선: 흰 테두리를 먼저 깔고 노선색을 올려 지하철 노선도처럼 또렷하게
+                // 어두운 노선도: 안내 중이면 내 경로 노선만 또렷하게, 나머지는 흐리게
                 ForEach(geometry.tracks) { track in
                     MapPolyline(coordinates: track.coordinates)
-                        .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: width + 3, lineCap: .round, lineJoin: .round))
-                }
-                ForEach(geometry.tracks) { track in
-                    MapPolyline(coordinates: track.coordinates)
-                        .stroke(Color(hex: track.line.color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+                        .stroke(Color(hex: track.line.color).opacity(dimmed(track.line.id) ? 0.28 : 1),
+                                style: StrokeStyle(lineWidth: dimmed(track.line.id) ? width * 0.7 : width, lineCap: .round, lineJoin: .round))
                 }
                 ForEach(stations) { station in
                     Annotation(station.name, coordinate: station.coordinate, anchor: .center) {
@@ -261,6 +259,7 @@ struct NetworkMapView: View {
                 UserAnnotation()
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
+            .environment(\.colorScheme, .dark)
             .onMapCameraChange(frequency: .onEnd) { context in
                 region = context.region
             }
@@ -292,6 +291,12 @@ struct NetworkMapView: View {
             }
         }
         return out
+    }
+
+    /// 안내 중일 때 경로에 없는 노선은 흐리게
+    private func dimmed(_ lineID: String) -> Bool {
+        guard guide.isActive else { return false }
+        return !guide.legs.contains { $0.line.id == lineID }
     }
 
     private struct WalkLine {
@@ -378,7 +383,7 @@ struct NetworkMapView: View {
                         .scaledToFit()
                         .frame(width: 26)
                         .foregroundStyle(Palette.accent)
-                    Text("역 검색")
+                    Text("어느 역을 찾으세요?")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()

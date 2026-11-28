@@ -239,7 +239,7 @@ struct HomeView: View {
                         Text("즐겨찾는 역이 없어요")
                             .font(.pre(16, .semibold))
                             .foregroundStyle(Palette.ink)
-                        Text("역 화면에서 ☆를 누르세요")
+                        Text("역 화면에서 ☆를 눌러 추가해요")
                             .font(.pre(14))
                             .foregroundStyle(Palette.sub)
                     }
@@ -562,7 +562,7 @@ private struct MiniArrival: View {
                     .font(.pre(11.5, .semibold))
                     .foregroundStyle(Palette.sub)
             } else {
-                Text(loading ? "받는 중" : "열차 없음")
+                Text(loading ? "불러오고 있어요" : "열차가 없어요")
                     .font(.pre(16, .bold))
                     .foregroundStyle(Palette.faint)
                     .padding(.vertical, 6)
@@ -610,7 +610,7 @@ private struct GuideCard: View {
                         .monospacedDigit()
                 }
                 .padding(20)
-                .background(Palette.navyGradient, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(Palette.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
             .buttonStyle(PressStyle(scale: 0.98))
         }

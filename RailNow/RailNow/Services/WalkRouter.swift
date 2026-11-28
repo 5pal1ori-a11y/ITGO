@@ -39,6 +39,13 @@ final class WalkRouter: ObservableObject {
             defer { self.running.remove(name) }
             guard let response = try? await MKDirections(request: request).calculate(),
                   let route = response.routes.first else { return }
+            // 말이 안 되는 길(직선거리의 3배 넘게 돌아가거나, 1km당 20분 넘게 걸린다는 값)은 버리고 직선 어림값을 쓴다.
+            let straight = here.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
+            let minutes = route.expectedTravelTime / 60
+            if route.distance > max(straight * 3, straight + 600) || minutes > max(route.distance / 1000 * 20, 3) + 5 {
+                self.routes[name] = nil
+                return
+            }
             self.routes[name] = Walk(
                 points: route.polyline.allCoordinates,
                 minutes: max(1, Int((route.expectedTravelTime / 60).rounded(.up))),

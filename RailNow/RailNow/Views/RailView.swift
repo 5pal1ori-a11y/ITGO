@@ -136,7 +136,7 @@ struct RailView: View {
         .frame(height: 320)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(alignment: .bottomLeading) {
-            Text("시간표 기준 추정 위치")
+            Text("시간표로 어림한 위치예요")
                 .font(.pre(12, .semibold))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
