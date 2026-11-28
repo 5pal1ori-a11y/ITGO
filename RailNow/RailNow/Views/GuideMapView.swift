@@ -37,7 +37,12 @@ struct GuidanceView: View {
         }
         .onAppear {
             location.start()
-            focusAhead(animated: false)
+            // 역까지 걸어가는 중이면 내 위치를 따라가고, 아니면 다음에 내릴 역까지 보여 준다.
+            if guide.walkMinutesLeft != nil && location.location != nil {
+                camera = .userLocation(followsHeading: true, fallback: .automatic)
+            } else {
+                focusAhead(animated: false)
+            }
         }
         .onChange(of: guide.index) { _, _ in focusAhead(animated: true) }
         .sheet(isPresented: $showList) {
@@ -186,10 +191,10 @@ struct GuidanceView: View {
         withAnimation(.easeInOut(duration: 0.6)) { camera = .region(region) }
     }
 
+    /// 내 위치와 바라보는 방향을 계속 따라간다. 지도를 손으로 움직이면 따라가기가 풀린다.
     private func showMe() {
-        guard let here = location.location?.coordinate else { return }
         withAnimation(.easeInOut(duration: 0.5)) {
-            camera = .region(MKCoordinateRegion(center: here, span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
+            camera = .userLocation(followsHeading: true, fallback: camera)
         }
     }
 
@@ -330,7 +335,7 @@ struct GuidanceView: View {
             HStack(spacing: 8) {
                 panelButton(icon: "list.bullet", title: "역 목록") { showList = true }
                 panelButton(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", title: "전체") { showWhole() }
-                panelButton(icon: "location.fill", title: "내 위치") { showMe() }
+                panelButton(icon: "location.north.line.fill", title: "따라가기") { showMe() }
             }
         }
         .padding(18)
