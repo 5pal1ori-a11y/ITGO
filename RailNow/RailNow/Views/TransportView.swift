@@ -108,6 +108,8 @@ struct RoutesPane: View {
             consumeRequest()
         }
         .onChange(of: store.routeRequest) { _, _ in consumeRequest() }
+        .onChange(of: to) { _, _ in askWalk() }
+        .onChange(of: location.location) { _, _ in askWalk() }
         .sheet(item: $picking) { slot in
             StationSearchSheet(title: slot == .from ? "출발역" : "도착역") { name in
                 if slot == .from { from = name } else { to = name }
@@ -134,6 +136,12 @@ struct RoutesPane: View {
             }
         }
         #endif
+    }
+
+    /// 도착역까지 실제 걷는 길을 Apple 지도에 묻는다(걷기와 비교하려고).
+    private func askWalk() {
+        guard !to.isEmpty, let here = location.location, let c = destinationCoordinate else { return }
+        router.update(from: here, to: to, coordinate: c)
     }
 
     private func consumeRequest() {
@@ -319,13 +327,38 @@ struct RoutesPane: View {
         }
     }
 
+    /// 도착역 좌표
+    private var destinationCoordinate: CLLocationCoordinate2D? {
+        for line in RouteFinder.shared.stationLines[to] ?? [] {
+            if let c = line.coords[to], c.count == 2 { return CLLocationCoordinate2D(latitude: c[0], longitude: c[1]) }
+        }
+        return nil
+    }
+
+    /// 내 위치에서 도착역까지 그냥 걸어갈 때(분, 거리). 실제 길을 받았으면 그 값, 아니면 직선 거리로 어림한다.
+    private var directWalk: (minutes: Int, distance: String)? {
+        guard from.isEmpty, let here = location.location, let c = destinationCoordinate else { return nil }
+        if let walk = router.walk(to: to) { return (walk.minutes, walk.distanceText) }
+        let meters = here.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+        let near = NearStation(name: to, coordinate: c, meters: meters, lines: [])
+        return (near.walkMinutes, near.distanceText)
+    }
+
     @ViewBuilder
     private var results: some View {
-        let list = RoutePlanner.options(starts: starts, to: to)
+        let walk = directWalk
+        // 30분 넘게 걸어야 하면 걷기와 비교하지 않는다.
+        let walkable = walk.flatMap { $0.minutes <= 30 ? $0 : nil }
+        let list = RoutePlanner.options(starts: starts, to: to, directWalk: walkable?.minutes)
+        if let walkable {
+            walkRow(walkable, faster: list.isEmpty)
+        }
         if from.isEmpty && location.location == nil {
             notice(location.denied ? "위치를 쓸 수 없어요" : "위치를 찾고 있어요", detail: "타는 역을 직접 골라도 돼요")
-        } else if list.isEmpty {
+        } else if list.isEmpty && walkable == nil {
             notice("길을 찾지 못했어요", detail: "다른 역을 골라 보세요")
+        } else if list.isEmpty {
+            EmptyView()
         } else {
             HStack(alignment: .firstTextBaseline) {
                 sectionLabel("\(to)까지 \(list.count)개 경로")
@@ -342,6 +375,43 @@ struct RoutesPane: View {
                 }
             }
 
+        }
+    }
+
+    /// 걸어가기: 대중교통보다 낫거나 비슷하면 맨 위에. 누르면 Apple 지도 도보 길안내를 연다.
+    private func walkRow(_ walk: (minutes: Int, distance: String), faster: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            sectionLabel(faster ? "걸어가는 게 더 빨라요" : "걸어서 가기")
+            Button {
+                guard let c = destinationCoordinate else { return }
+                let item = MKMapItem(placemark: MKPlacemark(coordinate: c))
+                item.name = "\(to)역"
+                item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text("\(walk.minutes)")
+                        .font(.num(26, .medium))
+                    Text("분")
+                        .font(.pre(15, .medium))
+                        .padding(.leading, 1)
+                    Text("도보 · \(walk.distance)")
+                        .font(.num(13.5, .regular))
+                        .foregroundStyle(Palette.sub)
+                        .padding(.leading, 10)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        Text("길 보기").font(.pre(15, .semibold))
+                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Palette.accent)
+                }
+                .foregroundStyle(Palette.ink)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(RowPressStyle())
+            Rectangle().fill(Palette.hairline).frame(height: 0.5)
         }
     }
 

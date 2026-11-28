@@ -30,7 +30,9 @@ enum RoutePlanner {
     /// 기본 운임보다 따로 더 받는 노선(대략값). 신분당선·GTX-A는 별도 운임이 붙는다.
     private static let surcharge: [String: Int] = ["shinbundang": 1000, "gtx-a": 2000]
 
-    static func options(starts: [(name: String, walk: NearStation?, walkMinutes: Int)], to: String) -> [RouteOption] {
+    /// directWalk: 내 위치에서 도착역까지 그냥 걸어가는 시간(분). 주면 그보다 느리거나,
+    /// 타는 역까지 걷는 시간이 그보다 긴 길은 뺀다(걸어가는 편이 나으므로).
+    static func options(starts: [(name: String, walk: NearStation?, walkMinutes: Int)], to: String, directWalk: Int? = nil) -> [RouteOption] {
         let finder = RouteFinder.shared
         let variants: [(cost: Double, avoid: Set<String>)] = [
             (RouteFinder.transferMinutes, []),          // 가장 빠르게
@@ -52,6 +54,12 @@ enum RoutePlanner {
             }
         }
         guard !list.isEmpty else { return [] }
+
+        // 그냥 걸어가는 것보다 빠르지 않은 길, 타는 역까지가 도착역보다 먼 길은 뺀다.
+        if let directWalk {
+            list.removeAll { $0.totalMinutes >= directWalk - 2 || $0.walkMinutes >= directWalk }
+            guard !list.isEmpty else { return [] }
+        }
 
         func best(_ better: (RouteOption, RouteOption) -> Bool) -> String? {
             list.min(by: better)?.id
