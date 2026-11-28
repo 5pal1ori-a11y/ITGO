@@ -115,7 +115,7 @@ struct SubwayView: View {
         return VStack(alignment: .leading, spacing: 12) {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         ForEach(store.catalog.lines) { item in
                             lineChip(item, on: item.id == line.id)
                                 .id(item.id)
@@ -123,11 +123,10 @@ struct SubwayView: View {
                         Button {
                             sheet = .lines
                         } label: {
-                            Image(systemName: "square.grid.2x2")
-                                .font(.system(size: 14, weight: .semibold))
+                            Image(systemName: "list.bullet")
+                                .font(.system(size: 15, weight: .regular))
                                 .foregroundStyle(Palette.sub)
-                                .frame(width: 36, height: 36)
-                                .background(Palette.raised, in: Circle())
+                                .frame(width: 40, height: 40)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("전체 노선 보기")
@@ -143,13 +142,13 @@ struct SubwayView: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(line.name)
-                        .font(.titleM)
+                        .font(.pre(22, .bold))
                         .foregroundStyle(Palette.ink)
                     HStack(spacing: 6) {
                         switch source {
                         case .live:
                             LiveDot()
-                            Text("실시간").foregroundStyle(Palette.live)
+                            Text("실시간").foregroundStyle(Palette.sub)
                         case .preview:
                             Circle().fill(Palette.faint).frame(width: 6, height: 6)
                             Text("미리보기").foregroundStyle(Palette.sub)
@@ -158,18 +157,19 @@ struct SubwayView: View {
                             Text("연결이 끊겼어요").foregroundStyle(Palette.error)
                         }
                         if let updated = store.subwayUpdated[line.id] {
-                            Text("· \(KST.hm(updated)) 기준 · \(count)대 운행 중")
+                            Text("\(KST.hm(updated)) 기준 · 열차 \(count)대")
                                 .foregroundStyle(Palette.sub)
                                 .monospacedDigit()
+                                .contentTransition(.numericText())
                         }
                     }
-                    .font(.micro)
+                    .font(.caption13)
                 }
                 Spacer()
-                CircleButton(icon: "magnifyingglass", tint: Palette.ink, fill: Palette.raised, label: "역 찾기") {
+                CircleButton(icon: "magnifyingglass", tint: Palette.ink, fill: .clear, label: "역 찾기") {
                     sheet = .search
                 }
-                CircleButton(icon: "arrow.triangle.turn.up.right.diamond", tint: Palette.ink, fill: Palette.raised, label: "가는 길 알아보기") {
+                CircleButton(icon: "arrow.triangle.turn.up.right.diamond", tint: Palette.ink, fill: .clear, label: "가는 길 알아보기") {
                     store.request(from: "", to: "")
                 }
             }
@@ -177,10 +177,9 @@ struct SubwayView: View {
 
             if line.segments.count > 1 {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 18) {
                         ForEach(0..<line.segments.count, id: \.self) { i in
-                            Chip(title: line.segmentTitle(i), selected: i == min(segment, line.segments.count - 1),
-                                 selectedFill: Color.line(line.color), selectedText: Color.onColor(hex: line.color)) {
+                            Chip(title: line.segmentTitle(i), selected: i == min(segment, line.segments.count - 1)) {
                                 segment = i
                             }
                         }
@@ -189,32 +188,31 @@ struct SubwayView: View {
                 }
             }
         }
-        .padding(.top, 8)
-        .padding(.bottom, 12)
-        .background(Palette.surface)
+        .padding(.top, 4)
+        .padding(.bottom, line.segments.count > 1 ? 0 : 12)
+        .background(Palette.background)
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.hairline).frame(height: 0.5) }
     }
 
-    /// 노선 칩: 고른 노선은 노선색으로 채우고 이름까지, 나머지는 배지만
+    /// 노선 칩: 노선 배지만 나란히 두고, 고른 노선은 아래 짧은 막대로 표시한다(이름은 아래 제목에)
     private func lineChip(_ item: SubwayLine, on: Bool) -> some View {
         Button {
-            store.selectedLineID = item.id
+            withAnimation(.easeOut(duration: 0.2)) { store.selectedLineID = item.id }
         } label: {
-            HStack(spacing: 6) {
-                LineBadge(line: item, size: 24)
-                if on {
-                    Text(item.name)
-                        .font(.pre(14, .bold))
-                        .foregroundStyle(Color.onColor(hex: item.color))
-                }
+            VStack(spacing: 5) {
+                LineBadge(line: item, size: 26)
+                    .opacity(on ? 1 : 0.55)
+                Capsule()
+                    .fill(on ? Palette.ink : Color.clear)
+                    .frame(width: 16, height: 2)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, on ? 12 : 6)
-            .frame(height: 36)
-            .background(on ? Color.line(item.color) : Palette.raised, in: Capsule())
+            .frame(minWidth: 34, minHeight: 40)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.95))
+        .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: on)
         .accessibilityLabel(item.name)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func diagram(_ line: SubwayLine) -> some View {
@@ -295,29 +293,28 @@ private struct DiagramHeader: View {
             Spacer(minLength: 4)
             side(icon: "arrow.down", title: downTitle, count: downCount, strong: false)
         }
-        .padding(.horizontal, 14)
-        .frame(height: 42)
-        .background(Palette.surface)
+        .padding(.horizontal, 16)
+        .frame(height: 38)
+        .background(Palette.background)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
         }
     }
 
     private func side(icon: String, title: String, count: Int, strong: Bool) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 10, weight: .heavy))
-                .foregroundStyle(.white)
-                .frame(width: 20, height: 20)
-                .background(tint.opacity(strong ? 1 : 0.55), in: Circle())
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(tint.opacity(strong ? 1 : 0.6))
             Text(title)
-                .font(.pre(13, .bold))
+                .font(.pre(13, .medium))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text("\(count)대")
-                .font(.num(12, .semibold))
+                .font(.num(12.5, .regular))
                 .foregroundStyle(Palette.sub)
+                .contentTransition(.numericText())
         }
     }
 }
@@ -345,11 +342,11 @@ private struct LineDiagram: View {
             GeometryReader { geo in
                 let center = sidePadding + sideColumn + trackWidth / 2
                 ForEach(trains) { placed in
-                    Circle()
-                        .fill(Palette.surface)
-                        .frame(width: 9, height: 9)
-                        .overlay(Circle().stroke(tint, lineWidth: 2.5))
-                        .position(x: center + (placed.towardStart ? -3.75 : 3.75),
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(tint)
+                        .frame(width: 9, height: 14)
+                        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(Palette.background, lineWidth: 1.5))
+                        .position(x: center + (placed.towardStart ? -4 : 4),
                                   y: (CGFloat(placed.row) + 0.5) * rowHeight + (placed.towardStart ? -12 : 12))
                         .animation(.easeInOut(duration: 0.6), value: placed.row)
                         .allowsHitTesting(false)
@@ -397,27 +394,27 @@ private struct StationRow: View {
                         lane(strong: true)
                         lane(strong: false)
                     }
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(selected ? tint : Palette.surface)
-                        .frame(width: selected ? 24 : 22, height: transfers.isEmpty ? (selected ? 14 : 12) : 16)
+                    // 일반역은 선로를 가로지르는 흰 막대, 환승역은 굵은 차콜 테두리의 알약
+                    RoundedRectangle(cornerRadius: transfers.isEmpty ? 3 : 7, style: .continuous)
+                        .fill(selected ? tint : Palette.background)
+                        .frame(width: transfers.isEmpty ? 18 : 22, height: transfers.isEmpty ? 8 : 14)
                         .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(selected ? tint : (transfers.isEmpty ? tint : Palette.ink), lineWidth: 2.5)
+                            RoundedRectangle(cornerRadius: transfers.isEmpty ? 3 : 7, style: .continuous)
+                                .stroke(selected ? tint : (transfers.isEmpty ? tint : Palette.ink), lineWidth: transfers.isEmpty ? 2 : 2.5)
                         )
-                        .shadow(color: selected ? tint.opacity(0.4) : .clear, radius: 4)
                 }
                 .frame(width: trackWidth)
                 HStack(spacing: 6) {
                     Text(name)
-                        .font(.pre(16, selected ? .bold : .semibold))
-                        .foregroundStyle(selected ? tint : Palette.ink)
+                        .font(.pre(16, selected ? .semibold : (transfers.isEmpty ? .regular : .medium)))
+                        .foregroundStyle(Palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .layoutPriority(1)
                     if !transfers.isEmpty {
                         HStack(spacing: 2) {
                             ForEach(Array(transfers.prefix(3))) { other in
-                                LineBadge(line: other, size: 16)
+                                LineBadge(line: other, size: 15)
                             }
                             if transfers.count > 3 {
                                 Text("+\(transfers.count - 3)")
@@ -431,10 +428,8 @@ private struct StationRow: View {
                 Spacer(minLength: sideColumn)
             }
             .frame(height: rowHeight)
-            .background(selected ? tint.opacity(0.08) : Color.clear)
-            .overlay(alignment: .leading) {
-                if selected { Rectangle().fill(tint).frame(width: 3) }
-            }
+            .background(selected ? Palette.raised : Color.clear)
+            .animation(.easeOut(duration: 0.15), value: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -443,8 +438,8 @@ private struct StationRow: View {
 
     private func lane(strong: Bool) -> some View {
         VStack(spacing: 0) {
-            Rectangle().fill(first ? Color.clear : tint.opacity(strong ? 1 : 0.5)).frame(width: 3.5)
-            Rectangle().fill(last ? Color.clear : tint.opacity(strong ? 1 : 0.5)).frame(width: 3.5)
+            Rectangle().fill(first ? Color.clear : tint.opacity(strong ? 1 : 0.45)).frame(width: 4)
+            Rectangle().fill(last ? Color.clear : tint.opacity(strong ? 1 : 0.45)).frame(width: 4)
         }
     }
 }
@@ -461,33 +456,27 @@ private struct TrainChip: View {
 
     var body: some View {
         let tint = Color.line(line.color)
-        let ink = Color.onColor(hex: line.color)
+        let up = placed.towardStart
         HStack(spacing: 4) {
-            Image(systemName: "tram.fill")
-                .font(.system(size: 11, weight: .semibold))
+            if !up { Spacer(minLength: 0) }
+            Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                .font(.system(size: 8))
+                .foregroundStyle(tint)
             Text(label)
-                .font(.pre(12.5, .bold))
+                .font(.pre(12.5, .medium))
+                .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             if placed.train.express {
-                Text("급")
-                    .font(.pre(10, .bold))
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 3)
-                    .background(ink, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                Text("급행")
+                    .font(.pre(10.5, .semibold))
+                    .foregroundStyle(Palette.error)
             }
-            Image(systemName: placed.towardStart ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                .font(.system(size: 7))
-                .opacity(0.8)
+            if up { Spacer(minLength: 0) }
         }
-        .foregroundStyle(ink)
-        .padding(.horizontal, 9)
-        .frame(height: 28)
-        .frame(maxWidth: sideColumn - 6)
-        .fixedSize(horizontal: true, vertical: false)
-        .background(tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .shadow(color: tint.opacity(placed.train.estimated ? 0.15 : 0.45), radius: 6, y: 2)
-        .opacity(placed.train.estimated ? 0.88 : 1)
+        .padding(.horizontal, 6)
+        .frame(width: sideColumn - 4, height: 28)
+        .opacity(placed.train.estimated ? 0.6 : 1)
         .contentShape(Rectangle())
         .accessibilityLabel("\(label)행 열차, \(placed.train.statusText)")
     }
@@ -500,54 +489,44 @@ struct LinePickerSheet: View {
     let onPick: (String) -> Void
 
     var body: some View {
-        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 SheetHeader(title: "노선") { dismiss() }
-                LazyVGrid(columns: columns, spacing: 10) {
-                    ForEach(store.catalog.lines) { line in
-                        let on = line.id == store.selectedLineID
-                        Button {
-                            onPick(line.id)
-                        } label: {
-                            HStack(spacing: 10) {
-                                LineBadge(line: line, size: 30)
-                                Text(line.name)
-                                    .font(.pre(15.5, .semibold))
-                                    .foregroundStyle(Palette.ink)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                Spacer(minLength: 0)
-                                if line.live == nil {
-                                    Image(systemName: "antenna.radiowaves.left.and.right.slash")
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(Palette.faint)
-                                }
+                    .padding(.horizontal, 20)
+                ForEach(Array(store.catalog.lines.enumerated()), id: \.element.id) { order, line in
+                    let on = line.id == store.selectedLineID
+                    if order > 0 { RowDivider(inset: 58) }
+                    Button {
+                        onPick(line.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            LineBadge(line: line, size: 26)
+                                .frame(width: 30)
+                            Text(line.name)
+                                .font(.pre(16, on ? .semibold : .regular))
+                                .foregroundStyle(Palette.ink)
+                            Spacer()
+                            if line.live == nil {
+                                Text("실시간 없음")
+                                    .font(.caption13)
+                                    .foregroundStyle(Palette.faint)
                             }
-                            .padding(.horizontal, 14)
-                            .frame(height: 60)
-                            .cardSurface(18)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .stroke(on ? Color.line(line.color) : Color.clear, lineWidth: 2.5)
-                            )
+                            if on {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(Palette.accent)
+                            }
                         }
-                        .buttonStyle(PressStyle(scale: 0.96))
+                        .padding(.horizontal, 20)
+                        .frame(minHeight: 50)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(RowPressStyle())
                 }
-                HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "antenna.radiowaves.left.and.right.slash")
-                        .font(.system(size: 11))
-                    Text("실시간 위치를 주지 않는 노선이에요")
-                }
-                .font(.pre(13))
-                .foregroundStyle(Palette.sub)
-                .padding(.top, 18)
-                .padding(.bottom, 30)
+                Color.clear.frame(height: 30)
             }
-            .padding(.horizontal, 20)
         }
-        .background(Palette.background.ignoresSafeArea())
+        .background(Palette.surface.ignoresSafeArea())
     }
 }
 
@@ -556,34 +535,25 @@ struct SubwayTrainSheet: View {
     let train: SubwayTrain
 
     var body: some View {
-        let tint = Color.line(line.color)
-        let ink = Color.onColor(hex: line.color)
         let dest = SubwayLine.normalize(train.destination)
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    Text(line.name)
-                        .font(.pre(13, .bold))
-                        .foregroundStyle(tint)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(ink, in: Capsule())
-                    Text(train.estimated ? "미리보기 열차" : "열차 \(train.number)")
-                        .font(.pre(14, .semibold))
-                        .foregroundStyle(ink.opacity(0.8))
-                    Spacer()
+                    LineBadge(line: line, size: 22)
+                    Text(train.estimated ? "\(line.name) · 미리보기 열차" : "\(line.name) · 열차 \(train.number)")
+                        .font(.caption13)
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
                 }
                 Text(dest.isEmpty ? line.name : (dest.hasSuffix("순환") ? dest : "\(dest)행"))
-                    .font(.pre(30, .bold))
-                    .foregroundStyle(ink)
+                    .font(.titleL)
+                    .foregroundStyle(Palette.ink)
                 Text(train.statusText)
-                    .font(.pre(16, .semibold))
-                    .foregroundStyle(ink.opacity(0.85))
+                    .font(.body15)
+                    .foregroundStyle(Palette.sub)
             }
-            .padding(22)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(tint, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .padding(.top, 28)
+            .padding(.bottom, 12)
 
             VStack(spacing: 0) {
                 DetailRow(label: "운행", value: train.express ? "급행" : "일반")

@@ -33,7 +33,7 @@ struct StationSheet: View {
                 HStack(spacing: 8) {
                     if lines.count > 1 {
                         ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 18) {
                                 ForEach(lines) { item in
                                     lineTab(item, on: item.id == current.id)
                                 }
@@ -46,27 +46,32 @@ struct StationSheet: View {
                     CircleButton(
                         icon: favorite ? "star.fill" : "star",
                         tint: favorite ? Palette.star : Palette.sub,
-                        fill: Palette.surface,
+                        fill: .clear,
                         label: favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"
                     ) {
                         settings.toggleStation(lineID: current.id, name: name)
                     }
                 }
-                .padding(.top, 24)
+                .padding(.top, 16)
 
                 StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext)
                     .padding(.top, 18)
-                    .padding(.bottom, 16)
+                    .padding(.bottom, 20)
 
-                HStack(alignment: .top, spacing: 10) {
+                Rectangle().fill(Palette.hairline).frame(height: 0.5)
+                HStack(alignment: .top, spacing: 0) {
                     if let up = spot.upNext {
                         ArrivalColumn(title: up, leading: true, arrivals: store.arrivals(at: spot, towardStart: true, limit: 2))
+                    }
+                    if spot.upNext != nil && spot.downNext != nil {
+                        Rectangle().fill(Palette.hairline).frame(width: 0.5)
                     }
                     if let down = spot.downNext {
                         ArrivalColumn(title: down, leading: false, arrivals: store.arrivals(at: spot, towardStart: false, limit: 2))
                     }
                 }
 
+                Rectangle().fill(Palette.hairline).frame(height: 0.5)
                 StationStrip(spot: spot, trains: store.placed(current).filter { $0.segment == spot.segment })
                     .padding(.top, 12)
 
@@ -78,8 +83,8 @@ struct StationSheet: View {
 
                 HStack(spacing: 6) {
                     SourcePill(source: source)
-                    Text("도착 시간은 예상값이에요")
-                        .font(.pre(12.5))
+                    Text("· 도착 시간은 예상값이에요")
+                        .font(.caption13)
                         .foregroundStyle(Palette.sub)
                 }
                 .padding(.top, 14)
@@ -87,7 +92,7 @@ struct StationSheet: View {
             }
             .padding(.horizontal, 20)
         }
-        .background(Palette.background.ignoresSafeArea())
+        .background(Palette.surface.ignoresSafeArea())
         .task(id: current.id) {
             while !Task.isCancelled {
                 await store.refreshSubway(current, minInterval: 15)
@@ -96,25 +101,25 @@ struct StationSheet: View {
         }
     }
 
-    /// 노선 탭: 고르면 노선색으로 칠한다.
+    /// 노선 탭: 배지와 이름, 고르면 진한 글자와 밑줄
     private func lineTab(_ item: SubwayLine, on: Bool) -> some View {
         Button {
             withAnimation(.easeInOut(duration: 0.2)) { pickedLineID = item.id }
         } label: {
-            HStack(spacing: 6) {
-                LineBadge(line: item, size: 22)
-                Text(item.name)
-                    .font(.pre(13.5, .bold))
-                    .foregroundStyle(on ? Color.onColor(hex: item.color) : Palette.ink)
-                    .lineLimit(1)
+            VStack(spacing: 6) {
+                HStack(spacing: 6) {
+                    LineBadge(line: item, size: 20)
+                    Text(item.name)
+                        .font(.pre(14.5, on ? .semibold : .regular))
+                        .foregroundStyle(on ? Palette.ink : Palette.sub)
+                        .lineLimit(1)
+                }
+                Rectangle().fill(on ? Palette.ink : Color.clear).frame(height: 2)
             }
-            .padding(.leading, 5)
-            .padding(.trailing, 12)
-            .frame(height: 34)
-            .background(on ? Color.line(item.color) : Palette.surface, in: Capsule())
-            .overlay(Capsule().stroke(on ? Color.white.opacity(0.6) : Color.clear, lineWidth: 1))
+            .padding(.top, 8)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.95))
+        .buttonStyle(.plain)
     }
 }
 
@@ -127,30 +132,31 @@ private struct ArrivalColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .heavy)) }
+                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)) }
                 Text("\(title) 방면")
-                    .font(.pre(13.5, .bold))
+                    .font(.pre(13.5, .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .heavy)) }
+                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
             }
             .foregroundStyle(Palette.sub)
 
             if let first = arrivals.first {
                 Text(first.whenText)
-                    .font(.pre(28, .bold))
+                    .font(.pre(26, .semibold))
                     .foregroundStyle(first.minutes <= 1 ? Palette.accent : Palette.ink)
                     .monospacedDigit()
-                    .padding(.top, 10)
+                    .contentTransition(.numericText())
+                    .padding(.top, 8)
                 Text(first.whereText)
-                    .font(.pre(13, .semibold))
+                    .font(.pre(13, .medium))
                     .foregroundStyle(Palette.ink)
                 Text(first.destinationText + (first.train.express ? " · 급행" : "") + (first.train.lastCar ? " · 막차" : ""))
                     .font(.pre(12.5))
                     .foregroundStyle(Palette.sub)
                     .lineLimit(1)
                     .padding(.top, 1)
-                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 10)
+                Spacer().frame(height: 10)
                 if arrivals.count > 1 {
                     HStack(spacing: 4) {
                         Text("다음")
@@ -160,7 +166,7 @@ private struct ArrivalColumn: View {
                             .monospacedDigit()
                         Spacer(minLength: 0)
                     }
-                    .font(.pre(13.5, .bold))
+                    .font(.pre(13.5, .medium))
                 } else {
                     Text("다음 열차 정보가 없어요")
                         .font(.pre(12.5))
@@ -168,19 +174,20 @@ private struct ArrivalColumn: View {
                 }
             } else {
                 Text("열차가 없어요")
-                    .font(.pre(18, .bold))
+                    .font(.pre(17, .medium))
                     .foregroundStyle(Palette.faint)
                     .padding(.top, 12)
                     .padding(.bottom, 8)
             }
         }
-        .padding(16)
+        .padding(.vertical, 16)
+        .padding(.horizontal, leading ? 0 : 16)
+        .padding(.trailing, leading ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(20)
     }
 }
 
-/// 승강장 역명판처럼 이전 역과 다음 역 사이에 지금 역을 크게 둔다.
+/// 역 이름을 크게 두고, 아래 노선색 선 양 끝에 이전 역과 다음 역을 둔다.
 struct StationSign: View {
     let line: SubwayLine
     let name: String
@@ -189,35 +196,31 @@ struct StationSign: View {
 
     var body: some View {
         let tint = Color.line(line.color)
-        let ink = Color.onColor(hex: line.color)
-        ZStack {
-            HStack(spacing: 4) {
-                if let before {
-                    Image(systemName: "chevron.left").font(.system(size: 10, weight: .heavy))
-                    Text(before).lineLimit(1).minimumScaleFactor(0.6)
-                }
-                Spacer(minLength: 150)
-                if let after {
-                    Text(after).lineLimit(1).minimumScaleFactor(0.6)
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .heavy))
-                }
-            }
-            .font(.pre(13.5, .semibold))
-            .foregroundStyle(ink)
-            .padding(.horizontal, 16)
-            .frame(height: 46)
-            .background(tint, in: Capsule())
-
+        VStack(spacing: 12) {
             Text(name)
-                .font(.pre(24, .bold))
-                .foregroundStyle(Color(hex: "#14161A"))
+                .font(.pre(28, .bold))
+                .foregroundStyle(Palette.ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, 20)
-                .frame(minWidth: 130, maxWidth: 180)
-                .frame(height: 66)
-                .background(Color.white, in: Capsule())
-                .overlay(Capsule().stroke(tint, lineWidth: 6))
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity)
+            HStack(spacing: 10) {
+                Text(before.map { "‹ \($0)" } ?? "")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ZStack {
+                    Rectangle().fill(tint).frame(height: 3)
+                    Circle()
+                        .fill(Palette.surface)
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().stroke(tint, lineWidth: 3))
+                }
+                .frame(width: 96)
+                Text(after.map { "\($0) ›" } ?? "")
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(.pre(13.5, .regular))
+            .foregroundStyle(Palette.sub)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
         }
     }
 }
