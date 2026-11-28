@@ -126,7 +126,7 @@ struct NetworkMapView: View {
         .overlay(alignment: .top) {
             VStack(alignment: .leading, spacing: 8) {
                 topBar
-                if embedded { legend.padding(.bottom, 0) }
+                if embedded && region.span.latitudeDelta < 0.2 { legend.padding(.bottom, 0) }
             }
         }
         .overlay(alignment: .bottomLeading) {
@@ -164,11 +164,12 @@ struct NetworkMapView: View {
     private func map(dots: [TrainDot]) -> some View {
         // 역 표시는 충분히 확대했을 때 화면 안에 있는 것만 그린다.
         let span = region.span.latitudeDelta
-        let showStations = span < 0.14
-        let showNames = span < 0.07
+        let showStations = span < 0.1
+        let showNames = span < 0.055
         let stations = showStations ? geometry.stations.filter { inView($0.coordinate) } : []
-        let visibleDots = dots.filter { inView($0.coordinate) }
-        let width: CGFloat = span < 0.1 ? 6 : (span < 0.3 ? 4.5 : 3)
+        // 멀리서 볼 때는 열차 점을 빼서 노선 모양이 먼저 보이게 한다.
+        let visibleDots = span < 0.2 ? dots.filter { inView($0.coordinate) } : []
+        let width: CGFloat = span < 0.06 ? 6 : (span < 0.15 ? 4.5 : 3)
 
         return MapReader { proxy in
             Map(position: $camera) {
@@ -334,39 +335,48 @@ struct NetworkMapView: View {
     // MARK: 덧붙는 부품
 
     private var topBar: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             Button {
                 sheet = .search
             } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 16, weight: .bold))
+                    Image("LogoMark")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 26)
                         .foregroundStyle(Palette.accent)
-                    Text("어느 역을 찾으세요?")
+                    Text("역 이름을 검색하세요")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()
                 }
-                .padding(.horizontal, 16)
-                .frame(height: 52)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(color: .black.opacity(0.10), radius: 14, y: 4)
+                .padding(.leading, 16)
+                .frame(height: 54)
+                .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.98))
+
+            Rectangle().fill(Palette.hairline).frame(width: 1, height: 26)
 
             Button {
                 sheet = .route(from: "", to: "")
             } label: {
-                Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 52, height: 52)
-                    .background(Palette.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: Palette.accent.opacity(0.35), radius: 12, y: 4)
+                VStack(spacing: 2) {
+                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.system(size: 17, weight: .semibold))
+                    Text("길찾기")
+                        .font(.pre(10.5, .bold))
+                }
+                .foregroundStyle(Palette.accent)
+                .frame(width: 64, height: 54)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle(scale: 0.94))
+            .buttonStyle(PressStyle(scale: 0.92))
             .accessibilityLabel("가는 길 알아보기")
         }
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 5)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .overlay(alignment: .bottomTrailing) {
@@ -374,13 +384,13 @@ struct NetworkMapView: View {
                 Image(systemName: location.location == nil ? "location" : "location.fill")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.accent)
-                    .frame(width: 52, height: 52)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+                    .frame(width: 46, height: 46)
+                    .background(Palette.surface, in: Circle())
+                    .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
             }
             .buttonStyle(PressStyle(scale: 0.92))
             .padding(.trailing, 16)
-            .offset(y: 62)
+            .offset(y: 58)
             .accessibilityLabel("내 위치로 지도 옮기기")
         }
     }
@@ -403,6 +413,7 @@ struct NetworkMapView: View {
 /// 역 이름으로 찾기.
 struct StationSearchSheet: View {
     @Environment(\.dismiss) private var dismiss
+    var title = "어느 역을 찾으세요?"
     let onPick: (String) -> Void
     @State private var query = ""
     @FocusState private var focused: Bool
@@ -411,7 +422,7 @@ struct StationSearchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(title: "어느 역을 찾으세요?") { dismiss() }
+            SheetHeader(title: title) { dismiss() }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .bold))

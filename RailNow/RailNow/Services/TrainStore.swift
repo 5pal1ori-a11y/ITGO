@@ -77,6 +77,13 @@ final class AppSettings: ObservableObject {
     @Published var favoriteStations: [String] {
         didSet { UserDefaults.standard.set(favoriteStations, forKey: "favoriteStations.v1") }
     }
+    /// 집·회사로 정해 둔 역 이름
+    @Published var homeStation: String {
+        didSet { UserDefaults.standard.set(homeStation, forKey: "homeStation") }
+    }
+    @Published var workStation: String {
+        didSet { UserDefaults.standard.set(workStation, forKey: "workStation") }
+    }
     /// "출발>도착", 최근 것이 앞
     @Published var recentRoutes: [String] {
         didSet { UserDefaults.standard.set(recentRoutes, forKey: "recentRoutes.v1") }
@@ -88,6 +95,8 @@ final class AppSettings: ObservableObject {
         railKey = defaults.string(forKey: "railKey") ?? ""
         favoriteStations = defaults.stringArray(forKey: "favoriteStations.v1") ?? ["2|강남", "1|서울", "shinbundang|판교"]
         recentRoutes = defaults.stringArray(forKey: "recentRoutes.v1") ?? []
+        homeStation = defaults.string(forKey: "homeStation") ?? ""
+        workStation = defaults.string(forKey: "workStation") ?? ""
     }
 
     private func bundled(_ name: String) -> String {

@@ -221,7 +221,7 @@ struct RouteSheet: View {
         .background(Palette.background.ignoresSafeArea())
         .onAppear {
             location.start()
-            if from.isEmpty && !location.denied && (askDestinationFirst || to.isEmpty) {
+            if from.isEmpty && !location.denied {
                 from = RouteSheet.here
             }
             if askDestinationFirst && to.isEmpty {
