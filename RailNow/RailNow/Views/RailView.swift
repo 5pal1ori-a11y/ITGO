@@ -169,15 +169,15 @@ struct RailRow: View {
                             .monospacedDigit()
                     }
                     Spacer()
-                    HStack(alignment: .firstTextBaseline, spacing: 3) {
-                        Text(minutesText(pos.nextTime.timeIntervalSince(now)))
-                            .font(.pre(16, .bold))
-                            .foregroundStyle(Palette.accent)
-                            .monospacedDigit()
-                        Text("뒤 \(pos.next)")
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(pos.next)까지")
                             .font(.pre(13, .semibold))
                             .foregroundStyle(Palette.sub)
                             .lineLimit(1)
+                        Text(pos.nextTime.timeIntervalSince(now) < 60 ? "곧 도착" : minutesText(pos.nextTime.timeIntervalSince(now)))
+                            .font(.pre(16, .bold))
+                            .foregroundStyle(Palette.accent)
+                            .monospacedDigit()
                     }
                 }
                 HStack(spacing: 8) {
