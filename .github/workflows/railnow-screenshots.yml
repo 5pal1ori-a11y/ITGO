@@ -86,6 +86,7 @@ jobs:
               shoot 11-guidewait -screenshotSheet guidewait
               shoot 12-home-guide -screenshotSheet guidebar
               shoot 14-walk -screenshotSheet guidewalk
+              shoot 17-guidedone -screenshotSheet guidedone
             fi
           done
 

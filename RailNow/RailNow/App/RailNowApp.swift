@@ -88,7 +88,11 @@ struct RootView: View {
             }
             guard mode.hasPrefix("guide"), let plan = RouteFinder.shared.plan(from: "서울", to: "판교") else { return }
             guide.start(plan, quiet: true)
-            if mode != "guidewait" { guide.setCurrent(5) }
+            if mode == "guidedone" {
+                guide.setCurrent(guide.stops.count - 1)
+            } else if mode != "guidewait" {
+                guide.setCurrent(5)
+            }
             store.showGuide = mode != "guidebar"
         }
         #endif
