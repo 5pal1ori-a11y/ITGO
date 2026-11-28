@@ -63,6 +63,13 @@ struct RoutesPane: View {
     @State private var to = ""
     @State private var picking: Slot?
     @State private var detail: RouteOption?
+    @State private var walkTarget: WalkTarget?
+
+    struct WalkTarget: Identifiable {
+        let name: String
+        let coordinate: CLLocationCoordinate2D
+        var id: String { name }
+    }
 
     private struct Place {
         let icon: String
@@ -119,6 +126,9 @@ struct RoutesPane: View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
         }
+        .fullScreenCover(item: $walkTarget) { target in
+            WalkGuidanceView(name: target.name, coordinate: target.coordinate)
+        }
         .sheet(item: $detail) { option in
             RouteDetailSheet(option: option, from: fromLabel, to: to) { start(option) }
                 .presentationDetents([.large])
@@ -128,6 +138,14 @@ struct RoutesPane: View {
         .onAppear {
             if UserDefaults.standard.string(forKey: "screenshotTab") == "routes" && to.isEmpty {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { to = "판교" }
+            }
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "walkguide" {
+                // 가장 가까운 역까지 도보 안내 화면
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    if let near = location.nearestStations(limit: 1).first {
+                        walkTarget = WalkTarget(name: near.name, coordinate: near.coordinate)
+                    }
+                }
             }
             if UserDefaults.standard.string(forKey: "screenshotSheet") == "routedetail" {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
@@ -383,15 +401,14 @@ struct RoutesPane: View {
         }
     }
 
-    /// 걸어가기: 대중교통보다 낫거나 비슷하면 맨 위에. 누르면 Apple 지도 도보 길안내를 연다.
+    /// 걸어가기: 대중교통보다 낫거나 비슷하면 맨 위에. 누르면 잇고 안에서 도보 안내를 시작한다.
     private func walkRow(_ walk: (minutes: Int, distance: String), faster: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionLabel(faster ? "걸어가는 게 더 빨라요" : "걸어서 가기")
             Button {
                 guard let c = destinationCoordinate else { return }
-                let item = MKMapItem(placemark: MKPlacemark(coordinate: c))
-                item.name = "\(to)역"
-                item.openInMaps(launchOptions: [MKLaunchOptionsDirectionsModeKey: MKLaunchOptionsDirectionsModeWalking])
+                settings.remember(from: fromLabel, to: to)
+                walkTarget = WalkTarget(name: to, coordinate: c)
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                     Text("\(walk.minutes)")
@@ -404,11 +421,12 @@ struct RoutesPane: View {
                         .foregroundStyle(Palette.sub)
                         .padding(.leading, 10)
                     Spacer()
-                    HStack(spacing: 4) {
-                        Text("길 보기").font(.pre(15, .semibold))
-                        Image(systemName: "arrow.up.right").font(.system(size: 11, weight: .semibold))
-                    }
-                    .foregroundStyle(Palette.accent)
+                    Text("시작")
+                        .font(.pre(14.5, .semibold))
+                        .foregroundStyle(faster ? .white : Palette.accent)
+                        .frame(width: 58, height: 32)
+                        .background(faster ? Palette.accent : Palette.accentSoft,
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 16)
