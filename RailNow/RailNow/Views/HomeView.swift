@@ -515,67 +515,62 @@ private struct StationCard: View {
                 }
                 .padding(.bottom, 12)
 
-                if let upNext = spot.upNext {
-                    DirectionLine(title: "\(upNext) 방면", arrivals: up, loading: source == nil)
-                }
-                if spot.upNext != nil && spot.downNext != nil {
-                    Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 2)
-                }
-                if let downNext = spot.downNext {
-                    DirectionLine(title: "\(downNext) 방면", arrivals: down, loading: source == nil)
+                HStack(spacing: 8) {
+                    if let upNext = spot.upNext {
+                        MiniArrival(title: upNext, leading: true, arrival: up.first, next: up.dropFirst().first, loading: source == nil)
+                    }
+                    if let downNext = spot.downNext {
+                        MiniArrival(title: downNext, leading: false, arrival: down.first, next: down.dropFirst().first, loading: source == nil)
+                    }
                 }
             }
         }
     }
 }
 
-private struct DirectionLine: View {
+/// 즐겨찾는 역 카드 안의 한 방향 칸.
+private struct MiniArrival: View {
     let title: String
-    let arrivals: [Arrival]
+    let leading: Bool
+    let arrival: Arrival?
+    let next: Arrival?
     let loading: Bool
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
-            Text(title)
-                .font(.pre(15, .semibold))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Spacer(minLength: 6)
-            if arrivals.isEmpty {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 3) {
+                if leading { Image(systemName: "chevron.left").font(.system(size: 9, weight: .heavy)) }
+                Text("\(title) 방면").lineLimit(1).minimumScaleFactor(0.7)
+                if !leading { Image(systemName: "chevron.right").font(.system(size: 9, weight: .heavy)) }
+            }
+            .font(.pre(12.5, .bold))
+            .foregroundStyle(Palette.sub)
+            if let arrival {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(arrival.whenText)
+                        .font(.pre(21, .bold))
+                        .foregroundStyle(arrival.minutes <= 1 ? Palette.accent : Palette.ink)
+                        .monospacedDigit()
+                    if let next {
+                        Text(next.whenText)
+                            .font(.pre(13, .semibold))
+                            .foregroundStyle(Palette.faint)
+                            .monospacedDigit()
+                    }
+                }
+                Text(arrival.whereText)
+                    .font(.pre(11.5, .semibold))
+                    .foregroundStyle(Palette.sub)
+            } else {
                 Text(loading ? "받는 중" : "열차 없음")
-                    .font(.pre(13.5, .semibold))
+                    .font(.pre(16, .bold))
                     .foregroundStyle(Palette.faint)
-            }
-            ForEach(Array(arrivals.prefix(2).enumerated()), id: \.offset) { order, item in
-                ArrivalPill(arrival: item, primary: order == 0)
+                    .padding(.vertical, 6)
             }
         }
-        .padding(.vertical, 9)
-    }
-}
-
-/// 도착까지 남은 시간을 알약 모양으로. 첫 열차는 진하게, 곧 오면 파랗게.
-private struct ArrivalPill: View {
-    let arrival: Arrival
-    let primary: Bool
-
-    var body: some View {
-        let soon = arrival.minutes <= 1
-        VStack(spacing: 1) {
-            Text(arrival.whenText)
-                .font(.pre(primary ? 15 : 13.5, .bold))
-                .monospacedDigit()
-            if primary {
-                Text(arrival.stops < 0.15 ? "도착" : "\(max(1, Int((arrival.stops - 0.01).rounded(.up))))정거장 전")
-                    .font(.pre(10.5, .semibold))
-                    .opacity(0.8)
-            }
-        }
-        .foregroundStyle(primary ? (soon ? Color.white : Palette.accent) : Palette.sub)
-        .padding(.horizontal, primary ? 12 : 10)
-        .frame(minWidth: primary ? 66 : 48, minHeight: primary ? 42 : 32)
-        .background(primary ? (soon ? Palette.accent : Palette.accentSoft) : Palette.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
