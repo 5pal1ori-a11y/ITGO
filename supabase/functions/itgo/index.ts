@@ -2,8 +2,8 @@
 //
 //   GET /itgo/subway?line=2호선
 //       서울 열린데이터광장 실시간 열차 위치. 같은 노선은 15초 동안 캐시를 돌려준다.
-//   GET /itgo/tago?op=getStrtpntAlocFndTrainInfo&depPlaceId=..&arrPlaceId=..&depPlandTime=20261128
-//       국토교통부 TAGO 열차정보. 시간표는 6시간, 도시·역 목록은 7일 캐시.
+//   GET /itgo/tago?op=GetStrtpntAlocFndTrainInfo&depPlaceId=..&arrPlaceId=..&depPlandTime=20261128
+//       국토교통부 TAGO 열차정보(2026년 3월 바뀐 주소 1613000/TrainInfo). 시간표는 6시간, 도시·역 목록은 7일 캐시.
 //   GET /itgo/health
 //
 // 필요한 시크릿: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (GitHub Actions가 넣는다)
@@ -17,9 +17,9 @@ const LINES = new Set([
 ]);
 
 const TAGO_OPS: Record<string, { params: string[]; ttl: number }> = {
-  getCtyCodeList: { params: [], ttl: 7 * 24 * 3600 },
-  getCtyAcctoTrainSttnList: { params: ["cityCode"], ttl: 7 * 24 * 3600 },
-  getStrtpntAlocFndTrainInfo: { params: ["depPlaceId", "arrPlaceId", "depPlandTime"], ttl: 6 * 3600 },
+  GetCtyCodeList: { params: [], ttl: 7 * 24 * 3600 },
+  GetCtyAcctoTrainSttnList: { params: ["cityCode"], ttl: 7 * 24 * 3600 },
+  GetStrtpntAlocFndTrainInfo: { params: ["depPlaceId", "arrPlaceId", "depPlandTime"], ttl: 6 * 3600 },
 };
 
 const SUBWAY_TTL = 15;
@@ -91,7 +91,7 @@ async function loadTago(op: string, params: URLSearchParams): Promise<Entry> {
   if (!key.includes("%")) key = encodeURIComponent(key);
   const ttl = TAGO_OPS[op].ttl;
   const query = TAGO_OPS[op].params.map((p) => `&${p}=${encodeURIComponent(params.get(p) ?? "")}`).join("");
-  const url = `https://apis.data.go.kr/1613000/TrainInfoService/${op}?serviceKey=${key}&_type=json&numOfRows=400&pageNo=1${query}`;
+  const url = `https://apis.data.go.kr/1613000/TrainInfo/${op}?serviceKey=${key}&_type=json&numOfRows=400&pageNo=1${query}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   const text = await res.text();
   let ok = false;

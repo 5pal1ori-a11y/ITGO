@@ -99,12 +99,12 @@ enum SubwayLiveService {
     }
 }
 
-/// 공공데이터포털 국토교통부 TAGO 열차정보(TrainInfoService).
+/// 공공데이터포털 국토교통부 TAGO 열차정보(TrainInfo, 2026년 3월에 TrainInfoService에서 주소가 바뀌었다).
 /// 출발역·도착역·날짜로 그날 열차 목록(열차번호, 종류, 출발·도착 시각)을 준다.
 /// 열차의 현재 좌표를 주는 공개 API는 없어서, 이 시간표로 위치를 추정한다.
 enum RailScheduleService {
-    private static let base = "https://apis.data.go.kr/1613000/TrainInfoService"
-    private static let stationCacheKey = "tagoStationIDs.v1"
+    private static let base = "https://apis.data.go.kr/1613000/TrainInfo"
+    private static let stationCacheKey = "tagoStationIDs.v2"
 
     private static func encodedKey(_ key: String) -> String {
         if key.contains("%") { return key }   // 이미 인코딩된 키
@@ -150,11 +150,11 @@ enum RailScheduleService {
             return cached
         }
         var map: [String: String] = [:]
-        let cities = try await items("getCtyCodeList", key: key, query: "")
+        let cities = try await items("GetCtyCodeList", key: key, query: "")
         for city in cities {
             let code = text(city["citycode"])
             guard !code.isEmpty else { continue }
-            let stations = try await items("getCtyAcctoTrainSttnList", key: key, query: "&cityCode=\(code)")
+            let stations = try await items("GetCtyAcctoTrainSttnList", key: key, query: "&cityCode=\(code)")
             for s in stations {
                 let name = text(s["nodename"])
                 let id = text(s["nodeid"])
@@ -194,7 +194,7 @@ enum RailScheduleService {
                     rows = hit
                 } else {
                     rows = try await items(
-                        "getStrtpntAlocFndTrainInfo", key: key,
+                        "GetStrtpntAlocFndTrainInfo", key: key,
                         query: "&depPlaceId=\(from)&arrPlaceId=\(to)&depPlandTime=\(date)"
                     )
                     cache[pair] = rows

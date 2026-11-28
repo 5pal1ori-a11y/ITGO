@@ -83,7 +83,7 @@ jobs:
           base="https://${PROJECT_REF}.supabase.co/functions/v1/itgo"
           sleep 5
           fail=0
-          for path in "health" "subway?line=2%ED%98%B8%EC%84%A0" "tago?op=getCtyCodeList"; do
+          for path in "health" "subway?line=2%ED%98%B8%EC%84%A0" "tago?op=GetCtyCodeList"; do
             code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/$path")
             echo "$code  $(wc -c < /tmp/body) bytes  ${path%%\?*}"
             head -c 300 /tmp/body | sed 's/"trainNo":"[0-9A-Z]*"/"trainNo":"…"/g'; echo
