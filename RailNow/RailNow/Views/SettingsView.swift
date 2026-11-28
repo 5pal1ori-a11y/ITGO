@@ -24,7 +24,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .center, spacing: 10) {
                     Text("설정")
-                        .font(.titleL)
+                        .font(.pre(30, .bold))
                         .foregroundStyle(Palette.ink)
                     Spacer()
                     Text("버전 \(version)")
@@ -34,15 +34,15 @@ struct SettingsView: View {
                         CircleButton(icon: "xmark", tint: Palette.sub, fill: Palette.raised, label: "닫기") { dismiss() }
                     }
                 }
+                .padding(.horizontal, 4)
                 .padding(.top, 10)
-                .padding(.bottom, 4)
 
                 group("데이터 연결", footer: allLive ? nil : "미리보기는 실제 운행과 다를 수 있어요") {
-                    statusRow(icon: "tram.fill", title: "지하철 실시간 위치",
+                    statusRow(icon: "", title: "지하철 실시간 위치",
                               detail: "서울 열린데이터광장 · \(routeText(settings.subwayRoute))",
                               connected: settings.subwayLive, onText: "실시간")
-                    RowDivider()
-                    statusRow(icon: "train.side.front.car", title: "기차 시간표",
+                    RowDivider(inset: 16)
+                    statusRow(icon: "", title: "기차 시간표",
                               detail: "국토교통부 열차정보 · \(routeText(settings.railRoute))",
                               connected: settings.railLive, onText: "연결됨")
                 }
@@ -52,24 +52,23 @@ struct SettingsView: View {
                         withAnimation(.easeInOut(duration: 0.2)) { showKeys.toggle() }
                     } label: {
                         HStack(spacing: 12) {
-                            IconTile(icon: "key.fill", tint: usingKeys ? Palette.accent : Palette.sub)
                             Text("내 인증키 쓰기")
                                 .font(.rowTitle)
                                 .foregroundStyle(Palette.ink)
                             Spacer()
                             Text(usingKeys ? "사용 중" : "사용 안 함")
-                                .font(.caption13)
-                                .foregroundStyle(usingKeys ? Palette.accent : Palette.sub)
+                                .font(.body15)
+                                .foregroundStyle(Palette.sub)
                             Image(systemName: "chevron.down")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Palette.faint)
                                 .rotationEffect(.degrees(showKeys ? 180 : 0))
                         }
                         .padding(.horizontal, 16)
-                        .frame(minHeight: 58)
+                        .frame(minHeight: 48)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowPressStyle())
 
                     if showKeys {
                         RowDivider(inset: 16)
@@ -127,7 +126,7 @@ struct SettingsView: View {
             .padding(.horizontal, 16)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Palette.background.ignoresSafeArea())
+        .background(Palette.grouped.ignoresSafeArea())
         .onAppear {
             seoulDraft = settings.seoulKey
             railDraft = settings.railKey
@@ -147,7 +146,7 @@ struct SettingsView: View {
                 .lineLimit(2)
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: 48)
+        .frame(minHeight: 46)
     }
 
     private func routeText(_ route: AppSettings.Route) -> String {
@@ -160,7 +159,11 @@ struct SettingsView: View {
 
     private func group<Content: View>(_ title: String, footer: String? = nil, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            GroupHeader(title: title)
+            Text(title)
+                .font(.section)
+                .foregroundStyle(Palette.sub)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 6)
             VStack(alignment: .leading, spacing: 0) {
                 content()
             }
@@ -170,16 +173,15 @@ struct SettingsView: View {
                 Text(footer)
                     .font(.caption13)
                     .foregroundStyle(Palette.sub)
-                    .padding(.horizontal, 4)
-                    .padding(.top, 8)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
             }
         }
-        .padding(.top, Space.xl)
+        .padding(.top, 28)
     }
 
     private func statusRow(icon: String, title: String, detail: String, connected: Bool, onText: String) -> some View {
         HStack(spacing: 12) {
-            IconTile(icon: icon, tint: connected ? Palette.accent : Palette.sub)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.rowTitle)
@@ -192,15 +194,15 @@ struct SettingsView: View {
             }
             Spacer(minLength: 8)
             HStack(spacing: 5) {
-                Circle().fill(connected ? Palette.live : Palette.faint).frame(width: 7, height: 7)
+                Circle().fill(connected ? Palette.live : Palette.faint).frame(width: 6, height: 6)
                 Text(connected ? onText : "미리보기")
             }
-            .font(.pre(12.5, .semibold))
-            .foregroundStyle(connected ? Palette.live : Palette.sub)
+            .font(.body15)
+            .foregroundStyle(Palette.sub)
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: 62)
+        .padding(.vertical, 9)
+        .frame(minHeight: 56)
     }
 
     private func keyField(title: String, hint: String, text: Binding<String>, link: String) -> some View {

@@ -239,11 +239,10 @@ struct GuidanceView: View {
                         dismiss()
                     } label: {
                         Text(guide.phase == .finished ? "완료" : "종료")
-                            .font(.pre(13.5, .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
+                            .font(.pre(14, .medium))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .padding(.horizontal, 6)
                             .frame(height: 34)
-                            .background(.white.opacity(0.12), in: Capsule())
                     }
                     .buttonStyle(PressStyle(scale: 0.95))
                 }
@@ -257,7 +256,7 @@ struct GuidanceView: View {
                                 .foregroundStyle(.white.opacity(0.75))
                         }
                         Text(current.name)
-                            .font(.pre(28, .bold))
+                            .font(.pre(26, .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
@@ -266,13 +265,13 @@ struct GuidanceView: View {
                 }
                 .padding(.top, 14)
                 Text(detail(current))
-                    .font(.pre(15.5, .semibold))
+                    .font(.pre(15, .medium))
                     .foregroundStyle(.white)
                     .padding(.top, 8)
             }
             .padding(16)
-            .background(Palette.accent, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-            .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
+            .background(Palette.night, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+            .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
             .padding(.horizontal, 12)
             .padding(.top, 4)
         }

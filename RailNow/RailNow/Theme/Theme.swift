@@ -70,6 +70,7 @@ enum Palette {
     static let star = Color(light: "#E8A100", dark: "#F5C04A")
     static let error = Color(light: "#D93A3F", dark: "#F0595D")
     static let track = Color(light: "#EEF0F3", dark: "#22252A")
+    static let grouped = Color(light: "#F2F3F5", dark: "#0B0C0F")     // 설정처럼 묶음 목록 뒤 바탕
     static let night = Color(hex: "#1C2128")
 
     // 예전 화면에서 쓰던 이름. 새 색 체계로 이어 둔다.
