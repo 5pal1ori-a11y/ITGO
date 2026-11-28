@@ -167,7 +167,7 @@ struct RoutesPane: View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 fieldRow(dot: Palette.live, label: "출발", value: fromLabel, isHere: from.isEmpty) { picking = .from }
-                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 46)
+                Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.leading, 40)
                 fieldRow(dot: Palette.accent, label: "도착", value: to.isEmpty ? "역 선택" : to, isHere: false, empty: to.isEmpty) { picking = .to }
             }
             VStack(spacing: 8) {
@@ -176,14 +176,19 @@ struct RoutesPane: View {
                     from = to
                     to = oldFrom
                 } label: {
+                    // 바꾸기: 얇은 테두리 원(쓸 수 없으면 옅게)
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 15, weight: .regular))
-                        .foregroundStyle(Palette.sub)
-                        .frame(width: 40, height: 40)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(to.isEmpty || from.isEmpty ? Palette.faint : Palette.ink)
+                        .frame(width: 32, height: 32)
+                        .background(Palette.surface, in: Circle())
+                        .overlay(Circle().stroke(Palette.hairline, lineWidth: 1))
+                        .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.9))
                 .disabled(to.isEmpty || from.isEmpty)
+                .animation(.easeOut(duration: 0.2), value: from + to)
                 .accessibilityLabel("타는 곳과 내리는 역 바꾸기")
                 if !from.isEmpty {
                     Button {
@@ -199,10 +204,10 @@ struct RoutesPane: View {
                     .accessibilityLabel("내 위치에서 출발")
                 }
             }
-            .padding(.trailing, 12)
+            .padding(.trailing, 6)
         }
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).stroke(Palette.hairline, lineWidth: 0.5))
     }
 
     private func fieldRow(dot: Color, label: String, value: String, isHere: Bool, empty: Bool = false, action: @escaping () -> Void) -> some View {

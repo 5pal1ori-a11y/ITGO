@@ -204,9 +204,10 @@ struct RailRow: View {
                 Text(left < 60 ? "곧" : minutesText(left))
                     .font(.num(17, .medium))
                     .foregroundStyle(left < 120 ? Palette.accent : Palette.ink)
-                Text(pos.next)
+                Text("\(pos.next) \(KST.hm(pos.nextTime))")
                     .font(.caption13)
                     .foregroundStyle(Palette.sub)
+                    .monospacedDigit()
                     .lineLimit(1)
             }
         }

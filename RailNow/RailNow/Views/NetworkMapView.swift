@@ -123,12 +123,6 @@ struct NetworkMapView: View {
             map(dots: trainDots(at: context.date))
         }
         .overlay(alignment: .top) {
-            // 상태 표시줄 뒤: 지도 글자와 겹치지 않게 바탕색을 옅게 깐다(검색창과 지도를 잇는 층)
-            Palette.background.opacity(0.86)
-                .frame(height: 0)
-                .ignoresSafeArea(edges: .top)
-        }
-        .overlay(alignment: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 topBar
                 HStack(alignment: .top) {
@@ -393,12 +387,12 @@ struct NetworkMapView: View {
                         .frame(width: 22)
                         .foregroundStyle(Palette.accent)
                     Text("어디로 갈까요?")
-                        .font(.pre(16.5, .regular))
+                        .font(.pre(16, .regular))
                         .foregroundStyle(Palette.sub)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 16)
-                .frame(height: 52)
+                .padding(.leading, 14)
+                .frame(height: 46)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -414,7 +408,7 @@ struct NetworkMapView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.9))
-            .padding(.trailing, 8)
+            .padding(.trailing, 4)
             .accessibilityLabel("역 찾기")
         }
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
@@ -427,7 +421,7 @@ struct NetworkMapView: View {
             Image(systemName: location.location == nil ? "location" : "location.fill")
                 .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(Palette.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: 42, height: 42)
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                 .shadow(color: Color.black.opacity(0.10), radius: 8, y: 2)
         }

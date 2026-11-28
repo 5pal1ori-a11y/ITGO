@@ -47,6 +47,13 @@ struct HomeView: View {
                 NetworkMapView(embedded: true)
                 panel(height: height, full: full)
             }
+            // 상태 표시줄 뒤를 바탕색으로 덮어 시계와 지도 글자가 겹치지 않게 한다
+            .overlay(alignment: .top) {
+                Palette.background.opacity(0.92)
+                    .frame(height: geo.safeAreaInsets.top)
+                    .offset(y: -geo.safeAreaInsets.top)
+                    .allowsHitTesting(false)
+            }
         }
         .task(id: settings.favoriteStations) {
             while !Task.isCancelled {

@@ -199,14 +199,14 @@ struct SubwayView: View {
         Button {
             withAnimation(.easeOut(duration: 0.2)) { store.selectedLineID = item.id }
         } label: {
-            VStack(spacing: 5) {
-                LineBadge(line: item, size: 26)
-                    .opacity(on ? 1 : 0.55)
-                Capsule()
-                    .fill(on ? Palette.ink : Color.clear)
-                    .frame(width: 16, height: 2)
-            }
-            .frame(minWidth: 34, minHeight: 40)
+            // 모든 노선은 같은 크기·원래 색. 고른 노선만 바탕색 틈을 둔 바깥 고리로 표시
+            LineBadge(line: item, size: 26)
+                .padding(2.5)
+                .overlay(
+                    Capsule()
+                        .stroke(on ? Color.line(item.color) : Color.clear, lineWidth: 2)
+                )
+                .frame(minWidth: 36, minHeight: 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
