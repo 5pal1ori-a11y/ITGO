@@ -34,11 +34,13 @@ final class WalkRouter: ObservableObject {
         request.source = MKMapItem(placemark: MKPlacemark(coordinate: here.coordinate))
         request.destination = MKMapItem(placemark: MKPlacemark(coordinate: coordinate))
         request.transportType = .walking
+        // 여러 길을 받아 가장 짧은 길을 고른다(한 길만 받으면 크게 돌아가는 길이 올 때가 있다).
+        request.requestsAlternateRoutes = true
 
         Task { @MainActor in
             defer { self.running.remove(name) }
             guard let response = try? await MKDirections(request: request).calculate(),
-                  let route = response.routes.first else { return }
+                  let route = response.routes.min(by: { $0.distance < $1.distance }) else { return }
             // 말이 안 되는 길(직선거리의 3배 넘게 돌아가거나, 1km당 20분 넘게 걸린다는 값)은 버리고 직선 어림값을 쓴다.
             let straight = here.distance(from: CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude))
             let minutes = route.expectedTravelTime / 60

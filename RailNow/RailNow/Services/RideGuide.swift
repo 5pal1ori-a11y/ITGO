@@ -333,6 +333,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         follow()
         if phase == .riding && trainNumber == nil { timeStep() }
+        sensorStep()
         objectWillChange.send()   // 남은 시간 갱신
     }
 
@@ -355,6 +356,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         if phase == .waiting {
             watchPlatform(leg: leg, trains: trains, boardIndex: i0)
         } else if phase == .riding {
+            if trainNumber == nil { adoptTrain(leg: leg, trains: trains) }
             trackTrain(leg: leg, trains: trains)
         }
     }
@@ -414,6 +416,25 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         pushActivity()
     }
 
+    /// 센서나 시간으로 따라가던 중 실시간 열차가 잡히면, 지금 역 바로 근처에 있는 같은 방향 열차를 내 열차로 삼는다.
+    private func adoptTrain(leg: RideLeg, trains: [PlacedTrain]) {
+        guard store?.subwaySource[leg.line.id]?.isLive == true, source != .manual,
+              Date().timeIntervalSince(boardedAt) > 20 else { return }
+        let k = index - leg.firstStop
+        guard leg.segIndex.indices.contains(k) else { return }
+        let here = leg.segIndex[k]
+        // 지금 역에서 앞뒤 반 정거장 안에 있는 실제 열차 중 가장 가까운 것
+        let candidates = trains.filter { !$0.train.estimated }
+            .map { ($0, distance($0, to: here, leg: leg)) }
+            .filter { abs($0.1) <= 0.6 }
+        guard let best = candidates.min(by: { abs($0.1) < abs($1.1) }) else { return }
+        // 후보가 둘 이상 비슷하게 가까우면 고르지 않는다(잘못 따라가는 것보다 시간으로 가는 게 낫다)
+        if candidates.filter({ abs(abs($0.1) - abs(best.1)) < 0.2 }).count > 1 { return }
+        trainNumber = best.0.id
+        source = .train
+        trainLostSince = nil
+    }
+
     /// 타고 있는 동안: 탄 열차의 위치로 지금 역을 정한다.
     private func trackTrain(leg: RideLeg, trains: [PlacedTrain]) {
         guard let number = trainNumber else { return }
@@ -462,6 +483,54 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             source = .time
             move(to: byTime, confirmed: false)
         }
+    }
+
+    /// 실시간 열차 정보가 없거나 늦을 때도 움직임 센서·GPS·시간표로 탑승과 하차를 알아챈다.
+    /// - 탑승: 타는 역 가까이에서(또는 지하라 GPS가 끊긴 채) 차량 이동이 20초 넘게 이어지거나, GPS 속도가 초속 8m를 넘는다.
+    /// - 하차·환승: 내릴 역에 닿을 시각이 거의 되었고, 차량 이동이 끝나 10초 넘게 걷거나 내릴 역 옆에 멈춰 있다.
+    private func sensorStep() {
+        let fixFresh = lastFix.map { Date().timeIntervalSince($0.timestamp) < 30 } ?? false
+
+        if phase == .waiting, walkMinutesLeft == nil, let c = current?.coordinate {
+            let station = CLLocation(latitude: c.latitude, longitude: c.longitude)
+            let near = lastFix.map { $0.distance(from: station) < 300 } ?? true
+            let underground = !fixFresh
+            let riding = motion == .vehicle && motionSeconds >= 20
+            let fast = fixFresh && (lastFix?.speed ?? 0) > 8 && (lastFix.map { $0.distance(from: station) < 1500 } ?? false)
+            if (riding && (near || underground)) || fast {
+                boardBySensor()
+            }
+            return
+        }
+
+        guard phase == .riding, let target, target.id > index else { return }
+        // 내릴 역 바로 앞까지 왔을 때만 본다(중간 역에서 걷는다고 내린 것으로 치지 않게)
+        guard target.id - index <= 1 else { return }
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        guard raw >= target.minute - 0.7, Date().timeIntervalSince(boardedAt) > 60 else { return }
+        let walkedOff = motion == .walking && motionSeconds >= 10
+        var stoppedThere = false
+        if fixFresh, let fix = lastFix, let c = target.coordinate {
+            stoppedThere = fix.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 250 && fix.speed >= 0 && fix.speed < 2
+        }
+        if walkedOff || stoppedThere {
+            source = stoppedThere ? .gps : .time
+            move(to: target.id, confirmed: true)
+        }
+    }
+
+    /// 센서로 탑승을 확인했을 때: 열차 번호 없이 시간표로 따라가다가, 실시간 열차가 잡히면 그쪽으로 넘어간다.
+    private func boardBySensor() {
+        boardedAt = Date()
+        trainNumber = nil
+        phase = .riding
+        source = .time
+        trainLostSince = nil
+        ridingSince = Date()
+        ridingFromMinute = stops[index].minute
+        incoming = nil
+        lastSeen = [:]
+        pushActivity()
     }
 
     private func move(to id: Int, confirmed: Bool) {
