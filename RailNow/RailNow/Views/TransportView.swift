@@ -431,25 +431,22 @@ private struct RouteOptionCard: View {
     }
 }
 
-/// 걷기와 노선별 시간을 길이로 보여 주는 막대.
+/// 걷기와 노선별 시간을 길이로 보여 주는 막대. 각 조각은 걸리는 시간에 비례한다.
 private struct TimeBar: View {
     let option: RouteOption
 
     var body: some View {
+        let parts: [(color: Color, minutes: Int)] =
+            (option.walkMinutes > 0 ? [(Palette.faint.opacity(0.6), option.walkMinutes)] : [])
+            + option.plan.legs.map { (Color(hex: $0.line.color), max($0.minutes, 1)) }
+        let sum = CGFloat(max(parts.reduce(0) { $0 + $1.minutes }, 1))
         GeometryReader { geo in
-            let total = CGFloat(max(option.totalMinutes, 1))
-            let gaps = CGFloat(option.plan.legs.count + (option.walkMinutes > 0 ? 1 : 0) - 1) * 3
-            let usable = max(geo.size.width - gaps, 10)
+            let usable = max(geo.size.width - CGFloat(parts.count - 1) * 3, 10)
             HStack(spacing: 3) {
-                if option.walkMinutes > 0 {
+                ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
                     Capsule()
-                        .fill(Palette.faint.opacity(0.6))
-                        .frame(width: max(8, usable * CGFloat(option.walkMinutes) / total))
-                }
-                ForEach(option.plan.legs) { leg in
-                    Capsule()
-                        .fill(Color(hex: leg.line.color))
-                        .frame(width: max(8, usable * CGFloat(leg.minutes + 4) / total))
+                        .fill(part.color)
+                        .frame(width: usable * CGFloat(part.minutes) / sum)
                 }
             }
         }

@@ -73,6 +73,10 @@ jobs:
               shoot 5-station -screenshotTab subway -screenshotLine 2 -screenshotSheet station
               shoot 7-lines -screenshotTab subway -screenshotLine 2 -screenshotSheet lines
               shoot 8-settings -screenshotTab settings
+              # 설정 탭이 하얗게 나오던 원인 확인용: 앱 로그와 충돌 기록을 남긴다
+              xcrun simctl spawn "$UDID" log show --last 40s --style compact --predicate 'process == "RailNow"' > shots/settings-log.txt 2>&1 || true
+              ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i railnow > shots/crash-list.txt || true
+              for f in $(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i railnow | head -1); do head -c 6000 ~/Library/Logs/DiagnosticReports/$f > shots/crash.txt; done
               shoot 9-guide -screenshotSheet guide
               shoot 10-guidebar -screenshotTab subway -screenshotLine 2 -screenshotSheet guidebar
               shoot 11-guidewait -screenshotSheet guidewait
@@ -88,6 +92,7 @@ jobs:
           set -euo pipefail
           mkdir -p out
           for f in shots/*.png; do sips -s format jpeg -s formatOptions 70 -Z 1400 "$f" --out "out/$(basename "${f%.png}").jpg" >/dev/null; done
+          cp shots/*.txt out/ 2>/dev/null || true
           cd out
           git init -q -b railnow-screenshots
           git config user.name "github-actions[bot]"
