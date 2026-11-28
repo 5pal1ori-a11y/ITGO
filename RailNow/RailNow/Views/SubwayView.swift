@@ -180,7 +180,7 @@ struct SubwayView: View {
                     HStack(spacing: 6) {
                         ForEach(0..<line.segments.count, id: \.self) { i in
                             Chip(title: line.segmentTitle(i), selected: i == min(segment, line.segments.count - 1),
-                                 selectedFill: Color.line(line.color), selectedText: Color.onColor.line(line.color)) {
+                                 selectedFill: Color.line(line.color), selectedText: Color.onColor(hex: line.color)) {
                                 segment = i
                             }
                         }
@@ -205,7 +205,7 @@ struct SubwayView: View {
                 if on {
                     Text(item.name)
                         .font(.pre(14, .bold))
-                        .foregroundStyle(Color.onColor.line(item.color))
+                        .foregroundStyle(Color.onColor(hex: item.color))
                 }
             }
             .padding(.leading, 6)
@@ -461,7 +461,7 @@ private struct TrainChip: View {
 
     var body: some View {
         let tint = Color.line(line.color)
-        let ink = Color.onColor.line(line.color)
+        let ink = Color.onColor(hex: line.color)
         HStack(spacing: 4) {
             Image(systemName: "tram.fill")
                 .font(.system(size: 11, weight: .semibold))
@@ -557,7 +557,7 @@ struct SubwayTrainSheet: View {
 
     var body: some View {
         let tint = Color.line(line.color)
-        let ink = Color.onColor.line(line.color)
+        let ink = Color.onColor(hex: line.color)
         let dest = SubwayLine.normalize(train.destination)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {

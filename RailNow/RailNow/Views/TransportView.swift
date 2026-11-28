@@ -748,7 +748,7 @@ private struct SegmentBar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor.line(part.line?.color ?? "#000000"))
+                    .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor(hex: part.line?.color ?? "#000000"))
                     .frame(width: width, height: 24)
                     .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: Capsule())
                 }

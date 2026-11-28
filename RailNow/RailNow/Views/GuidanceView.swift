@@ -92,7 +92,7 @@ struct GuidanceListView: View {
     private func hero(_ current: RideStop) -> some View {
         let line = guide.phase == .waiting ? (guide.currentLeg?.line ?? current.line) : current.line
         let tint = Color.line(line.color)
-        let ink = Color.onColor.line(line.color)
+        let ink = Color.onColor(hex: line.color)
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -304,7 +304,7 @@ private struct StopLine: View {
             if mode == .current {
                 Text("지금")
                     .font(.pre(12, .bold))
-                    .foregroundStyle(Color.onColor.line(stop.line.color))
+                    .foregroundStyle(Color.onColor(hex: stop.line.color))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(tint, in: Capsule())

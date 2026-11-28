@@ -105,7 +105,7 @@ struct StationSheet: View {
                 LineBadge(line: item, size: 22)
                 Text(item.name)
                     .font(.pre(13.5, .bold))
-                    .foregroundStyle(on ? Color.onColor.line(item.color) : Palette.ink)
+                    .foregroundStyle(on ? Color.onColor(hex: item.color) : Palette.ink)
                     .lineLimit(1)
             }
             .padding(.leading, 5)
@@ -189,7 +189,7 @@ struct StationSign: View {
 
     var body: some View {
         let tint = Color.line(line.color)
-        let ink = Color.onColor.line(line.color)
+        let ink = Color.onColor(hex: line.color)
         ZStack {
             HStack(spacing: 4) {
                 if let before {

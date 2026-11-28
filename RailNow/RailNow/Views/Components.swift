@@ -32,7 +32,7 @@ struct LineBadge: View {
         let single = line.short.count == 1
         Text(line.short)
             .font(.pre(single ? size * 0.54 : size * 0.42, .bold))
-            .foregroundStyle(Color.onColor.line(line.color))
+            .foregroundStyle(Color.onColor(hex: line.color))
             .lineLimit(1)
             .fixedSize()
             .padding(.horizontal, single ? 0 : size * 0.26)
