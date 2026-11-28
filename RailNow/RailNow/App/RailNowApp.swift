@@ -65,10 +65,8 @@ struct RootView: View {
             guard phase == .waiting, let here = location.location, let current = guide.current, let c = current.coordinate else { return }
             router.update(from: here, to: current.name, coordinate: c)
         }
-        .sheet(isPresented: $store.showGuide) {
+        .fullScreenCover(isPresented: $store.showGuide) {
             GuidanceView()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
         }
         #if DEBUG
         .onAppear {

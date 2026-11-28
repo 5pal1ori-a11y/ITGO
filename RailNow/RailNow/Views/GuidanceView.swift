@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 탑승 안내 화면. 지금 역을 크게 보여 주고, 내릴 역까지 남은 정거장과 지나갈 역을 늘어놓는다.
+/// 탑승 안내의 역 목록 화면. 지도 안내 화면에서 "지나갈 역"을 누르면 열린다.
 /// 탑승 여부는 묻지 않는다. RideGuide가 열차 위치와 GPS로 알아챈다.
-struct GuidanceView: View {
+struct GuidanceListView: View {
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var router: WalkRouter
     @Environment(\.dismiss) private var dismiss
