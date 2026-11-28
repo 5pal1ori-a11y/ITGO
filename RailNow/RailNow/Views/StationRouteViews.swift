@@ -12,19 +12,32 @@ struct StationSheet: View {
     /// (역 이름, 출발역으로 쓸지)
     let onRoute: (String, Bool) -> Void
     @State private var pickedLineID: String?
+    /// 이전·다음 역을 눌러 옮겨 간 역(없으면 처음 연 역)
+    @State private var movedName: String?
 
-    private var name: String { line.segments[segment][index] }
+    private var name: String { movedName ?? line.segments[segment][index] }
 
     /// 고른 노선 위의 이 역. 처음에는 연 노선.
     private var spot: StationSpot {
         if let id = pickedLineID, id != line.id, let other = store.spot(lineID: id, name: name) { return other }
+        if movedName != nil, let here = store.spot(lineID: line.id, name: name) { return here }
         return StationSpot(line: line, segment: segment, index: index)
+    }
+
+    /// 옆 역으로 옮긴다. 그 역에 다른 노선이 없으면 노선 탭도 처음 노선으로 돌린다.
+    private func move(to other: String) {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            let current = spot.line.id
+            movedName = other
+            pickedLineID = current == line.id ? nil : (store.spot(lineID: current, name: other) != nil ? current : nil)
+        }
     }
 
     var body: some View {
         let spot = spot
         let current = spot.line
-        let lines = [line] + (RouteFinder.shared.stationLines[name] ?? []).filter { $0.id != line.id }
+        let lines = ((RouteFinder.shared.stationLines[name] ?? []).contains { $0.id == line.id } ? [line] : [])
+            + (RouteFinder.shared.stationLines[name] ?? []).filter { $0.id != line.id }
         let source = store.subwaySource[current.id] ?? .preview
         let favorite = settings.isFavorite(lineID: current.id, name: name)
 
@@ -43,18 +56,29 @@ struct StationSheet: View {
                         lineTab(current, on: true)
                     }
                     Spacer(minLength: 0)
-                    CircleButton(
-                        icon: favorite ? "star.fill" : "star",
-                        tint: favorite ? Palette.star : Palette.sub,
-                        fill: .clear,
-                        label: favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"
-                    ) {
+                    Button {
                         settings.toggleStation(lineID: current.id, name: name)
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: favorite ? "star.fill" : "star")
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(favorite ? Palette.star : Palette.sub)
+                            Text(favorite ? "저장됨" : "저장")
+                                .font(.pre(14, .medium))
+                                .foregroundStyle(favorite ? Palette.ink : Palette.sub)
+                        }
+                        .frame(minWidth: 44, minHeight: 40)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .sensoryFeedback(.success, trigger: favorite)
+                    .accessibilityLabel(favorite ? "즐겨찾기 해제" : "즐겨찾기 추가")
                 }
                 .padding(.top, 16)
 
-                StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext)
+                StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext,
+                            onBefore: { if let n = spot.upNext { move(to: n) } },
+                            onAfter: { if let n = spot.downNext { move(to: n) } })
                     .padding(.top, 18)
                     .padding(.bottom, 20)
 
@@ -193,19 +217,21 @@ struct StationSign: View {
     let name: String
     let before: String?
     let after: String?
+    var onBefore: (() -> Void)? = nil
+    var onAfter: (() -> Void)? = nil
 
     var body: some View {
         let tint = Color.line(line.color)
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Text(name)
                 .font(.pre(28, .bold))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
-            HStack(spacing: 10) {
-                Text(before.map { "‹ \($0)" } ?? "")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                .contentTransition(.opacity)
+            HStack(spacing: 8) {
+                side(before, leading: true, action: onBefore)
                 ZStack {
                     Rectangle().fill(tint).frame(height: 3)
                     Circle()
@@ -213,15 +239,32 @@ struct StationSign: View {
                         .frame(width: 11, height: 11)
                         .overlay(Circle().stroke(tint, lineWidth: 3))
                 }
-                .frame(width: 96)
-                Text(after.map { "\($0) ›" } ?? "")
-                    .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(width: 84)
+                side(after, leading: false, action: onAfter)
             }
-            .font(.pre(13.5, .regular))
-            .foregroundStyle(Palette.sub)
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
         }
+    }
+
+    private func side(_ station: String?, leading: Bool, action: (() -> Void)?) -> some View {
+        Button {
+            action?()
+        } label: {
+            HStack(spacing: 3) {
+                if leading, station != nil { Image(systemName: "chevron.left").font(.system(size: 11, weight: .medium)) }
+                Text(station ?? "")
+                    .font(.pre(14, .regular))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if !leading, station != nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)) }
+            }
+            .foregroundStyle(Palette.sub)
+            .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(station == nil || action == nil)
+        .accessibilityLabel(station.map { "\($0)역으로 이동" } ?? "")
     }
 }
 

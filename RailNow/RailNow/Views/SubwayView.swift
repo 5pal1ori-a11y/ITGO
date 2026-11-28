@@ -500,6 +500,14 @@ struct LinePickerSheet: View {
     @EnvironmentObject private var store: TrainStore
     @Environment(\.dismiss) private var dismiss
     let onPick: (String) -> Void
+    @State private var query = ""
+
+    private func matches(_ line: SubwayLine) -> Bool {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return true }
+        return line.name.contains(q) || line.short.contains(q)
+            || line.segments.contains { $0.contains { $0.contains(q) } }
+    }
 
     var body: some View {
         ScrollView {
@@ -517,16 +525,36 @@ struct LinePickerSheet: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
-                .padding(.bottom, 6)
+                .padding(.bottom, 10)
 
-                let numbered = store.catalog.lines.filter { $0.short.count == 1 && $0.short.first?.isNumber == true }
-                let others = store.catalog.lines.filter { !($0.short.count == 1 && $0.short.first?.isNumber == true) }
-                pickerSection("수도권 전철", numbered)
-                pickerSection("광역·경전철", others)
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 14, weight: .regular))
+                        .foregroundStyle(Palette.sub)
+                    TextField("노선이나 역 이름", text: $query)
+                        .font(.pre(15, .regular))
+                        .autocorrectionDisabled()
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 36)
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .padding(.horizontal, 16)
+
+                let numbered = store.catalog.lines.filter { $0.short.count == 1 && $0.short.first?.isNumber == true && matches($0) }
+                let others = store.catalog.lines.filter { !($0.short.count == 1 && $0.short.first?.isNumber == true) && matches($0) }
+                if !numbered.isEmpty { pickerSection("수도권 전철", numbered) }
+                if !others.isEmpty { pickerSection("광역·경전철", others) }
                 Color.clear.frame(height: 30)
             }
         }
         .background(Palette.surface.ignoresSafeArea())
+    }
+
+    /// 노선 설명: 처음–끝 역, 실시간이 없으면 덧붙인다
+    private func subtitle(_ line: SubwayLine) -> String {
+        let main = line.segments.first ?? []
+        let range = line.loop ? "순환" : "\(main.first ?? "") – \(main.last ?? "")"
+        return line.live == nil ? "\(range) · 실시간 없음" : range
     }
 
     private func pickerSection(_ title: String, _ lines: [SubwayLine]) -> some View {
@@ -539,30 +567,38 @@ struct LinePickerSheet: View {
                 .padding(.bottom, 4)
             ForEach(Array(lines.enumerated()), id: \.element.id) { order, line in
                 let on = line.id == store.selectedLineID
-                if order > 0 { RowDivider(inset: 62) }
+                if order > 0 { RowDivider(inset: 64) }
                 Button {
                     onPick(line.id)
                 } label: {
                     HStack(spacing: 12) {
-                        LineBadge(line: line, size: 26)
-                            .frame(width: 30)
-                        Text(line.name)
-                            .font(.pre(16, on ? .semibold : .regular))
-                            .foregroundStyle(Palette.ink)
-                        Spacer()
-                        if line.live == nil {
-                            Text("실시간 없음")
+                        LineBadge(line: line, size: 28)
+                            .frame(width: 32)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(line.name)
+                                .font(.pre(16, on ? .semibold : .regular))
+                                .foregroundStyle(Palette.ink)
+                            Text(subtitle(line))
                                 .font(.caption13)
-                                .foregroundStyle(Palette.faint)
+                                .foregroundStyle(Palette.sub)
+                                .lineLimit(1)
                         }
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(Palette.accent)
-                            .opacity(on ? 1 : 0)
+                        Spacer()
+                        // 고른 노선: 채운 원에 체크, 나머지: 빈 원(iOS 선택 목록처럼)
+                        ZStack {
+                            Circle()
+                                .stroke(on ? Palette.accent : Palette.hairline, lineWidth: 1.5)
+                                .frame(width: 22, height: 22)
+                            if on {
+                                Circle().fill(Palette.accent).frame(width: 22, height: 22)
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(.white)
+                            }
+                        }
                     }
                     .padding(.horizontal, 20)
-                    .frame(minHeight: 50)
-                    .background(on ? Palette.accentSoft.opacity(0.6) : Color.clear)
+                    .frame(minHeight: 58)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowPressStyle())

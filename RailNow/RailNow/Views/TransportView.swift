@@ -361,7 +361,7 @@ struct RoutesPane: View {
             EmptyView()
         } else {
             HStack(alignment: .firstTextBaseline) {
-                sectionLabel("\(to)까지 \(list.count)개 경로")
+                sectionLabel("\(fromLabel == RouteSheet.here ? "내 위치" : fromLabel) → \(to) · 경로 \(list.count)개")
                 Spacer()
                 Text("예상값")
                     .font(.caption13)
@@ -477,7 +477,16 @@ private struct RouteOptionCard: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
-                PillButton(title: "안내 시작", icon: "chevron.right", prominent: true, action: onStart)
+                Button(action: onStart) {
+                    Text("시작")
+                        .font(.pre(14.5, .semibold))
+                        .foregroundStyle(best ? .white : Palette.accent)
+                        .frame(width: 58, height: 32)
+                        .background(best ? Palette.accent : Palette.accentSoft,
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.95))
                     .accessibilityLabel("이 경로로 안내 시작")
             }
         }

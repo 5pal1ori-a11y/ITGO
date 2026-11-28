@@ -284,6 +284,9 @@ struct GuidanceView: View {
                 if !overview, guide.phase == .riding || guide.phase == .waiting, let next = guide.next, guide.walkMinutesLeft == nil {
                     Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.top, 14)
                     HStack(spacing: 8) {
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.line(line.color))
                         Text("다음")
                             .font(.pre(13, .regular))
                             .foregroundStyle(.white.opacity(0.55))
@@ -350,7 +353,42 @@ struct GuidanceView: View {
     // MARK: 아래쪽 패널
 
     /// 아래 정보 띠: 남은 시간·남은 정거장·도착 시각을 세 칸으로, 그 아래 진행 막대와 위치 확인 방법, 맨 아래 동작 세 개.
+    @ViewBuilder
     private var bottomPanel: some View {
+        if guide.phase == .finished {
+            finishedPanel
+        } else {
+            ridingPanel
+        }
+    }
+
+    /// 도착 상태: 도착 시각과 안내 끝내기만
+    private var finishedPanel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("\(guide.destination)에 도착했어요")
+                    .font(.pre(20, .semibold))
+                    .foregroundStyle(Palette.ink)
+                Text("\(guide.origin)에서 출발 · \(KST.hm(Date())) 도착")
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .monospacedDigit()
+            }
+            PrimaryButton(title: "안내 끝내기") {
+                guide.stop()
+                dismiss()
+            }
+        }
+        .padding(16)
+        .background(
+            Palette.surface
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
+                .shadow(color: .black.opacity(0.10), radius: 10, y: -1)
+                .ignoresSafeArea(edges: .bottom)
+        )
+    }
+
+    private var ridingPanel: some View {
         let target = guide.target
         return VStack(spacing: 0) {
             HStack(spacing: 0) {
