@@ -53,7 +53,7 @@ jobs:
           xcrun simctl install "$UDID" "$APP"
           # 위치 기능이 보이게 강남역 근처로 위치를 정하고 권한을 미리 준다.
           xcrun simctl privacy "$UDID" grant location "$BID" || true
-          xcrun simctl location "$UDID" set 37.4995,127.0313 || true
+          xcrun simctl location "$UDID" set 37.5012,127.0300 || true
           mkdir -p shots
 
           shoot() {  # $1 이름, 나머지는 실행 인자
@@ -79,6 +79,7 @@ jobs:
               shoot 11-guidewait -screenshotSheet guidewait
               shoot 12-home-guide -screenshotSheet guidebar
               shoot 13-route-here -screenshotTab subway -screenshotSheet routehere
+              shoot 14-walk -screenshotSheet guidewalk
             fi
           done
           ls -la shots

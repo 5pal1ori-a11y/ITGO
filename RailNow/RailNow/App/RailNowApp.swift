@@ -80,6 +80,16 @@ struct RootView: View {
         .onAppear {
             // 시뮬레이터 스크린샷용: -screenshotSheet guide | guidewait | guidebar
             let mode = UserDefaults.standard.string(forKey: "screenshotSheet") ?? ""
+            if mode == "guidewalk" {
+                // 위치가 잡힌 뒤 가장 가까운 역에서 판교까지 안내를 시작한다(걷는 길이 지도에 보이게).
+                location.start()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                    guard let near = location.nearestStations(limit: 1).first,
+                          let plan = RouteFinder.shared.plan(from: near.name, to: "판교") else { return }
+                    guide.start(plan, walk: near, quiet: true)
+                }
+                return
+            }
             guard mode.hasPrefix("guide"), let plan = RouteFinder.shared.plan(from: "서울", to: "판교") else { return }
             guide.start(plan, quiet: true)
             if mode != "guidewait" { guide.setCurrent(5) }

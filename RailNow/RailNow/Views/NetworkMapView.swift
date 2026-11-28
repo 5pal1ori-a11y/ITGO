@@ -133,6 +133,17 @@ struct NetworkMapView: View {
         .overlay(alignment: .bottomLeading) {
             if !embedded { legend }
         }
+        #if DEBUG
+        .onAppear {
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "guidewalk" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    if let here = location.location?.coordinate {
+                        camera = .region(MKCoordinateRegion(center: here, span: MKCoordinateSpan(latitudeDelta: 0.012, longitudeDelta: 0.012)))
+                    }
+                }
+            }
+        }
+        #endif
         .sheet(item: $sheet) { item in
             switch item {
             case .search:
