@@ -153,6 +153,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var motion: Motion = .unknown
     private var motionSince = Date()
     private let motionManager = CMMotionActivityManager()
+    private var motionRunning = false
     private var backgroundSession: AnyObject?
 
     override init() {
@@ -166,7 +167,8 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// 움직임 센서: 걷기·차량·멈춤을 받아 둔다. 권한이 없거나 기기가 지원하지 않으면 unknown으로 남는다.
     private func startMotion() {
-        guard CMMotionActivityManager.isActivityAvailable() else { return }
+        guard CMMotionActivityManager.isActivityAvailable(), !motionRunning else { return }
+        motionRunning = true
         motionManager.startActivityUpdates(to: .main) { [weak self] activity in
             guard let self, let activity, activity.confidence != .low else { return }
             let next: Motion
@@ -261,7 +263,11 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         timer?.invalidate()
         timer = nil
         manager.stopUpdatingLocation()
-        motionManager.stopActivityUpdates()
+        // 켠 적이 없으면 건드리지 않는다(끄기만 해도 권한 창이 뜰 수 있다).
+        if motionRunning {
+            motionManager.stopActivityUpdates()
+            motionRunning = false
+        }
         backgroundSession = nil
         motion = .unknown
         if let activity {
