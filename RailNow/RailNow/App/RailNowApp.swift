@@ -39,17 +39,21 @@ struct RootView: View {
     @EnvironmentObject private var router: WalkRouter
 
     var body: some View {
+        // 시스템 탭바는 숨기고(유리 효과가 크고 화면을 가린다), 가벼운 탭바를 아래에 끼운다.
         TabView(selection: $store.tab) {
             HomeView()
-                .tabItem { Label("홈", systemImage: "house.fill") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.home)
             TransportView()
                 .guidanceBar()
-                .tabItem { Label("교통수단", systemImage: "tram.fill") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.transport)
             SettingsView(inTab: true)
-                .tabItem { Label("설정", systemImage: "gearshape.fill") }
+                .toolbar(.hidden, for: .tabBar)
                 .tag(AppTab.settings)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            AppTabBar(selection: $store.tab)
         }
         .onReceive(location.$location) { here in
             guard let here else { return }

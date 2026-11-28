@@ -12,7 +12,7 @@ private enum HomeSheet: Identifiable {
     }
 }
 
-/// 첫 화면: 지도 위에 끌어 올리는 패널을 얹는다. (지도 앱에서 흔히 쓰는 모양)
+/// 첫 화면: 지도가 주인공이고, 아래에 접힘·중간·펼침 세 단계로 움직이는 시트를 둔다.
 struct HomeView: View {
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
@@ -45,7 +45,7 @@ struct HomeView: View {
             let height = min(max(panelHeight(stop, full: full) - drag, 150), full - 20)
             ZStack(alignment: .bottom) {
                 NetworkMapView(embedded: true)
-                panel(height: height, full: full, bottomInset: geo.safeAreaInsets.bottom)
+                panel(height: height, full: full)
             }
         }
         .task(id: settings.favoriteStations) {
@@ -85,9 +85,9 @@ struct HomeView: View {
 
     private func panelHeight(_ stop: PanelStop, full: CGFloat) -> CGFloat {
         switch stop {
-        case .low: return 210
-        case .middle: return full * 0.5
-        case .high: return full - 70
+        case .low: return 132
+        case .middle: return full * 0.46
+        case .high: return full - 64
         }
     }
 
@@ -98,226 +98,79 @@ struct HomeView: View {
         let target = abs(predicted - current) > 120 ? predicted : current
         let stops: [PanelStop] = [.low, .middle, .high]
         let best = stops.min { abs(panelHeight($0, full: full) - target) < abs(panelHeight($1, full: full) - target) } ?? .middle
-        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { stop = best }
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { stop = best }
     }
 
-    private func panel(height: CGFloat, full: CGFloat, bottomInset: CGFloat) -> some View {
+    private func panel(height: CGFloat, full: CGFloat) -> some View {
         VStack(spacing: 0) {
-            // 손잡이와 제목 줄: 여기를 끌어서 패널 높이를 바꾼다.
-            VStack(spacing: 0) {
+            // 손잡이와 바로가기 줄: 시트가 접혀 있어도 보인다. 여기를 끌어서 높이를 바꾼다.
+            VStack(spacing: 12) {
                 Capsule()
-                    .fill(Palette.faint.opacity(0.6))
-                    .frame(width: 40, height: 5)
-                    .padding(.top, 9)
-                HStack(spacing: 8) {
-                    Image("LogoMark")
-                        .renderingMode(.template)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(height: 15)
-                        .foregroundStyle(Palette.accent)
-                    Text(greeting)
-                        .font(.pre(21, .bold))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                    Spacer()
-                    CircleButton(icon: "gearshape.fill", tint: Palette.sub, fill: Palette.raised, label: "설정") {
-                        store.tab = .settings
-                    }
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
+                    .fill(Palette.faint.opacity(0.5))
+                    .frame(width: 36, height: 5)
+                    .padding(.top, 8)
+                quickActions
             }
+            .padding(.bottom, 12)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 4)
                     .updating($drag) { value, state, _ in state = value.translation.height }
                     .onEnded { settle($0, full: full) }
             )
-            .onTapGesture {
-                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
-                    stop = stop == .high ? .middle : .high
-                }
-            }
+
+            Rectangle().fill(Palette.hairline).frame(height: 0.5)
 
             TimelineView(.periodic(from: .now, by: 15)) { context in
                 ScrollView {
-                    panelContent(now: context.date)
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, bottomInset + 100)
+                    sheetContent(now: context.date)
+                        .padding(.top, 16)
+                        .padding(.bottom, 40)
                 }
                 .scrollDisabled(stop == .low)
             }
+            .background(Palette.background)
         }
-        .frame(height: height + bottomInset, alignment: .top)
+        .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background(
-            Palette.background
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
-                .shadow(color: .black.opacity(0.12), radius: 18, y: -2)
-        )
-        .offset(y: bottomInset)
+        .background(Palette.surface)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
+        .shadow(color: .black.opacity(0.08), radius: 10, y: -2)
     }
 
-    private var greeting: String {
-        let hour = KST.calendar.component(.hour, from: Date())
-        switch hour {
-        case 5..<11: return "좋은 아침이에요"
-        case 11..<17: return "안녕하세요"
-        case 17..<22: return "오늘도 수고했어요"
-        default: return "막차를 확인하세요"
+    // MARK: 바로가기 (집·회사·최근 목적지)
+
+    private var quickActions: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                placeChip(work: false)
+                placeChip(work: true)
+                ForEach(recentDestinations, id: \.self) { name in
+                    QuickChip(icon: "clock.arrow.circlepath", title: name) {
+                        store.request(from: "", to: name)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
         }
     }
 
-    @ViewBuilder
-    private func panelContent(now: Date) -> some View {
-        let active = store.activeRail(at: now)
-        VStack(alignment: .leading, spacing: 0) {
-            if guide.isActive {
-                GuideCard { store.showGuide = true }
-                    .padding(.bottom, 18)
-            }
-
-            Button {
-                store.request(from: "", to: "")
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(Palette.ink)
-                    Text("어디로 갈까요?")
-                        .font(.pre(16, .semibold))
-                        .foregroundStyle(Palette.faint)
-                    Spacer()
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 54)
-                .cardSurface(16)
-            }
-            .buttonStyle(PressStyle(scale: 0.98))
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    placeChip(work: false)
-                    placeChip(work: true)
-                    ForEach(settings.recentRoutes.prefix(4), id: \.self) { key in
-                        let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
-                        if parts.count == 2 {
-                            shortcut(icon: "clock.arrow.circlepath", tint: Palette.sub, title: "\(parts[0] == RouteSheet.here ? "여기" : parts[0]) → \(parts[1])") {
-                                store.request(from: parts[0] == RouteSheet.here ? "" : parts[0], to: parts[1])
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 20)
-            }
-            .padding(.horizontal, -20)
-            .padding(.top, 12)
-
-            HStack(spacing: 10) {
-                modeTile(icon: "tram.fill", tint: Color(hex: "#00A23F"), title: "지하철", detail: "실시간 위치") {
-                    store.transportMode = .subway
-                    store.tab = .transport
-                }
-                modeTile(icon: "train.side.front.car", tint: Color(hex: "#1D4E9E"), title: "기차", detail: "KTX·SRT") {
-                    store.transportMode = .rail
-                    store.tab = .transport
-                }
-            }
-            .padding(.top, 16)
-
-            nearby
-
-            SectionTitle(title: "즐겨찾는 역")
-                .padding(.top, 30)
-                .padding(.bottom, 14)
-            if favoriteSpots.isEmpty {
-                Card {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("즐겨찾는 역이 없어요")
-                            .font(.pre(16, .semibold))
-                            .foregroundStyle(Palette.ink)
-                        Text("역 화면에서 ☆를 눌러 추가해요")
-                            .font(.pre(14))
-                            .foregroundStyle(Palette.sub)
-                    }
-                }
-            } else {
-                VStack(spacing: 12) {
-                    ForEach(favoriteSpots) { spot in
-                        Button {
-                            sheet = .station(lineID: spot.line.id, segment: spot.segment, index: spot.index)
-                        } label: {
-                            StationCard(
-                                spot: spot,
-                                up: store.arrivals(at: spot, towardStart: true, limit: 2),
-                                down: store.arrivals(at: spot, towardStart: false, limit: 2),
-                                source: store.subwaySource[spot.line.id]
-                            )
-                        }
-                        .buttonStyle(PressStyle(scale: 0.98))
-                    }
-                }
-            }
-
-            SectionTitle(title: "달리는 기차", trailing: "전체") { store.transportMode = .rail; store.tab = .transport }
-                .padding(.top, 34)
-                .padding(.bottom, 14)
-            kindSummary(active)
-                .padding(.bottom, 12)
-            VStack(spacing: 10) {
-                ForEach(Array(active.prefix(3))) { item in
-                    Button {
-                        store.openRail(item.train.id)
-                    } label: {
-                        RailRow(item: item, now: now)
-                    }
-                    .buttonStyle(PressStyle(scale: 0.98))
-                }
-            }
-
-            if needsKey {
-                keyNotice
-                    .padding(.top, 28)
-            }
+    /// 최근 경로의 도착역(겹치지 않게 세 곳까지)
+    private var recentDestinations: [String] {
+        var out: [String] = []
+        for key in settings.recentRoutes {
+            guard let to = key.split(separator: ">", maxSplits: 1).last.map(String.init),
+                  !out.contains(to), to != settings.homeStation, to != settings.workStation else { continue }
+            out.append(to)
+            if out.count == 3 { break }
         }
+        return out
     }
 
-    private func modeTile(icon: String, tint: Color, title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.pre(15.5, .bold))
-                        .foregroundStyle(Palette.ink)
-                    Text(detail)
-                        .font(.pre(12.5))
-                        .foregroundStyle(Palette.sub)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface(20)
-        }
-        .buttonStyle(PressStyle(scale: 0.97))
-    }
-
-    /// 집·회사 바로가기. 정하지 않았으면 눌러서 정하고, 길게 누르면 바꾼다.
     private func placeChip(work: Bool) -> some View {
         let name = work ? settings.workStation : settings.homeStation
-        let icon = work ? "briefcase.fill" : "house.fill"
         let label = work ? "회사" : "집"
-        return shortcut(icon: icon, tint: work ? Color(hex: "#8B5CF6") : Color(hex: "#F59E0B"),
-                        title: name.isEmpty ? "\(label) 정하기" : "\(label) · \(name)") {
+        return QuickChip(icon: work ? "briefcase.fill" : "house.fill", title: name.isEmpty ? "\(label) 정하기" : label, filled: !name.isEmpty) {
             if name.isEmpty {
                 sheet = .setPlace(work: work)
             } else {
@@ -334,47 +187,143 @@ struct HomeView: View {
         }
     }
 
-    private func shortcut(icon: String, tint: Color, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 24, height: 24)
-                    .background(tint, in: Circle())
-                Text(title)
-                    .font(.pre(14, .bold))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
+    // MARK: 시트 내용
+
+    @ViewBuilder
+    private func sheetContent(now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 22) {
+            if guide.isActive {
+                GuideRow { store.showGuide = true }
+                    .padding(.horizontal, 16)
             }
-            .padding(.leading, 6)
-            .padding(.trailing, 14)
-            .frame(height: 40)
-            .background(Palette.surface, in: Capsule())
+
+            section("교통수단") {
+                Button {
+                    store.transportMode = .subway
+                    store.tab = .transport
+                } label: {
+                    ListRow(title: "지하철", subtitle: "노선별 실시간 열차 위치") {
+                        IconTile(icon: "tram.fill")
+                    } trailing: { chevron }
+                }
+                .buttonStyle(.plain)
+                RowDivider()
+                Button {
+                    store.transportMode = .rail
+                    store.tab = .transport
+                } label: {
+                    ListRow(title: "기차", subtitle: "KTX · SRT · 일반열차 운행 정보") {
+                        IconTile(icon: "train.side.front.car")
+                    } trailing: {
+                        Text("\(store.activeRail(at: now).count)대 운행 중")
+                            .font(.caption13)
+                            .foregroundStyle(Palette.sub)
+                        chevron
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+
+            nearby
+
+            section("즐겨찾는 역") {
+                if favoriteSpots.isEmpty {
+                    ListRow(title: "즐겨찾는 역이 없어요", subtitle: "역 화면에서 ☆를 눌러 추가해요") {
+                        IconTile(icon: "star", tint: Palette.star)
+                    } trailing: { EmptyView() }
+                }
+                ForEach(Array(favoriteSpots.enumerated()), id: \.element.id) { order, spot in
+                    if order > 0 { RowDivider() }
+                    Button {
+                        sheet = .station(lineID: spot.line.id, segment: spot.segment, index: spot.index)
+                    } label: {
+                        FavoriteRow(
+                            spot: spot,
+                            up: store.arrivals(at: spot, towardStart: true, limit: 1).first,
+                            down: store.arrivals(at: spot, towardStart: false, limit: 1).first,
+                            loading: store.subwaySource[spot.line.id] == nil
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if !settings.recentRoutes.isEmpty {
+                section("최근 경로") {
+                    ForEach(Array(settings.recentRoutes.prefix(4).enumerated()), id: \.element) { order, key in
+                        let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
+                        if parts.count == 2 {
+                            if order > 0 { RowDivider() }
+                            Button {
+                                store.request(from: parts[0] == RouteSheet.here ? "" : parts[0], to: parts[1])
+                            } label: {
+                                ListRow(title: "\(parts[0] == RouteSheet.here ? "내 위치" : parts[0]) → \(parts[1])") {
+                                    IconTile(icon: "clock.arrow.circlepath", tint: Palette.sub)
+                                } trailing: { chevron }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            if needsKey {
+                Button {
+                    store.tab = .settings
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "info.circle")
+                        Text(!settings.subwayLive ? "지금 보이는 열차는 미리보기예요" : "기차는 아직 미리보기예요")
+                        Spacer()
+                        Text("설정").foregroundStyle(Palette.accent)
+                    }
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .padding(.horizontal, 20)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(PressStyle(scale: 0.95))
     }
 
-    /// 지금 있는 곳에서 가까운 역 세 곳과 걷는 시간.
+    private var chevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(Palette.faint)
+    }
+
+    /// 구역: 작은 제목과 흰 목록 묶음
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.pre(14, .bold))
+                .foregroundStyle(Palette.sub)
+                .padding(.horizontal, 20)
+            VStack(spacing: 0) {
+                content()
+            }
+            .groupSurface()
+            .padding(.horizontal, 16)
+        }
+    }
+
+    /// 가까운 역: 역 이름 · 노선 배지 · 거리와 도보 시간
     @ViewBuilder
     private var nearby: some View {
         let near = location.nearestStations(limit: 3)
         if !near.isEmpty {
-            SectionTitle(title: "가까운 역")
-                .padding(.top, 30)
-                .padding(.bottom, 14)
-            VStack(spacing: 0) {
+            section("가까운 역") {
                 ForEach(Array(near.enumerated()), id: \.element.id) { order, station in
-                    if order > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 18) }
+                    if order > 0 { RowDivider(inset: 16) }
                     Button {
                         if let line = station.lines.first, let spot = store.spot(lineID: line.id, name: station.name) {
                             sheet = .station(lineID: line.id, segment: spot.segment, index: spot.index)
                         }
                     } label: {
                         HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(station.name)
-                                    .font(.pre(17, .bold))
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("\(station.name)역")
+                                    .font(.rowTitle)
                                     .foregroundStyle(Palette.ink)
                                 HStack(spacing: 3) {
                                     ForEach(Array(station.lines.prefix(5))) { line in
@@ -384,233 +333,129 @@ struct HomeView: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                HStack(spacing: 4) {
-                                    Image(systemName: "figure.walk").font(.system(size: 13, weight: .bold))
+                                HStack(spacing: 3) {
+                                    Image(systemName: "figure.walk").font(.system(size: 12, weight: .semibold))
                                     Text("\(router.walk(to: station.name)?.minutes ?? station.walkMinutes)분")
-                                        .font(.pre(17, .bold))
+                                        .font(.pre(16, .bold))
                                         .monospacedDigit()
                                 }
-                                .foregroundStyle(Palette.accent)
+                                .foregroundStyle(Palette.ink)
                                 Text(router.walk(to: station.name)?.distanceText ?? station.distanceText)
-                                    .font(.pre(12.5, .medium))
+                                    .font(.caption13)
                                     .foregroundStyle(Palette.sub)
                             }
                         }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 14)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle(scale: 0.98))
+                    .buttonStyle(.plain)
                 }
             }
-            .cardSurface(22)
         } else if location.denied {
             Text("위치를 허용하면 가까운 역이 보여요")
-                .font(.pre(13.5))
+                .font(.caption13)
                 .foregroundStyle(Palette.sub)
-                .padding(.top, 16)
+                .padding(.horizontal, 20)
         }
-    }
-
-    private var recents: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(settings.recentRoutes, id: \.self) { key in
-                    let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
-                    if parts.count == 2 {
-                        Button {
-                            store.request(from: parts[0], to: parts[1])
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "clock.arrow.circlepath")
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(Palette.faint)
-                                Text("\(parts[0]) → \(parts[1])")
-                                    .font(.pre(14, .semibold))
-                                    .foregroundStyle(Palette.ink)
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(height: 40)
-                            .background(Palette.surface, in: Capsule())
-                        }
-                        .buttonStyle(PressStyle(scale: 0.95))
-                    }
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .padding(.horizontal, -20)
-    }
-
-    private func kindSummary(_ active: [ActiveRail]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(RailKind.allCases) { kind in
-                    let count = active.filter { $0.train.kind == kind }.count
-                    HStack(spacing: 6) {
-                        Circle().fill(kind.color).frame(width: 7, height: 7)
-                        Text("\(kind.rawValue) \(count)대")
-                            .font(.pre(13.5, .semibold))
-                            .foregroundStyle(Palette.ink)
-                            .monospacedDigit()
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 34)
-                    .background(Palette.surface, in: Capsule())
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .padding(.horizontal, -20)
-    }
-
-    private var keyNotice: some View {
-        Button {
-            store.tab = .settings
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "info.circle.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Palette.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(!settings.subwayLive ? "지금 보이는 열차는 미리보기예요" : "기차는 아직 미리보기예요")
-                        .font(.pre(14.5, .semibold))
-                        .foregroundStyle(Palette.ink)
-                    Text("설정에서 연결 상태를 볼 수 있어요")
-                        .font(.pre(13))
-                        .foregroundStyle(Palette.sub)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(16)
-            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        }
-        .buttonStyle(PressStyle(scale: 0.98))
     }
 }
 
-/// 즐겨찾는 역 카드: 방향마다 가장 먼저 오는 열차.
-private struct StationCard: View {
-    let spot: StationSpot
-    let up: [Arrival]
-    let down: [Arrival]
-    let source: DataSource?
+/// 바로가기 칩
+private struct QuickChip: View {
+    let icon: String
+    let title: String
+    var filled = true
+    let action: () -> Void
 
     var body: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    LineBadge(line: spot.line, size: 28)
-                    Text(spot.name)
-                        .font(.pre(20, .bold))
-                        .foregroundStyle(Palette.ink)
-                    Spacer()
-                    if source?.isLive == true {
-                        LiveDot()
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Palette.faint)
-                }
-                .padding(.bottom, 12)
-
-                HStack(spacing: 8) {
-                    if let upNext = spot.upNext {
-                        MiniArrival(title: upNext, leading: true, arrival: up.first, next: up.dropFirst().first, loading: source == nil)
-                    }
-                    if let downNext = spot.downNext {
-                        MiniArrival(title: downNext, leading: false, arrival: down.first, next: down.dropFirst().first, loading: source == nil)
-                    }
-                }
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(filled ? Palette.accent : Palette.sub)
+                Text(title)
+                    .font(.pre(14, .semibold))
+                    .foregroundStyle(filled ? Palette.ink : Palette.sub)
+                    .lineLimit(1)
             }
+            .padding(.horizontal, 12)
+            .frame(height: 36)
+            .background(Palette.raised, in: Capsule())
         }
+        .buttonStyle(PressStyle(scale: 0.95))
     }
 }
 
-/// 즐겨찾는 역 카드 안의 한 방향 칸.
-private struct MiniArrival: View {
-    let title: String
-    let leading: Bool
-    let arrival: Arrival?
-    let next: Arrival?
+/// 즐겨찾는 역 한 줄: 노선 배지·역 이름, 오른쪽에 양방향 다음 열차
+private struct FavoriteRow: View {
+    let spot: StationSpot
+    let up: Arrival?
+    let down: Arrival?
     let loading: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 3) {
-                if leading { Image(systemName: "chevron.left").font(.system(size: 9, weight: .heavy)) }
-                Text("\(title) 방면").lineLimit(1).minimumScaleFactor(0.7)
-                if !leading { Image(systemName: "chevron.right").font(.system(size: 9, weight: .heavy)) }
-            }
-            .font(.pre(12.5, .bold))
-            .foregroundStyle(Palette.sub)
-            if let arrival {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(arrival.whenText)
-                        .font(.pre(21, .bold))
-                        .foregroundStyle(arrival.minutes <= 1 ? Palette.accent : Palette.ink)
-                        .monospacedDigit()
-                    if let next {
-                        Text(next.whenText)
-                            .font(.pre(13, .semibold))
-                            .foregroundStyle(Palette.faint)
-                            .monospacedDigit()
-                    }
-                }
-                Text(arrival.whereText)
-                    .font(.pre(11.5, .semibold))
-                    .foregroundStyle(Palette.sub)
-            } else {
-                Text(loading ? "불러오고 있어요" : "열차가 없어요")
-                    .font(.pre(16, .bold))
-                    .foregroundStyle(Palette.faint)
-                    .padding(.vertical, 6)
+        HStack(spacing: 12) {
+            LineBadge(line: spot.line, size: 26)
+            Text("\(spot.name)역")
+                .font(.rowTitle)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+            Spacer(minLength: 6)
+            VStack(alignment: .trailing, spacing: 3) {
+                if let next = spot.upNext { line(next, up) }
+                if let next = spot.downNext { line(next, down) }
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+    }
+
+    private func line(_ toward: String, _ arrival: Arrival?) -> some View {
+        HStack(spacing: 6) {
+            Text("\(toward) 방면")
+                .font(.pre(12.5, .medium))
+                .foregroundStyle(Palette.sub)
+                .lineLimit(1)
+            Text(arrival?.whenText ?? (loading ? "…" : "없음"))
+                .font(.pre(13.5, .bold))
+                .foregroundStyle((arrival?.minutes ?? 99) <= 1 ? Palette.accent : Palette.ink)
+                .monospacedDigit()
+                .frame(minWidth: 46, alignment: .trailing)
+        }
     }
 }
 
-/// 홈에 놓는 탑승 안내 카드.
-private struct GuideCard: View {
+/// 탑승 안내 중일 때 시트 맨 위에 붙는 한 줄
+private struct GuideRow: View {
     @EnvironmentObject private var guide: RideGuide
     let action: () -> Void
 
     var body: some View {
         if let current = guide.current {
             Button(action: action) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        LiveDot(color: Color(hex: current.line.color))
-                        Text("\(guide.origin) → \(guide.destination)")
-                            .font(.pre(13, .semibold))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                        Spacer()
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white.opacity(0.5))
-                    }
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(guide.statusLabel)
-                            .font(.pre(15, .semibold))
-                            .foregroundStyle(.white.opacity(0.75))
-                        Text(current.name)
-                            .font(.pre(26, .bold))
+                HStack(spacing: 12) {
+                    LineBadge(line: guide.currentLeg?.line ?? current.line, size: 28)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(guide.statusLabel) · \(current.name)")
+                            .font(.pre(15, .bold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
+                        Text("\(guide.target?.name ?? "")까지 \(guide.stopsToTarget)정거장 · \(KST.hm(guide.arrivalTime)) 도착 예정")
+                            .font(.pre(12.5, .medium))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .lineLimit(1)
+                            .monospacedDigit()
                     }
-                    ProgressBar(value: guide.progress, tint: Color(hex: current.line.color), track: .white.opacity(0.15))
-                    Text("\(guide.target?.name ?? "") \(guide.target?.kind == .transfer ? "환승" : "도착")까지 \(guide.stopsToTarget)정거장 · \(KST.hm(guide.arrivalTime)) 도착 예정")
-                        .font(.pre(13.5, .medium))
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.8))
-                        .monospacedDigit()
                 }
-                .padding(20)
-                .background(Palette.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .padding(.horizontal, 14)
+                .frame(height: 62)
+                .background(Palette.accent, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             }
             .buttonStyle(PressStyle(scale: 0.98))
         }

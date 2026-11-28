@@ -123,13 +123,16 @@ struct NetworkMapView: View {
             map(dots: trainDots(at: context.date))
         }
         .overlay(alignment: .top) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 10) {
                 topBar
-                if embedded && region.span.latitudeDelta < 0.2 { legend.padding(.bottom, 0) }
+                HStack(alignment: .top) {
+                    legend
+                    Spacer()
+                    locationButton
+                }
             }
-        }
-        .overlay(alignment: .bottomLeading) {
-            if !embedded { legend }
+            .padding(.horizontal, 16)
+            .padding(.top, 6)
         }
         #if DEBUG
         .onAppear {
@@ -371,77 +374,80 @@ struct NetworkMapView: View {
 
     // MARK: 덧붙는 부품
 
+    /// 위쪽 검색창: 누르면 도착역을 고르는 길찾기로 간다. 오른쪽 돋보기는 역 찾기.
     private var topBar: some View {
         HStack(spacing: 0) {
             Button {
-                sheet = .search
+                store.request(from: "", to: "")
             } label: {
                 HStack(spacing: 10) {
                     Image("LogoMark")
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 26)
+                        .frame(width: 24)
                         .foregroundStyle(Palette.accent)
-                    Text("어느 역을 찾으세요?")
+                    Text("어디로 갈까요?")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()
                 }
-                .padding(.leading, 16)
-                .frame(height: 54)
+                .padding(.leading, 14)
+                .frame(height: 50)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle(scale: 0.98))
+            .buttonStyle(.plain)
+            .accessibilityLabel("도착역 검색")
 
-            Rectangle().fill(Palette.hairline).frame(width: 1, height: 26)
+            Rectangle().fill(Palette.hairline).frame(width: 1, height: 24)
 
             Button {
-                store.request(from: "", to: "")
+                sheet = .search
             } label: {
-                VStack(spacing: 2) {
-                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text("길찾기")
-                        .font(.pre(10.5, .bold))
-                }
-                .foregroundStyle(Palette.accent)
-                .frame(width: 64, height: 54)
-                .contentShape(Rectangle())
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .frame(width: 52, height: 50)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle(scale: 0.92))
-            .accessibilityLabel("가는 길 알아보기")
+            .buttonStyle(.plain)
+            .accessibilityLabel("역 찾기")
         }
-        .glassSurface(22)
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .overlay(alignment: .bottomTrailing) {
-            Button(action: showMe) {
-                Image(systemName: location.location == nil ? "location" : "location.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.accent)
-                    .frame(width: 46, height: 46)
-                    .glassSurface(23)
-            }
-            .buttonStyle(PressStyle(scale: 0.92))
-            .padding(.trailing, 16)
-            .offset(y: 58)
-            .accessibilityLabel("내 위치로 지도 옮기기")
-        }
+        .glassSurface(Radius.medium)
     }
 
-    private var legend: some View {
-        HStack(spacing: 6) {
-            if liveKey { LiveDot() } else { Circle().fill(Palette.faint).frame(width: 6, height: 6) }
-            Text(liveKey ? "실시간 열차" : "미리보기 열차")
+    private var locationButton: some View {
+        Button(action: showMe) {
+            Image(systemName: location.location == nil ? "location" : "location.fill")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Palette.accent)
+                .frame(width: 44, height: 44)
+                .glassSurface(Radius.medium)
         }
-        .font(.pre(12, .semibold))
+        .buttonStyle(PressStyle(scale: 0.92))
+        .accessibilityLabel("내 위치로 지도 옮기기")
+    }
+
+    /// 작은 상태 배지: 실시간 열차가 몇 개 노선에서 보이는지
+    private var legend: some View {
+        let liveLines = store.subwaySource.values.filter(\.isLive).count
+        return HStack(spacing: 6) {
+            if liveKey && liveLines > 0 {
+                LiveDot()
+                Text("실시간 \(liveLines)개 노선")
+            } else if liveKey {
+                Circle().fill(Palette.live).frame(width: 6, height: 6)
+                Text("실시간 연결됨")
+            } else {
+                Circle().fill(Palette.faint).frame(width: 6, height: 6)
+                Text("미리보기")
+            }
+        }
+        .font(.micro)
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(.regularMaterial, in: Capsule())
-        .padding(.leading, 16)
-        .padding(.bottom, embedded ? 0 : 40)
+        .padding(.horizontal, 10)
+        .frame(height: 28)
+        .glassSurface(14)
     }
 }
 

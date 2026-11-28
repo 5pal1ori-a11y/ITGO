@@ -38,36 +38,56 @@ extension Color {
     }
 }
 
+/// 색 체계. 강조색은 Primary 하나만 쓰고, 그 밖의 채도 높은 색은 노선색·열차 종류색·상태색뿐이다.
 enum Palette {
-    // 밝은 화면: 옅은 회색 바탕 위에 흰 카드. 어두운 화면: 검정 바탕 위에 짙은 회색 카드.
-    // 채도 높은 색은 강조 파랑, 노선색, 열차 종류색뿐이다.
-    static let background = Color(light: "#F2F4F6", dark: "#0B0C0E")
-    static let surface = Color(light: "#FFFFFF", dark: "#18191C")
-    static let raised = Color(light: "#F2F4F6", dark: "#232529")
-    static let hairline = Color(light: "#EBEDF0", dark: "#2A2C31")
-    static let ink = Color(light: "#191F28", dark: "#F2F3F5")
-    static let sub = Color(light: "#6B7684", dark: "#9AA0A8")
-    static let faint = Color(light: "#B0B8C1", dark: "#5A5F68")
-    static let accent = Color(light: "#2F7BF6", dark: "#4D8EFF")
-    static let accentSoft = Color(light: "#E8F1FE", dark: "#1A2740")
-    static let star = Color(light: "#FFB020", dark: "#FFC043")
-    static let brand = [Color(hex: "#0A3BE0"), Color(hex: "#0A6CF5"), Color(hex: "#2FA8FF")]
-    static let live = Color(light: "#15A85A", dark: "#2EDB8A")
-    static let track = Color(light: "#E5E8EB", dark: "#2A2C31")   // 고르기 칸의 바탕
-    static let night = Color(hex: "#15171B")   // 안내 카드처럼 늘 어두운 면
+    static let background = Color(light: "#F5F7FA", dark: "#0E1014")   // 아주 밝은 쿨 그레이
+    static let surface = Color(light: "#FFFFFF", dark: "#181A1F")
+    static let raised = Color(light: "#EEF1F5", dark: "#23262D")        // 입력칸·보조 버튼 바탕
+    static let hairline = Color(light: "#E6E9EE", dark: "#2A2E36")
+    static let ink = Color(light: "#1C2128", dark: "#F1F3F6")           // 짙은 차콜
+    static let sub = Color(light: "#6B7280", dark: "#9AA1AC")           // 중간 톤 그레이
+    static let faint = Color(light: "#A8B0BB", dark: "#5B616C")
+    static let accent = Color(light: "#2563EB", dark: "#5B8DEF")        // Primary
+    static let accentSoft = Color(light: "#EAF1FD", dark: "#1B2740")
+    static let live = Color(light: "#1E9E5A", dark: "#34C77B")          // Success
+    static let star = Color(light: "#F59E0B", dark: "#FBBF24")          // Warning(앰버)·즐겨찾기
+    static let error = Color(light: "#E5484D", dark: "#F2555A")
+    static let track = Color(light: "#E9ECF1", dark: "#2A2E36")
+    static let night = Color(hex: "#1C2128")
 
-    // 브랜드: 남색 머리 영역과 파랑→하늘 그라데이션
-    static let navy = Color(hex: "#0E1A3D")
-    static let navyDeep = Color(hex: "#091129")
-    static let navyRaised = Color(hex: "#1B2A5C")
-    static let brandStart = Color(hex: "#2F6BFF")
-    static let brandEnd = Color(hex: "#1FB6F0")
+    // 예전 화면에서 쓰던 이름. 새 색 체계로 이어 둔다.
+    static var success: Color { live }
+    static var warning: Color { star }
+    static let brand = [Color(hex: "#2563EB"), Color(hex: "#2563EB"), Color(hex: "#2563EB")]
+    static let navy = Color(hex: "#1C2128")
+    static let navyDeep = Color(hex: "#1C2128")
+    static let navyRaised = Color(hex: "#1C2128")
+    static let brandStart = Color(hex: "#2563EB")
+    static let brandEnd = Color(hex: "#2563EB")
     static var brandGradient: LinearGradient {
-        LinearGradient(colors: [brandStart, brandEnd], startPoint: .leading, endPoint: .trailing)
+        LinearGradient(colors: [accent, accent], startPoint: .leading, endPoint: .trailing)
     }
     static var navyGradient: LinearGradient {
-        LinearGradient(colors: [navyRaised, navy, navyDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [accent, accent], startPoint: .leading, endPoint: .trailing)
     }
+}
+
+/// 모서리 규칙: 작은 배지·칩 10, 버튼·입력칸 14, 묶음(섹션)·시트 20
+enum Radius {
+    static let small: CGFloat = 10
+    static let medium: CGFloat = 14
+    static let large: CGFloat = 20
+}
+
+/// 글자 위계
+extension Font {
+    static var titleL: Font { .pre(26, .bold) }      // 화면 제목
+    static var titleM: Font { .pre(20, .bold) }      // 큰 숫자·시트 제목
+    static var section: Font { .pre(17, .bold) }     // 구역 제목
+    static var rowTitle: Font { .pre(16, .semibold) }
+    static var body15: Font { .pre(15, .medium) }
+    static var caption13: Font { .pre(13, .medium) }
+    static var micro: Font { .pre(11.5, .semibold) }
 }
 
 enum PreWeight: String {

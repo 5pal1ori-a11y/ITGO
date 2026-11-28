@@ -108,7 +108,7 @@ struct SectionTitle: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.pre(20, .bold))
+                .font(.section)
                 .foregroundStyle(Palette.ink)
             Spacer()
             if let trailing {
@@ -134,14 +134,14 @@ struct SectionTitle: View {
 }
 
 struct Card<Content: View>: View {
-    var padding: CGFloat = 20
+    var padding: CGFloat = 16
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .cardSurface()
+            .cardSurface(Radius.large)
     }
 }
 
@@ -151,16 +151,16 @@ extension View {
         background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
-    /// 지도 위에 뜨는 조작부: iOS 26은 유리 재질, 그 전에는 반투명 재질
-    @ViewBuilder
-    func glassSurface(_ radius: CGFloat = 20) -> some View {
-        if #available(iOS 26.0, *) {
-            glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-        } else {
-            background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 1))
-                .shadow(color: Color.black.opacity(0.12), radius: 14, y: 5)
-        }
+    /// 지도 위에 뜨는 조작부: 흰 바탕에 얇은 테두리, 지도와 구분될 만큼만 옅은 그림자(블러 없음)
+    func glassSurface(_ radius: CGFloat = Radius.medium) -> some View {
+        background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.08), radius: 6, y: 2)
+    }
+
+    /// 목록 묶음: 흰 바탕, 모서리 20, 테두리·그림자 없음
+    func groupSurface() -> some View {
+        background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
     }
 }
 
@@ -228,12 +228,12 @@ struct PrimaryButton: View {
                 if let icon {
                     Image(systemName: icon).font(.system(size: 16, weight: .bold))
                 }
-                Text(title).font(.pre(17, .bold))
+                Text(title).font(.pre(16, .bold))
             }
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(height: 52)
+            .background(Palette.accent, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -254,8 +254,8 @@ struct SecondaryButton: View {
             }
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity)
-            .frame(height: 56)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(height: 52)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
         }
         .buttonStyle(PressStyle())
     }
@@ -344,5 +344,100 @@ struct SheetHeader: View {
         }
         .padding(.top, 24)
         .padding(.bottom, 16)
+    }
+}
+
+
+/// 하단 탭바: 흰 바탕에 얇은 위쪽 선, 선택한 탭만 Primary 색. 블러·테두리·그림자 없음.
+struct AppTabBar: View {
+    @Binding var selection: AppTab
+
+    var body: some View {
+        HStack(spacing: 0) {
+            item(.home, title: "홈", icon: "house")
+            item(.transport, title: "교통수단", icon: "tram")
+            item(.settings, title: "설정", icon: "gearshape")
+        }
+        .padding(.top, 6)
+        .background(Palette.surface.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) {
+            Rectangle().fill(Palette.hairline).frame(height: 0.5)
+        }
+    }
+
+    private func item(_ tab: AppTab, title: String, icon: String) -> some View {
+        let on = selection == tab
+        return Button {
+            selection = tab
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: on ? icon + ".fill" : icon)
+                    .font(.system(size: 20, weight: on ? .semibold : .regular))
+                    .frame(height: 24)
+                Text(title)
+                    .font(.pre(10.5, on ? .bold : .medium))
+            }
+            .foregroundStyle(on ? Palette.accent : Palette.sub)
+            .frame(maxWidth: .infinity)
+            .frame(height: 46)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// 목록 한 줄: 왼쪽 아이콘, 제목·보조 글, 오른쪽 덧붙임. 묶음 안에서 구분선과 함께 쓴다.
+struct ListRow<Leading: View, Trailing: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    @ViewBuilder var leading: () -> Leading
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            leading()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.rowTitle)
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption13)
+                        .foregroundStyle(Palette.sub)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: 58)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 둥근 사각 아이콘 칸(목록 왼쪽)
+struct IconTile: View {
+    let icon: String
+    var tint: Color = Palette.accent
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 34, height: 34)
+            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+    }
+}
+
+/// 묶음 안 구분선(왼쪽 들여쓰기)
+struct RowDivider: View {
+    var inset: CGFloat = 62
+
+    var body: some View {
+        Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.leading, inset)
     }
 }
