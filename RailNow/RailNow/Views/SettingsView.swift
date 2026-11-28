@@ -91,11 +91,29 @@ struct SettingsView: View {
                 group("이용 안내") {
                     VStack(alignment: .leading, spacing: 6) {
                         note("기차 위치와 경로의 시간·요금은 예상값이에요.")
-                        note("위치는 기기 안에서만 써요.")
+                        note("위치는 잇고 서버로 보내지 않아요.")
                         note("운영기관과 관계없는 비공식 앱이에요.")
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
+                }
+
+                group("개인정보") {
+                    Link(destination: URL(string: "https://5pal1ori-a11y.github.io/ITGO/privacy.html")!) {
+                        HStack {
+                            Text("개인정보처리방침")
+                                .font(.body15)
+                                .foregroundStyle(Palette.ink)
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(Palette.faint)
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 46)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowPressStyle())
                 }
 
                 group("데이터 출처 및 라이선스") {
