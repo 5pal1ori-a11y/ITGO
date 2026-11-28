@@ -113,10 +113,13 @@ jobs:
       - name: Archive
         env:
           # 공공데이터 인증키. 저장소 Secrets에 없으면 빈 값으로 들어가고 앱은 미리보기 데이터로 동작한다.
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
           SEOUL_SUBWAY_API_KEY: ${{ secrets.SEOUL_SUBWAY_API_KEY }}
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: |
           set -euo pipefail
+          # 중계 서버가 있으면 인증키는 서버에만 두고 앱에는 넣지 않는다.
+          if [ -n "$SUPABASE_PROJECT_REF" ]; then SEOUL_SUBWAY_API_KEY=""; DATA_GO_KR_KEY=""; echo "Using ITGO server"; fi
           trap 'grep -E "error:|warning: .*entitlement" "$RUNNER_TEMP/archive.log" | sort -u | head -10 | while IFS= read -r l; do echo "::error::$l"; done' ERR
           xcodebuild archive \
             -project RailNow/RailNow.xcodeproj \
@@ -129,6 +132,7 @@ jobs:
             RAILNOW_APP_PROFILE="$APP_PROFILE" \
             RAILNOW_WIDGET_PROFILE="$WIDGET_PROFILE" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KC" \
+            SUPABASE_PROJECT_REF="$SUPABASE_PROJECT_REF" \
             SEOUL_SUBWAY_API_KEY="$SEOUL_SUBWAY_API_KEY" \
             DATA_GO_KR_KEY="$DATA_GO_KR_KEY" \
             CURRENT_PROJECT_VERSION="$((50000 + ${{ github.run_number }}))" 2>&1 | tee "$RUNNER_TEMP/archive.log"

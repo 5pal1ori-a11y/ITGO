@@ -1,0 +1,138 @@
+// ITGO 잇고 공공데이터 중계 서버 (Supabase Edge Function)
+//
+//   GET /itgo/subway?line=2호선
+//       서울 열린데이터광장 실시간 열차 위치. 같은 노선은 15초 동안 캐시를 돌려준다.
+//   GET /itgo/tago?op=getStrtpntAlocFndTrainInfo&depPlaceId=..&arrPlaceId=..&depPlandTime=20261128
+//       국토교통부 TAGO 열차정보. 시간표는 6시간, 도시·역 목록은 7일 캐시.
+//   GET /itgo/health
+//
+// 필요한 시크릿: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (GitHub Actions가 넣는다)
+// 인증키를 앱에 넣지 않고 서버에만 둔다. 앱 사용자가 늘어도 원본 API 호출 수는 캐시 주기에 묶인다.
+// 공개 데이터만 중계하므로 로그인 없이 부를 수 있게 배포한다(--no-verify-jwt). 개인정보는 받지도 저장하지도 않는다.
+
+const LINES = new Set([
+  "1호선", "2호선", "3호선", "4호선", "5호선", "6호선", "7호선", "8호선", "9호선",
+  "공항철도", "경의중앙선", "경춘선", "수인분당선", "신분당선", "경강선", "서해선", "GTX-A",
+  "우이신설선", "신림선",
+]);
+
+const TAGO_OPS: Record<string, { params: string[]; ttl: number }> = {
+  getCtyCodeList: { params: [], ttl: 7 * 24 * 3600 },
+  getCtyAcctoTrainSttnList: { params: ["cityCode"], ttl: 7 * 24 * 3600 },
+  getStrtpntAlocFndTrainInfo: { params: ["depPlaceId", "arrPlaceId", "depPlandTime"], ttl: 6 * 3600 },
+};
+
+const SUBWAY_TTL = 15;
+const MAX_ENTRIES = 600;
+
+type Entry = { at: number; status: number; body: string; ttl: number };
+const cache = new Map<string, Entry>();
+const inflight = new Map<string, Promise<Entry>>();
+
+const json = (body: unknown, status = 200, maxAge = 0) =>
+  new Response(typeof body === "string" ? body : JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": maxAge > 0 ? `public, max-age=${maxAge}` : "no-store",
+    },
+  });
+
+/** 캐시가 신선하면 돌려주고, 아니면 한 번만 원본을 부른다(동시에 온 요청은 같은 결과를 기다린다). */
+function cached(key: string, ttl: number, load: () => Promise<Entry>): Promise<Entry> {
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < ttl * 1000) return Promise.resolve(hit);
+  const running = inflight.get(key);
+  if (running) return running;
+  const task = (async () => {
+    try {
+      const entry = await load();
+      if (entry.status === 200) {
+        cache.delete(key);
+        cache.set(key, entry);
+        while (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
+        return entry;
+      }
+      return hit ?? entry; // 원본 오류면 지난 값이라도 돌려준다
+    } catch (_) {
+      return hit ?? { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "UPSTREAM", message: "원본 서버에 연결하지 못했어요" }) };
+    } finally {
+      inflight.delete(key);
+    }
+  })();
+  inflight.set(key, task);
+  return task;
+}
+
+const SLIM = ["trainNo", "statnNm", "statnTnm", "updnLine", "trainSttus", "directAt", "lstcarAt", "recptnDt"];
+
+async function loadSubway(line: string): Promise<Entry> {
+  const key = Deno.env.get("SEOUL_SUBWAY_API_KEY") ?? "";
+  if (!key) return { at: Date.now(), status: 503, ttl: 0, body: JSON.stringify({ code: "NO_KEY", message: "서버에 지하철 인증키가 없어요" }) };
+  const url = `http://swopenapi.seoul.go.kr/api/subway/${encodeURIComponent(key)}/json/realtimePosition/0/200/${encodeURIComponent(line)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(7000) });
+  const root = await res.json() as Record<string, any>;
+  const list = root.realtimePositionList;
+  const code = String(root.code ?? root.errorMessage?.code ?? "");
+  if (Array.isArray(list) || code === "INFO-200") {
+    const rows = (Array.isArray(list) ? list : []).map((r: Record<string, unknown>) =>
+      Object.fromEntries(SLIM.map((k) => [k, r[k] ?? ""]))
+    );
+    return { at: Date.now(), status: 200, ttl: SUBWAY_TTL, body: JSON.stringify({ realtimePositionList: rows, fetchedAt: new Date().toISOString() }) };
+  }
+  // 인증키·한도 오류는 앱이 이유를 보여 줄 수 있게 코드와 메시지만 넘긴다.
+  const message = String(root.message ?? root.errorMessage?.message ?? "서울시 응답에 열차 정보가 없어요");
+  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code, message }) };
+}
+
+async function loadTago(op: string, params: URLSearchParams): Promise<Entry> {
+  let key = Deno.env.get("DATA_GO_KR_KEY") ?? "";
+  if (!key) return { at: Date.now(), status: 503, ttl: 0, body: JSON.stringify({ code: "NO_KEY", message: "서버에 공공데이터포털 인증키가 없어요" }) };
+  if (!key.includes("%")) key = encodeURIComponent(key);
+  const ttl = TAGO_OPS[op].ttl;
+  const query = TAGO_OPS[op].params.map((p) => `&${p}=${encodeURIComponent(params.get(p) ?? "")}`).join("");
+  const url = `https://apis.data.go.kr/1613000/TrainInfoService/${op}?serviceKey=${key}&_type=json&numOfRows=400&pageNo=1${query}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const text = await res.text();
+  let ok = false;
+  try {
+    ok = Boolean((JSON.parse(text) as Record<string, any>)?.response?.body);
+  } catch (_) {
+    ok = false;
+  }
+  if (ok) return { at: Date.now(), status: 200, ttl, body: text };
+  const reason = text.includes("SERVICE_KEY") ? "서버의 공공데이터포털 인증키가 등록되지 않았어요"
+    : text.includes("LIMITED_NUMBER") ? "공공데이터포털 하루 호출 한도를 넘었어요" : "공공데이터포털 응답을 읽지 못했어요";
+  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "TAGO", message: reason }) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method !== "GET") return new Response("method not allowed", { status: 405 });
+  const url = new URL(req.url);
+  const path = url.pathname.split("/").filter(Boolean).pop() ?? "";
+
+  if (path === "health") {
+    return json({ ok: true, subwayKey: Boolean(Deno.env.get("SEOUL_SUBWAY_API_KEY")), railKey: Boolean(Deno.env.get("DATA_GO_KR_KEY")), cached: cache.size });
+  }
+
+  if (path === "subway") {
+    const line = url.searchParams.get("line") ?? "";
+    if (!LINES.has(line)) return json({ code: "BAD_LINE", message: "지원하지 않는 노선이에요" }, 400);
+    const entry = await cached(`subway:${line}`, SUBWAY_TTL, () => loadSubway(line));
+    return json(entry.body, entry.status, entry.status === 200 ? 10 : 0);
+  }
+
+  if (path === "tago") {
+    const op = url.searchParams.get("op") ?? "";
+    const spec = TAGO_OPS[op];
+    if (!spec) return json({ code: "BAD_OP", message: "지원하지 않는 요청이에요" }, 400);
+    for (const p of spec.params) {
+      if (!/^[A-Za-z0-9]{1,20}$/.test(url.searchParams.get(p) ?? "")) return json({ code: "BAD_PARAM", message: `${p} 값이 올바르지 않아요` }, 400);
+    }
+    const key = `tago:${op}:${spec.params.map((p) => url.searchParams.get(p)).join(",")}`;
+    const entry = await cached(key, spec.ttl, () => loadTago(op, url.searchParams));
+    return json(entry.body, entry.status, entry.status === 200 ? 600 : 0);
+  }
+
+  return json({ code: "NOT_FOUND", message: "없는 주소예요" }, 404);
+});

@@ -43,16 +43,16 @@ struct StationSheet: View {
 
                 VStack(spacing: 12) {
                     if let up = spot.upNext {
-                        DirectionCard(title: "\(up) 방면", icon: "arrow.left", arrivals: store.arrivals(at: spot, towardStart: true))
+                        DirectionCard(title: "\(up) 쪽으로 가는 열차", icon: "arrow.left", arrivals: store.arrivals(at: spot, towardStart: true))
                     }
                     if let down = spot.downNext {
-                        DirectionCard(title: "\(down) 방면", icon: "arrow.right", arrivals: store.arrivals(at: spot, towardStart: false))
+                        DirectionCard(title: "\(down) 쪽으로 가는 열차", icon: "arrow.right", arrivals: store.arrivals(at: spot, towardStart: false))
                     }
                 }
 
                 HStack(spacing: 10) {
-                    SecondaryButton(title: "여기서 출발") { onRoute(spot.name, true) }
-                    PrimaryButton(title: "여기로 도착") { onRoute(spot.name, false) }
+                    SecondaryButton(title: "이 역에서 타기") { onRoute(spot.name, true) }
+                    PrimaryButton(title: "이 역까지 가기") { onRoute(spot.name, false) }
                 }
                 .padding(.top, 20)
 
@@ -134,7 +134,7 @@ private struct DirectionCard: View {
                 .padding(.bottom, 6)
 
                 if arrivals.isEmpty {
-                    Text("들어오는 열차가 없어요")
+                    Text("지금은 이쪽으로 들어오는 열차가 없어요")
                         .font(.pre(15))
                         .foregroundStyle(Palette.faint)
                         .padding(.vertical, 10)
@@ -195,17 +195,17 @@ struct RouteSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(title: "경로 찾기") { dismiss() }
+            SheetHeader(title: "어디서 어디까지 가세요?") { dismiss() }
             fields
 
             if picking != nil {
                 picker
             } else if from.isEmpty || to.isEmpty {
-                hint("출발역과 도착역을 골라 주세요")
+                hint("타는 역과 내리는 역을 골라 주시면\n가는 길을 알려 드릴게요")
             } else if let plan = finder.plan(from: from, to: to) {
                 result(plan)
             } else {
-                hint(from == to ? "출발역과 도착역이 같아요" : "이어지는 길을 찾지 못했어요")
+                hint(from == to ? "타는 역과 내리는 역이 같아요" : "두 역을 잇는 길을 찾지 못했어요")
             }
         }
         .padding(.horizontal, 20)
@@ -234,9 +234,9 @@ struct RouteSheet: View {
     private var fields: some View {
         HStack(spacing: 0) {
             VStack(spacing: 0) {
-                field(label: "출발", value: from, tint: Palette.live, active: picking == .from) { pick(.from) }
+                field(label: "타는 역", value: from, tint: Palette.live, active: picking == .from) { pick(.from) }
                 Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 46)
-                field(label: "도착", value: to, tint: Palette.accent, active: picking == .to) { pick(.to) }
+                field(label: "내리는 역", value: to, tint: Palette.accent, active: picking == .to) { pick(.to) }
             }
             Button {
                 let old = from
@@ -264,7 +264,7 @@ struct RouteSheet: View {
                 Text(label)
                     .font(.pre(14, .semibold))
                     .foregroundStyle(Palette.sub)
-                Text(value.isEmpty ? "역을 고르세요" : value)
+                Text(value.isEmpty ? "눌러서 고르기" : value)
                     .font(.pre(17, .bold))
                     .foregroundStyle(value.isEmpty ? Palette.faint : Palette.ink)
                 Spacer()
@@ -285,7 +285,7 @@ struct RouteSheet: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.sub)
-                TextField(picking == .from ? "출발역 이름" : "도착역 이름", text: $query)
+                TextField(picking == .from ? "어느 역에서 타세요?" : "어느 역에서 내리세요?", text: $query)
                     .font(.pre(16, .medium))
                     .foregroundStyle(Palette.ink)
                     .autocorrectionDisabled()
@@ -362,11 +362,11 @@ struct RouteSheet: View {
                                 .foregroundStyle(Palette.ink)
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(KST.hm(arrive)) 도착")
+                                Text("\(KST.hm(arrive))에 도착해요")
                                     .font(.pre(16, .bold))
                                     .foregroundStyle(Palette.accent)
                                     .monospacedDigit()
-                                Text(plan.transfers == 0 ? "환승 없음 · \(plan.hops)개 역" : "환승 \(plan.transfers)번 · \(plan.hops)개 역")
+                                Text(plan.transfers == 0 ? "갈아타지 않고 \(plan.hops)개 역" : "\(plan.transfers)번 갈아타고 \(plan.hops)개 역")
                                     .font(.pre(13, .medium))
                                     .foregroundStyle(Palette.sub)
                             }
@@ -381,7 +381,7 @@ struct RouteSheet: View {
                             }
                         }
                         .frame(height: 8)
-                        PrimaryButton(title: "안내 시작", icon: "location.north.line.fill") {
+                        PrimaryButton(title: "이 길로 안내받기", icon: "location.north.line.fill") {
                             settings.remember(from: from, to: to)
                             guide.start(plan)
                             dismiss()
@@ -405,7 +405,7 @@ struct RouteSheet: View {
                                     Image(systemName: "figure.walk")
                                         .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(Palette.sub)
-                                    Text("갈아타기 · 약 \(Int(RouteFinder.transferMinutes))분")
+                                    Text("걸어서 갈아타요 · 약 \(Int(RouteFinder.transferMinutes))분")
                                         .font(.pre(13, .semibold))
                                         .foregroundStyle(Palette.sub)
                                 }
@@ -417,7 +417,7 @@ struct RouteSheet: View {
                 }
                 .padding(.top, 12)
 
-                Text("시간은 역 사이 평균 시간과 환승 4분으로 계산한 추정값이에요. 실제 시간표, 급행, 환승 거리에 따라 달라져요.")
+                Text("걸리는 시간은 역 사이 평균 시간과 갈아타는 시간 4분으로 어림한 값이에요. 실제 시간표, 급행 여부, 갈아타는 거리에 따라 달라질 수 있어요.")
                     .font(.pre(13))
                     .foregroundStyle(Palette.sub)
                     .lineSpacing(3)
@@ -485,7 +485,7 @@ private struct LegView: View {
                         .monospacedDigit()
                 }
                 .frame(height: 28)
-                Text("\(leg.line.name) · \(leg.heading)")
+                Text("\(leg.line.name) \(leg.heading)으로 타세요")
                     .font(.pre(13.5, .medium))
                     .foregroundStyle(Palette.sub)
                     .padding(.top, 2)
@@ -494,7 +494,7 @@ private struct LegView: View {
                     withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("\(leg.hops)개 역 이동 · 약 \(leg.minutes)분")
+                        Text("\(leg.hops)개 역을 지나요 · 약 \(leg.minutes)분")
                             .font(.pre(13, .bold))
                         if leg.hops > 1 {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")

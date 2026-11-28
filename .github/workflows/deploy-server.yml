@@ -1,0 +1,70 @@
+name: ITGO 잇고 server
+
+# 공공데이터 중계 서버(Supabase Edge Function `itgo`)를 배포하고 점검한다.
+# 필요한 저장소 Secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF
+# 서버에 넣을 인증키: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (앱에는 넣지 않는다)
+on:
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - ".github/workflows/deploy-server.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          missing=""
+          [ -z "$SUPABASE_ACCESS_TOKEN" ] && missing="$missing SUPABASE_ACCESS_TOKEN"
+          [ -z "$PROJECT_REF" ] && missing="$missing SUPABASE_PROJECT_REF"
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Put API keys on the server
+        env:
+          SEOUL_SUBWAY_API_KEY: ${{ secrets.SEOUL_SUBWAY_API_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+        run: |
+          args=""
+          [ -n "$SEOUL_SUBWAY_API_KEY" ] && args="$args SEOUL_SUBWAY_API_KEY=$SEOUL_SUBWAY_API_KEY"
+          [ -n "$DATA_GO_KR_KEY" ] && args="$args DATA_GO_KR_KEY=$DATA_GO_KR_KEY"
+          if [ -n "$args" ]; then
+            supabase secrets set --project-ref "$PROJECT_REF" $args
+          else
+            echo "::warning::No API keys in repository secrets; the server will answer 503"
+          fi
+
+      - name: Deploy function
+        run: supabase functions deploy itgo --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+
+      - name: Smoke test
+        run: |
+          base="https://${PROJECT_REF}.supabase.co/functions/v1/itgo"
+          sleep 5
+          fail=0
+          for path in "health" "subway?line=2%ED%98%B8%EC%84%A0" "tago?op=getCtyCodeList"; do
+            code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/$path")
+            echo "$code  $(wc -c < /tmp/body) bytes  ${path%%\?*}"
+            head -c 300 /tmp/body | sed 's/"trainNo":"[0-9A-Z]*"/"trainNo":"…"/g'; echo
+            [ "$code" = "200" ] || fail=1
+          done
+          exit $fail

@@ -35,15 +35,11 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $store.tab) {
             HomeView()
-                .tabItem { Label("홈", systemImage: "house.fill") }
+                .tabItem { Label("홈", systemImage: "map.fill") }
                 .tag(AppTab.home)
-            NetworkMapView()
-                .guidanceBar()
-                .tabItem { Label("노선도", systemImage: "map.fill") }
-                .tag(AppTab.map)
             SubwayView()
                 .guidanceBar()
-                .tabItem { Label("실시간", systemImage: "tram.fill") }
+                .tabItem { Label("지하철", systemImage: "tram.fill") }
                 .tag(AppTab.subway)
             RailView()
                 .guidanceBar()

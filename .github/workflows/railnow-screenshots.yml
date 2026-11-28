@@ -64,7 +64,6 @@ jobs:
           for MODE in light dark; do
             xcrun simctl ui "$UDID" appearance "$MODE"
             shoot 1-home
-            shoot 2-map -screenshotTab map
             shoot 3-subway -screenshotTab subway -screenshotLine 2
             shoot 4-rail -screenshotTab rail
             if [ "$MODE" = light ]; then

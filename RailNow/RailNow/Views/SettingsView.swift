@@ -18,21 +18,21 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SheetHeader(title: "설정") { dismiss() }
 
-                group("데이터 연결") {
+                group("열차 정보는 어디서 받나요") {
                     statusRow(
                         icon: "tram.fill", title: "지하철 실시간 위치",
-                        detail: "서울 열린데이터광장", connected: !settings.effectiveSeoulKey.isEmpty
+                        detail: routeText(settings.subwayRoute, source: "서울 열린데이터광장"), connected: settings.subwayLive
                     )
                     divider
                     statusRow(
                         icon: "train.side.front.car", title: "기차 시간표",
-                        detail: "공공데이터포털 · 국토교통부", connected: !settings.effectiveRailKey.isEmpty
+                        detail: routeText(settings.railRoute, source: "국토교통부 열차정보"), connected: settings.railLive
                     )
                 }
 
-                group("인증키") {
+                group("내 인증키로 직접 받기 (선택)") {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("두 곳 모두 회원가입 후 무료로 받을 수 있어요. 키는 이 기기에만 저장돼요.")
+                        Text("보통은 잇고 서버가 대신 받아 주니 비워 두셔도 돼요. 직접 받은 인증키를 넣으면 서버를 거치지 않고 바로 받아요. 키는 이 기기에만 저장돼요.")
                             .font(.pre(13.5))
                             .foregroundStyle(Palette.sub)
                         keyField(title: "서울 열린데이터광장", hint: "지하철 실시간 열차 위치정보 인증키", text: $seoulDraft, link: "https://data.seoul.go.kr")
@@ -48,7 +48,7 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                 }
 
-                group("알아 두세요") {
+                group("알아 두시면 좋아요") {
                     VStack(alignment: .leading, spacing: 14) {
                         note("지하철 위치는 서울시가 주는 실시간 정보예요. 받는 시점에 따라 실제와 조금 다를 수 있어요. 인천 1·2호선, 김포골드라인, 용인·의정부경전철은 실시간 위치가 공개되지 않아요.")
                         note("KTX·SRT·ITX-새마을·무궁화호는 열차 좌표를 주는 공개 API가 없어 시간표로 위치를 계산해요. 지연은 반영되지 않아요.")
@@ -59,7 +59,7 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                 }
 
-                group("자료 출처") {
+                group("정보 출처") {
                     VStack(alignment: .leading, spacing: 12) {
                         note("지하철 실시간 열차 위치: 서울특별시, 서울 열린데이터광장")
                         note("열차 시간표: 국토교통부 TAGO 열차정보, 공공데이터포털")
@@ -90,6 +90,14 @@ struct SettingsView: View {
         .onAppear {
             seoulDraft = settings.seoulKey
             railDraft = settings.railKey
+        }
+    }
+
+    private func routeText(_ route: AppSettings.Route, source: String) -> String {
+        switch route {
+        case .server: return "\(source) 정보를 잇고 서버를 거쳐 받아요"
+        case .key: return "\(source)에서 인증키로 바로 받아요"
+        case .none: return "아직 연결되지 않아 미리보기로 보여 드려요"
         }
     }
 
@@ -130,7 +138,7 @@ struct SettingsView: View {
                     .foregroundStyle(Palette.sub)
             }
             Spacer()
-            Text(connected ? "연결됨" : "키 없음")
+            Text(connected ? "받는 중" : "미리보기")
                 .font(.pre(13.5, .bold))
                 .foregroundStyle(connected ? Palette.live : Palette.faint)
         }

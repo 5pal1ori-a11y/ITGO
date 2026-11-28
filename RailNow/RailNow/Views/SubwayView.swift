@@ -139,10 +139,10 @@ struct SubwayView: View {
                 .accessibilityLabel("노선 바꾸기, 지금 \(line.name)")
 
                 Spacer(minLength: 4)
-                CircleButton(icon: "magnifyingglass", tint: ink, fill: ink.opacity(0.18), label: "역 검색") {
+                CircleButton(icon: "magnifyingglass", tint: ink, fill: ink.opacity(0.18), label: "역 찾기") {
                     sheet = .search
                 }
-                CircleButton(icon: "arrow.triangle.turn.up.right.diamond.fill", tint: ink, fill: ink.opacity(0.18), label: "경로 찾기") {
+                CircleButton(icon: "arrow.triangle.turn.up.right.diamond.fill", tint: ink, fill: ink.opacity(0.18), label: "가는 길 알아보기") {
                     sheet = .route(from: "", to: "")
                 }
             }
@@ -433,7 +433,7 @@ struct LinePickerSheet: View {
         let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "노선") { dismiss() }
+                SheetHeader(title: "어느 노선을 볼까요?") { dismiss() }
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(store.catalog.lines) { line in
                         let on = line.id == store.selectedLineID
@@ -468,7 +468,7 @@ struct LinePickerSheet: View {
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "antenna.radiowaves.left.and.right.slash")
                         .font(.system(size: 11))
-                    Text("표시가 있는 노선은 실시간 위치가 공개되지 않아 미리보기로만 나와요.")
+                    Text("이 표시가 붙은 노선은 실시간 위치가 공개되지 않아서 운행 간격으로 만든 미리보기로만 보여 드려요.")
                 }
                 .font(.pre(13))
                 .foregroundStyle(Palette.sub)

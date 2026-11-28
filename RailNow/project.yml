@@ -20,6 +20,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.navigation
         ITSAppUsesNonExemptEncryption: false   # HTTPS 표준 암호화만 사용
+        ItgoProjectRef: $(SUPABASE_PROJECT_REF)   # 잇고 중계 서버
         SeoulSubwayKey: $(SEOUL_SUBWAY_API_KEY)
         DataGoKrKey: $(DATA_GO_KR_KEY)
         NSSupportsLiveActivities: true   # 탑승 안내를 잠금화면·다이내믹 아일랜드에 표시
@@ -51,7 +52,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        SEOUL_SUBWAY_API_KEY: ""   # 빌드 시 주입 (GitHub Secrets). 비어 있으면 미리보기 데이터로 동작
+        SUPABASE_PROJECT_REF: ""   # 빌드 시 주입. 있으면 앱은 인증키 없이 서버로만 받는다
+        SEOUL_SUBWAY_API_KEY: ""   # 서버가 없을 때만 쓰는 옛 방식
         DATA_GO_KR_KEY: ""         # 빌드 시 주입 (GitHub Secrets)
         RAILNOW_APP_PROFILE: ""
         PROVISIONING_PROFILE_SPECIFIER: $(RAILNOW_APP_PROFILE)       # CI에서 주입 (없으면 비어 있음)

@@ -62,7 +62,7 @@ struct GuidanceView: View {
                             }
                             .padding(.top, 20)
 
-                            Text("자동 판단이 틀리면 위 목록에서 지금 있는 역을 눌러 바로잡을 수 있어요. 위치는 이 기기 안에서 가까운 역을 찾는 데만 쓰고 저장하거나 밖으로 보내지 않아요.")
+                            Text("타고 있는 역이 실제와 다르면 위 목록에서 지금 있는 역을 눌러 주세요. 거기서부터 다시 안내해요. 위치는 이 기기 안에서 가까운 역을 찾는 데만 쓰고 저장하거나 밖으로 보내지 않아요.")
                                 .font(.pre(12.5))
                                 .foregroundStyle(Palette.sub)
                                 .lineSpacing(3)
@@ -171,12 +171,12 @@ struct GuidanceView: View {
         let word = target?.kind == .transfer ? "환승" : "도착"
         return HStack(spacing: 10) {
             tile(
-                label: "\(target?.name ?? "") \(word)까지",
+                label: "\(target?.name ?? "")에서 \(word == "환승" ? "갈아타기" : "내리기")까지",
                 value: "\(guide.stopsToTarget)",
                 unit: "정거장"
             )
             tile(
-                label: "남은 시간",
+                label: "도착까지 남은 시간",
                 value: "\(guide.minutesLeft)",
                 unit: "분"
             )

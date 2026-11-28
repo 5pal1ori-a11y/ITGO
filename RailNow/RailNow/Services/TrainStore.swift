@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 enum AppTab: Hashable {
-    case home, map, subway, rail
+    case home, subway, rail
 }
 
 enum DataSource: Equatable {
@@ -95,6 +95,39 @@ final class AppSettings: ObservableObject {
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// 어디서 받을지: 설정에 직접 넣은 키 → 잇고 서버 → (옛 빌드에 넣은) 키 → 없음
+    enum Route {
+        case key(String)
+        case server
+        case none
+    }
+
+    var subwayRoute: Route {
+        let typed = seoulKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return .key(typed) }
+        if Backend.base != nil { return .server }
+        let built = bundled("SeoulSubwayKey")
+        return built.isEmpty ? .none : .key(built)
+    }
+
+    var railRoute: Route {
+        let typed = railKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !typed.isEmpty { return .key(typed) }
+        if Backend.base != nil { return .server }
+        let built = bundled("DataGoKrKey")
+        return built.isEmpty ? .none : .key(built)
+    }
+
+    var subwayLive: Bool {
+        if case .none = subwayRoute { return false }
+        return true
+    }
+
+    var railLive: Bool {
+        if case .none = railRoute { return false }
+        return true
+    }
+
     /// 설정 화면에 넣은 키가 우선이고, 없으면 빌드할 때 넣은 키를 쓴다.
     var effectiveSeoulKey: String {
         let typed = seoulKey.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -158,7 +191,6 @@ final class TrainStore: ObservableObject {
         let args = UserDefaults.standard
         switch args.string(forKey: "screenshotTab") {
         case "subway": tab = .subway
-        case "map": tab = .map
         case "rail": tab = .rail
         case "settings": showSettings = true
         default: break
@@ -178,11 +210,16 @@ final class TrainStore: ObservableObject {
         inFlight.insert(line.id)
         defer { inFlight.remove(line.id) }
 
-        let key = settings.effectiveSeoulKey
+        let route = settings.subwayRoute
         let now = Date()
-        if let liveName = line.live, !key.isEmpty {
+        if let liveName = line.live, settings.subwayLive {
             do {
-                let list = try await SubwayLiveService.fetch(lineName: liveName, key: key)
+                let list: [SubwayTrain]
+                if case .key(let key) = route {
+                    list = try await SubwayLiveService.fetch(lineName: liveName, key: key)
+                } else {
+                    list = try await SubwayLiveService.fetchFromServer(lineName: liveName)
+                }
                 subway[line.id] = list
                 subwaySource[line.id] = .live
             } catch is CancellationError {
@@ -200,9 +237,11 @@ final class TrainStore: ObservableObject {
     }
 
     func loadRail(force: Bool = false) async {
-        let key = settings.effectiveRailKey
+        let route = settings.railRoute
+        var key: String?
+        if case .key(let k) = route { key = k }
         let today = Date()
-        let stamp = "\(KST.ymd(today))|\(key)"
+        let stamp = "\(KST.ymd(today))|\(key ?? (settings.railLive ? "server" : ""))"
         if !force && stamp == railLoadedFor { return }
         if railLoading { return }
         railLoading = true
@@ -211,7 +250,7 @@ final class TrainStore: ObservableObject {
         // 자정을 넘겨 달리는 열차가 빠지지 않도록 어제 출발분도 함께 둔다.
         let yesterday = today.addingTimeInterval(-86400)
         let preview = RailCatalog.previewTrains(day: yesterday) + RailCatalog.previewTrains(day: today)
-        guard !key.isEmpty else {
+        guard settings.railLive else {
             rail = preview
             railSource = .preview
             railLoadedFor = stamp

@@ -100,6 +100,8 @@ private struct TrainDot: Identifiable {
 }
 
 struct NetworkMapView: View {
+    /// 홈에서 패널 밑에 깔 때는 안내 문구를 위쪽에 둔다.
+    var embedded = false
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
     @State private var camera: MapCameraPosition = .region(NetworkMapView.seoul)
@@ -113,14 +115,21 @@ struct NetworkMapView: View {
         span: MKCoordinateSpan(latitudeDelta: 0.24, longitudeDelta: 0.24)
     )
 
-    private var liveKey: Bool { !settings.effectiveSeoulKey.isEmpty }
+    private var liveKey: Bool { settings.subwayLive }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 10)) { context in
             map(dots: trainDots(at: context.date))
         }
-        .overlay(alignment: .top) { topBar }
-        .overlay(alignment: .bottomLeading) { legend }
+        .overlay(alignment: .top) {
+            VStack(alignment: .leading, spacing: 8) {
+                topBar
+                if embedded { legend.padding(.bottom, 0) }
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if !embedded { legend }
+        }
         .sheet(item: $sheet) { item in
             switch item {
             case .search:
@@ -274,7 +283,7 @@ struct NetworkMapView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(Palette.accent)
-                    Text("역 이름 검색")
+                    Text("어느 역을 찾으세요?")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()
@@ -306,7 +315,7 @@ struct NetworkMapView: View {
     private var legend: some View {
         HStack(spacing: 6) {
             if liveKey { LiveDot() } else { Circle().fill(Palette.faint).frame(width: 6, height: 6) }
-            Text(liveKey ? "실시간 열차 · 열어 본 노선만" : "미리보기 열차 · 실제와 달라요")
+            Text(liveKey ? "점은 지금 달리는 열차예요 · 열어 본 노선만 보여요" : "점은 미리보기 열차라 실제 위치와 달라요")
         }
         .font(.pre(12, .semibold))
         .foregroundStyle(Palette.ink)
@@ -314,7 +323,7 @@ struct NetworkMapView: View {
         .padding(.vertical, 8)
         .background(.regularMaterial, in: Capsule())
         .padding(.leading, 16)
-        .padding(.bottom, 40)
+        .padding(.bottom, embedded ? 0 : 40)
     }
 }
 
@@ -329,12 +338,12 @@ struct StationSearchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(title: "역 검색") { dismiss() }
+            SheetHeader(title: "어느 역을 찾으세요?") { dismiss() }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.sub)
-                TextField("역 이름", text: $query)
+                TextField("역 이름을 적어 보세요", text: $query)
                     .font(.pre(16, .medium))
                     .foregroundStyle(Palette.ink)
                     .autocorrectionDisabled()

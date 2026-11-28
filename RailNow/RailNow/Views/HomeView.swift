@@ -12,11 +12,18 @@ private enum HomeSheet: Identifiable {
     }
 }
 
+/// 첫 화면: 지도 위에 끌어 올리는 패널을 얹는다. (지도 앱에서 흔히 쓰는 모양)
 struct HomeView: View {
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var guide: RideGuide
     @State private var sheet: HomeSheet?
+    @State private var stop: PanelStop = .middle
+    @GestureState private var drag: CGFloat = 0
+
+    enum PanelStop {
+        case low, middle, high
+    }
 
     private var favoriteSpots: [StationSpot] {
         settings.favoriteStations.compactMap { key in
@@ -27,14 +34,18 @@ struct HomeView: View {
     }
 
     private var needsKey: Bool {
-        settings.effectiveSeoulKey.isEmpty || settings.effectiveRailKey.isEmpty
+        !settings.subwayLive || !settings.railLive
     }
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 15)) { context in
-            content(now: context.date)
+        GeometryReader { geo in
+            let full = geo.size.height
+            let height = min(max(panelHeight(stop, full: full) - drag, 150), full - 20)
+            ZStack(alignment: .bottom) {
+                NetworkMapView(embedded: true)
+                panel(height: height, full: full, bottomInset: geo.safeAreaInsets.bottom)
+            }
         }
-        .background(Palette.background.ignoresSafeArea())
         .task(id: settings.favoriteStations) {
             while !Task.isCancelled {
                 var done = Set<String>()
@@ -66,130 +77,190 @@ struct HomeView: View {
         }
     }
 
-    private func content(now: Date) -> some View {
+    private func panelHeight(_ stop: PanelStop, full: CGFloat) -> CGFloat {
+        switch stop {
+        case .low: return 210
+        case .middle: return full * 0.5
+        case .high: return full - 70
+        }
+    }
+
+    /// 손을 뗀 위치에서 가장 가까운 높이로 붙인다. 빠르게 튕기면 그 방향으로 한 칸 간다.
+    private func settle(_ value: DragGesture.Value, full: CGFloat) {
+        let current = panelHeight(stop, full: full) - value.translation.height
+        let predicted = panelHeight(stop, full: full) - value.predictedEndTranslation.height
+        let target = abs(predicted - current) > 120 ? predicted : current
+        let stops: [PanelStop] = [.low, .middle, .high]
+        let best = stops.min { abs(panelHeight($0, full: full) - target) < abs(panelHeight($1, full: full) - target) } ?? .middle
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) { stop = best }
+    }
+
+    private func panel(height: CGFloat, full: CGFloat, bottomInset: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            // 손잡이와 제목 줄: 여기를 끌어서 패널 높이를 바꾼다.
+            VStack(spacing: 0) {
+                Capsule()
+                    .fill(Palette.faint.opacity(0.6))
+                    .frame(width: 40, height: 5)
+                    .padding(.top, 9)
+                HStack(spacing: 8) {
+                    Image("LogoMark")
+                        .renderingMode(.template)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(height: 15)
+                        .foregroundStyle(Palette.accent)
+                    Text(greeting)
+                        .font(.pre(19, .bold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer()
+                    CircleButton(icon: "gearshape.fill", tint: Palette.sub, fill: Palette.raised, label: "설정") {
+                        store.showSettings = true
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, 10)
+            }
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 4)
+                    .updating($drag) { value, state, _ in state = value.translation.height }
+                    .onEnded { settle($0, full: full) }
+            )
+            .onTapGesture {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.85)) {
+                    stop = stop == .high ? .middle : .high
+                }
+            }
+
+            TimelineView(.periodic(from: .now, by: 15)) { context in
+                ScrollView {
+                    panelContent(now: context.date)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, bottomInset + 100)
+                }
+                .scrollDisabled(stop == .low)
+            }
+        }
+        .frame(height: height + bottomInset, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .background(
+            Palette.background
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous))
+                .shadow(color: .black.opacity(0.12), radius: 18, y: -2)
+        )
+        .offset(y: bottomInset)
+    }
+
+    private var greeting: String {
+        let hour = KST.calendar.component(.hour, from: Date())
+        switch hour {
+        case 5..<11: return "좋은 아침이에요, 어디로 가세요?"
+        case 11..<17: return "오늘은 어디로 가세요?"
+        case 17..<22: return "퇴근길도 함께할게요"
+        default: return "늦은 시간엔 막차를 꼭 확인하세요"
+        }
+    }
+
+    @ViewBuilder
+    private func panelContent(now: Date) -> some View {
         let active = store.activeRail(at: now)
+        VStack(alignment: .leading, spacing: 0) {
+            if guide.isActive {
+                GuideCard { store.showGuide = true }
+                    .padding(.bottom, 18)
+            }
 
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                topBar(now)
-                Text("어디로 갈까요?")
-                    .font(.pre(30, .bold))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.top, 22)
-                searchBar
-                    .padding(.top, 16)
-                if !settings.recentRoutes.isEmpty {
-                    recents
-                        .padding(.top, 12)
-                }
-
-                if guide.isActive {
-                    GuideCard { store.showGuide = true }
-                        .padding(.top, 24)
-                }
-
-                SectionTitle(title: "즐겨찾는 역")
-                    .padding(.top, 34)
-                    .padding(.bottom, 14)
-                if favoriteSpots.isEmpty {
-                    Card {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("자주 타는 역을 모아 보세요")
-                                .font(.pre(16, .semibold))
-                                .foregroundStyle(Palette.ink)
-                            Text("역 안내 화면에서 별을 누르면 여기에 열차 도착 정보가 나와요.")
-                                .font(.pre(14))
-                                .foregroundStyle(Palette.sub)
-                        }
+            Button {
+                sheet = .route(from: "", to: "", askDestination: true)
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
+                        .font(.system(size: 20))
+                        .foregroundStyle(Palette.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("어디로 가시는지 알려 주세요")
+                            .font(.pre(16.5, .bold))
+                            .foregroundStyle(Palette.ink)
+                        Text("내리는 역을 고르면 가는 길과 시간을 알려 드려요")
+                            .font(.pre(13))
+                            .foregroundStyle(Palette.sub)
                     }
-                } else {
-                    VStack(spacing: 12) {
-                        ForEach(favoriteSpots) { spot in
-                            Button {
-                                sheet = .station(lineID: spot.line.id, segment: spot.segment, index: spot.index)
-                            } label: {
-                                StationCard(
-                                    spot: spot,
-                                    up: store.arrivals(at: spot, towardStart: true, limit: 2),
-                                    down: store.arrivals(at: spot, towardStart: false, limit: 2),
-                                    source: store.subwaySource[spot.line.id]
-                                )
-                            }
-                            .buttonStyle(PressStyle(scale: 0.98))
-                        }
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Palette.faint)
+                }
+                .padding(18)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .buttonStyle(PressStyle(scale: 0.98))
+
+            if !settings.recentRoutes.isEmpty {
+                Text("최근에 알아본 길")
+                    .font(.pre(14, .bold))
+                    .foregroundStyle(Palette.sub)
+                    .padding(.top, 20)
+                    .padding(.bottom, 10)
+                recents
+            }
+
+            SectionTitle(title: "자주 타는 역에 들어오는 열차")
+                .padding(.top, 30)
+                .padding(.bottom, 14)
+            if favoriteSpots.isEmpty {
+                Card {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("자주 타는 역을 모아 보세요")
+                            .font(.pre(16, .semibold))
+                            .foregroundStyle(Palette.ink)
+                        Text("지도나 지하철 화면에서 역을 누른 뒤 별을 누르면, 여기에서 바로 다음 열차를 볼 수 있어요.")
+                            .font(.pre(14))
+                            .foregroundStyle(Palette.sub)
                     }
                 }
-
-                SectionTitle(title: "달리는 기차", trailing: "전체 보기") { store.tab = .rail }
-                    .padding(.top, 36)
-                    .padding(.bottom, 14)
-                kindSummary(active)
-                    .padding(.bottom, 12)
-                VStack(spacing: 10) {
-                    ForEach(Array(active.prefix(3))) { item in
+            } else {
+                VStack(spacing: 12) {
+                    ForEach(favoriteSpots) { spot in
                         Button {
-                            store.openRail(item.train.id)
+                            sheet = .station(lineID: spot.line.id, segment: spot.segment, index: spot.index)
                         } label: {
-                            RailRow(item: item, now: now)
+                            StationCard(
+                                spot: spot,
+                                up: store.arrivals(at: spot, towardStart: true, limit: 2),
+                                down: store.arrivals(at: spot, towardStart: false, limit: 2),
+                                source: store.subwaySource[spot.line.id]
+                            )
                         }
                         .buttonStyle(PressStyle(scale: 0.98))
                     }
                 }
+            }
 
-                if needsKey {
-                    keyNotice
-                        .padding(.top, 28)
+            SectionTitle(title: "지금 달리고 있는 기차", trailing: "모두 보기") { store.tab = .rail }
+                .padding(.top, 34)
+                .padding(.bottom, 14)
+            kindSummary(active)
+                .padding(.bottom, 12)
+            VStack(spacing: 10) {
+                ForEach(Array(active.prefix(3))) { item in
+                    Button {
+                        store.openRail(item.train.id)
+                    } label: {
+                        RailRow(item: item, now: now)
+                    }
+                    .buttonStyle(PressStyle(scale: 0.98))
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 40)
-        }
-    }
 
-    private func topBar(_ now: Date) -> some View {
-        HStack(spacing: 8) {
-            Image("LogoMark")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(height: 17)
-                .foregroundStyle(Palette.accent)
-            Text("잇고")
-                .font(.pre(19, .bold))
-                .foregroundStyle(Palette.ink)
-            Spacer()
-            Text(KST.day(now))
-                .font(.pre(13, .medium))
-                .foregroundStyle(Palette.sub)
-            CircleButton(icon: "gearshape.fill", tint: Palette.sub, label: "설정") {
-                store.showSettings = true
+            if needsKey {
+                keyNotice
+                    .padding(.top, 28)
             }
         }
-        .padding(.top, 8)
-    }
-
-    private var searchBar: some View {
-        Button {
-            sheet = .route(from: "", to: "", askDestination: true)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Palette.accent)
-                Text("도착역 검색")
-                    .font(.pre(17, .semibold))
-                    .foregroundStyle(Palette.faint)
-                Spacer()
-                Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(.system(size: 18))
-                    .foregroundStyle(Palette.faint)
-            }
-            .padding(.horizontal, 20)
-            .frame(height: 62)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .shadow(color: Color.black.opacity(0.05), radius: 16, y: 6)
-        }
-        .buttonStyle(PressStyle(scale: 0.98))
     }
 
     private var recents: some View {
@@ -205,12 +276,12 @@ struct HomeView: View {
                                 Image(systemName: "clock.arrow.circlepath")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Palette.faint)
-                                Text("\(parts[0]) → \(parts[1])")
+                                Text("\(parts[0])에서 \(parts[1])까지")
                                     .font(.pre(14, .semibold))
                                     .foregroundStyle(Palette.ink)
                             }
                             .padding(.horizontal, 14)
-                            .frame(height: 38)
+                            .frame(height: 40)
                             .background(Palette.surface, in: Capsule())
                         }
                         .buttonStyle(PressStyle(scale: 0.95))
@@ -229,11 +300,8 @@ struct HomeView: View {
                     let count = active.filter { $0.train.kind == kind }.count
                     HStack(spacing: 6) {
                         Circle().fill(kind.color).frame(width: 7, height: 7)
-                        Text(kind.rawValue)
+                        Text("\(kind.rawValue) \(count)대")
                             .font(.pre(13.5, .semibold))
-                            .foregroundStyle(Palette.sub)
-                        Text("\(count)")
-                            .font(.pre(13.5, .bold))
                             .foregroundStyle(Palette.ink)
                             .monospacedDigit()
                     }
@@ -256,10 +324,10 @@ struct HomeView: View {
                     .font(.system(size: 18))
                     .foregroundStyle(Palette.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(settings.effectiveSeoulKey.isEmpty ? "지금은 미리보기 데이터예요" : "기차는 미리보기 데이터예요")
+                    Text(!settings.subwayLive ? "지금 보이는 열차는 미리보기예요" : "기차는 아직 미리보기예요")
                         .font(.pre(14.5, .semibold))
                         .foregroundStyle(Palette.ink)
-                    Text("설정에서 공공데이터 인증키를 넣으면 실제 정보로 바뀌어요.")
+                    Text("열차 정보를 받을 수 있게 되면 실제 위치로 바뀌어요. 자세한 내용은 설정에서 볼 수 있어요.")
                         .font(.pre(13))
                         .foregroundStyle(Palette.sub)
                         .multilineTextAlignment(.leading)
@@ -299,13 +367,13 @@ private struct StationCard: View {
                 .padding(.bottom, 12)
 
                 if let upNext = spot.upNext {
-                    DirectionLine(title: "\(upNext) 방면", arrivals: up, loading: source == nil)
+                    DirectionLine(title: "\(upNext) 쪽", arrivals: up, loading: source == nil)
                 }
                 if spot.upNext != nil && spot.downNext != nil {
                     Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 2)
                 }
                 if let downNext = spot.downNext {
-                    DirectionLine(title: "\(downNext) 방면", arrivals: down, loading: source == nil)
+                    DirectionLine(title: "\(downNext) 쪽", arrivals: down, loading: source == nil)
                 }
             }
         }
@@ -343,7 +411,7 @@ private struct DirectionLine: View {
                         .frame(minWidth: 40, alignment: .trailing)
                 }
             } else {
-                Text(loading ? "불러오는 중" : "운행 정보 없음")
+                Text(loading ? "열차 정보를 받고 있어요" : "들어오는 열차가 없어요")
                     .font(.pre(14, .medium))
                     .foregroundStyle(Palette.faint)
             }

@@ -76,13 +76,13 @@ struct RailView: View {
                 .padding(.horizontal, -20)
                 .padding(.top, 16)
 
-                SectionTitle(title: "지금 달리는 열차", trailing: "\(active.count)대")
+                SectionTitle(title: "지금 달리고 있는 기차", trailing: "\(active.count)대")
                     .padding(.top, 26)
                     .padding(.bottom, 12)
 
                 if active.isEmpty {
                     Card {
-                        Text("지금은 운행 중인 열차가 없어요")
+                        Text("지금은 달리고 있는 기차가 없어요")
                             .font(.pre(15))
                             .foregroundStyle(Palette.sub)
                             .frame(maxWidth: .infinity)
@@ -195,9 +195,9 @@ struct RailRow: View {
                 VStack(spacing: 6) {
                     ProgressBar(value: pos.progress, tint: train.kind.color)
                     HStack {
-                        Text("\(pos.previous) – \(pos.next) 사이")
+                        Text("\(pos.previous)와 \(pos.next) 사이를 달리는 중")
                         Spacer()
-                        Text("\(KST.hm(train.arrive)) 도착")
+                        Text("\(KST.hm(train.arrive)) 종착")
                             .monospacedDigit()
                     }
                     .font(.pre(12.5, .medium))
