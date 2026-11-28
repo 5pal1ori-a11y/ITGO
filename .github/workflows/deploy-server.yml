@@ -87,6 +87,10 @@ jobs:
             code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/$path")
             echo "$code  $(wc -c < /tmp/body) bytes  ${path%%\?*}"
             head -c 300 /tmp/body | sed 's/"trainNo":"[0-9A-Z]*"/"trainNo":"…"/g'; echo
-            if [ "$code" != "200" ]; then fail=1; echo "::error::$code ${path%%\?*}: $(head -c 200 /tmp/body)"; fi
+            if [ "$code" != "200" ]; then
+              fail=1; echo "::error::$code ${path%%\?*}: $(head -c 300 /tmp/body)"
+            else
+              echo "::notice::200 ${path%%\?*}: $(python3 -c "import json,sys;d=json.load(open('/tmp/body'));print(len(d['realtimePositionList']),'trains') if 'realtimePositionList' in d else print(str(d)[:120])" 2>/dev/null)"
+            fi
           done
           exit $fail

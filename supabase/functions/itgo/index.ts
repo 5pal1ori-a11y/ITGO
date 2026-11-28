@@ -103,7 +103,9 @@ async function loadTago(op: string, params: URLSearchParams): Promise<Entry> {
   if (ok) return { at: Date.now(), status: 200, ttl, body: text };
   const reason = text.includes("SERVICE_KEY") ? "서버의 공공데이터포털 인증키가 등록되지 않았어요"
     : text.includes("LIMITED_NUMBER") ? "공공데이터포털 하루 호출 한도를 넘었어요" : "공공데이터포털 응답을 읽지 못했어요";
-  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "TAGO", message: reason }) };
+  // 원인을 알 수 있게 원본 응답 앞부분을 붙인다(인증키는 응답에 들어 있지 않다).
+  const detail = `${res.status} ${text.replace(/\s+/g, " ").slice(0, 160)}`;
+  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "TAGO", message: reason, detail }) };
 }
 
 Deno.serve(async (req) => {
