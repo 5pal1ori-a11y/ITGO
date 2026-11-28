@@ -86,7 +86,7 @@ struct HomeView: View {
     private func panelHeight(_ stop: PanelStop, full: CGFloat) -> CGFloat {
         switch stop {
         case .low: return 132
-        case .middle: return full * 0.46
+        case .middle: return full * 0.42
         case .high: return full - 64
         }
     }

@@ -57,21 +57,21 @@ extension Color {
 /// 색 체계. 강조색은 Primary 하나만 쓰고, 그 밖의 채도 높은 색은 노선색·열차 종류색·상태색뿐이다.
 enum Palette {
     // 라이트: 쿨 화이트 바탕에 흰 면, 차콜 글자. 다크: 반전이 아니라 따로 고른 짙은 회청색 단계.
-    static let background = Color(light: "#FAFBFC", dark: "#0F1114")   // 화면 바탕
-    static let surface = Color(light: "#FFFFFF", dark: "#17191D")      // 시트·지도 위 조작부·설정 묶음
-    static let raised = Color(light: "#F1F3F5", dark: "#22252A")        // 입력칸·눌린 상태
-    static let hairline = Color(light: "#E4E7EB", dark: "#2A2D33")      // 구분선
-    static let ink = Color(light: "#16191D", dark: "#ECEEF1")           // 본문
-    static let sub = Color(light: "#646B75", dark: "#9DA3AC")           // 보조
-    static let faint = Color(light: "#99A0AA", dark: "#676D77")         // 아주 옅은 보조(장식 아님)
-    static let accent = Color(light: "#1F5FE0", dark: "#6B9BFF")        // 주요 동작에만
-    static let accentSoft = Color(light: "#EDF2FD", dark: "#1C2638")
+    static let background = Color(light: "#FAFAFA", dark: "#121314")   // 오프화이트 / 짙은 차콜
+    static let surface = Color(light: "#FFFFFF", dark: "#1C1D1F")      // 시트·지도 위 조작부·설정 묶음(한 단계 밝은 차콜)
+    static let raised = Color(light: "#F2F2F4", dark: "#262729")        // 입력칸·눌린 상태
+    static let hairline = Color(light: "#E3E3E6", dark: "#2E2F32")      // 구분선
+    static let ink = Color(light: "#111214", dark: "#F2F2F3")           // 본문(거의 검정 / 거의 흰색)
+    static let sub = Color(light: "#6B6E75", dark: "#A0A2A8")           // 중립 회색
+    static let faint = Color(light: "#A2A5AC", dark: "#6A6C72")         // 아주 옅은 보조(장식 아님)
+    static let accent = Color(light: "#1A5FE0", dark: "#5E95FF")        // 주요 동작에만
+    static let accentSoft = Color(light: "#EDF2FD", dark: "#1D2638")
     static let live = Color(light: "#18935A", dark: "#3CC383")          // 실시간 점에만
     static let star = Color(light: "#E8A100", dark: "#F5C04A")
     static let error = Color(light: "#D93A3F", dark: "#F0595D")
-    static let track = Color(light: "#EEF0F3", dark: "#22252A")
-    static let grouped = Color(light: "#F2F3F5", dark: "#0B0C0F")     // 설정처럼 묶음 목록 뒤 바탕
-    static let night = Color(hex: "#1C2128")
+    static let track = Color(light: "#EDEDF0", dark: "#262729")
+    static let grouped = Color(light: "#F2F2F4", dark: "#121314")     // 설정처럼 묶음 목록 뒤 바탕
+    static let night = Color(light: "#18191B", dark: "#26272A")       // 안내 띠(지도 위 차콜)
 
     // 예전 화면에서 쓰던 이름. 새 색 체계로 이어 둔다.
     static var success: Color { live }
@@ -131,11 +131,21 @@ enum PreWeight: String {
     case medium = "Pretendard-Medium"
     case semibold = "Pretendard-SemiBold"
     case bold = "Pretendard-Bold"
+
+    var system: Font.Weight {
+        switch self {
+        case .regular: return .regular
+        case .medium: return .medium
+        case .semibold: return .semibold
+        case .bold: return .bold
+        }
+    }
 }
 
 extension Font {
+    /// 앱 전체 글꼴: iOS 기본 서체(SF Pro, 한글은 Apple SD Gothic Neo). 이름은 예전 그대로 둔다.
     static func pre(_ size: CGFloat, _ weight: PreWeight = .regular) -> Font {
-        .custom(weight.rawValue, size: size)
+        .system(size: size, weight: weight.system)
     }
 }
 

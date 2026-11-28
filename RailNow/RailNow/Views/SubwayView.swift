@@ -472,9 +472,15 @@ private struct TrainChip: View {
         let up = placed.towardStart
         HStack(spacing: 4) {
             if !up { Spacer(minLength: 0) }
-            Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                .font(.system(size: 8))
-                .foregroundStyle(tint)
+            // 열차: 노선색 작은 사각에 열차 기호, 옆에 진행 방향
+            Image(systemName: "tram.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.onColor(hex: line.color))
+                .frame(width: 17, height: 17)
+                .background(tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            Image(systemName: up ? "arrow.up" : "arrow.down")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Palette.sub)
             Text(label)
                 .font(.pre(12.5, .medium))
                 .foregroundStyle(Palette.ink)
