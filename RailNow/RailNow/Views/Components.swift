@@ -1,7 +1,7 @@
 import SwiftUI
 
-// 화면들이 함께 쓰는 부품. 크기와 간격은 여기서 정한 값을 따른다.
-// 제목 30·24·20, 본문 16·15, 보조 13·12 / 카드 모서리 22, 버튼 16 / 화면 좌우 여백 20
+// 화면들이 함께 쓰는 부품. 크기·간격·모서리는 Theme의 Font·Space·Radius를 따른다.
+// 높이: 큰 버튼 52, 칩·작은 버튼 34, 동그란 버튼 40, 아이콘 칸 34, 배지 22 / 화면 좌우 여백 16
 
 /// 누르면 살짝 줄어드는 버튼 모양.
 struct PressStyle: ButtonStyle {
@@ -43,8 +43,9 @@ struct KindBadge: View {
             .font(.pre(12, .bold))
             .foregroundStyle(.white)
             .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .frame(height: 22)
             .background(kind.color, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
@@ -92,10 +93,10 @@ struct SourcePill: View {
                 Text("연결 실패").foregroundStyle(Palette.sub)
             }
         }
-        .font(.pre(12.5, .semibold))
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Palette.surface, in: Capsule())
+        .font(.pre(12, .semibold))
+        .padding(.horizontal, 9)
+        .frame(height: 24)
+        .background(Palette.raised, in: Capsule())
     }
 }
 
@@ -118,13 +119,13 @@ struct SectionTitle: View {
                             Text(trailing)
                             Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
                         }
-                        .font(.pre(14, .semibold))
+                        .font(.caption13)
                         .foregroundStyle(Palette.sub)
                     }
                     .buttonStyle(PressStyle())
                 } else {
                     Text(trailing)
-                        .font(.pre(14, .semibold))
+                        .font(.caption13)
                         .foregroundStyle(Palette.sub)
                         .monospacedDigit()
                 }
@@ -147,7 +148,7 @@ struct Card<Content: View>: View {
 
 extension View {
     /// 흰 카드: 얇은 테두리와 옅은 그림자
-    func cardSurface(_ radius: CGFloat = 22) -> some View {
+    func cardSurface(_ radius: CGFloat = Radius.large) -> some View {
         background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
@@ -155,7 +156,7 @@ extension View {
     func glassSurface(_ radius: CGFloat = Radius.medium) -> some View {
         background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.08), radius: 6, y: 2)
+            .shadow(color: Color.black.opacity(0.07), radius: 8, y: 2)
     }
 
     /// 목록 묶음: 흰 바탕, 모서리 20, 테두리·그림자 없음
@@ -206,10 +207,11 @@ struct CircleButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 42, height: 42)
+                .frame(width: 40, height: 40)
                 .background(fill, in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel(label)
@@ -261,6 +263,31 @@ struct SecondaryButton: View {
     }
 }
 
+/// 목록 줄 안의 작은 동작 버튼(예: 출발). prominent면 Primary로 채운다.
+struct PillButton: View {
+    let title: String
+    var icon: String? = nil
+    var prominent = true
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                if let icon {
+                    Image(systemName: icon).font(.system(size: 12, weight: .bold))
+                }
+                Text(title).font(.pre(14, .bold))
+            }
+            .foregroundStyle(prominent ? .white : Palette.accent)
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(prominent ? Palette.accent : Palette.accentSoft, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressStyle(scale: 0.94))
+    }
+}
+
 /// 고르는 칩. 고르면 진하게 칠한다.
 struct Chip: View {
     let title: String
@@ -281,11 +308,14 @@ struct Chip: View {
                     .foregroundStyle(selected ? selectedText : Palette.sub)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 14)
-            .frame(height: 36)
+            .padding(.horizontal, 13)
+            .frame(height: 34)
             .background(selected ? selectedFill : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(selected ? Color.clear : Palette.hairline, lineWidth: 1))
+            .animation(.easeOut(duration: 0.15), value: selected)
         }
         .buttonStyle(PressStyle(scale: 0.95))
+        .sensoryFeedback(.selection, trigger: selected)
     }
 }
 
@@ -335,15 +365,15 @@ struct SheetHeader: View {
     var body: some View {
         HStack {
             Text(title)
-                .font(.pre(24, .bold))
+                .font(.titleM)
                 .foregroundStyle(Palette.ink)
             Spacer()
             if let close {
                 CircleButton(icon: "xmark", tint: Palette.sub, fill: Palette.raised, label: "닫기", action: close)
             }
         }
-        .padding(.top, 24)
-        .padding(.bottom, 16)
+        .padding(.top, 20)
+        .padding(.bottom, 12)
     }
 }
 
@@ -358,7 +388,7 @@ struct AppTabBar: View {
             item(.transport, title: "교통수단", icon: "tram")
             item(.settings, title: "설정", icon: "gearshape")
         }
-        .padding(.top, 6)
+        .padding(.top, 1)
         .background(Palette.surface.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
@@ -370,19 +400,20 @@ struct AppTabBar: View {
         return Button {
             selection = tab
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 2) {
                 Image(systemName: on ? icon + ".fill" : icon)
-                    .font(.system(size: 20, weight: on ? .semibold : .regular))
-                    .frame(height: 24)
+                    .font(.system(size: 21, weight: on ? .semibold : .regular))
+                    .frame(width: 30, height: 26)
                 Text(title)
                     .font(.pre(10.5, on ? .bold : .medium))
             }
             .foregroundStyle(on ? Palette.accent : Palette.sub)
             .frame(maxWidth: .infinity)
-            .frame(height: 46)
+            .frame(height: 49)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: on)
         .accessibilityLabel(title)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -430,6 +461,33 @@ struct IconTile: View {
             .foregroundStyle(tint)
             .frame(width: 34, height: 34)
             .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+    }
+}
+
+/// 구역 머리: 구역 제목과 오른쪽 덧붙임(글 또는 버튼). 모든 화면의 목록 묶음 위에 쓴다.
+struct GroupHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(.section)
+                .foregroundStyle(Palette.ink)
+            Spacer(minLength: 8)
+            trailing()
+                .font(.caption13)
+                .foregroundStyle(Palette.sub)
+        }
+        .padding(.horizontal, 4)
+        .padding(.bottom, 8)
+    }
+}
+
+extension GroupHeader where Trailing == EmptyView {
+    init(title: String) {
+        self.title = title
+        self.trailing = { EmptyView() }
     }
 }
 

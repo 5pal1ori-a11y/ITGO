@@ -279,7 +279,7 @@ struct SubwayView: View {
 private let sideColumn: CGFloat = 94
 private let trackWidth: CGFloat = 30
 private let sidePadding: CGFloat = 10
-private let rowHeight: CGFloat = 56
+private let rowHeight: CGFloat = 52
 
 /// 두 방향 머리: 왼쪽 줄(짙은 선로)은 위로, 오른쪽 줄(옅은 선로)은 아래로 가는 열차
 private struct DiagramHeader: View {
@@ -295,9 +295,9 @@ private struct DiagramHeader: View {
             Spacer(minLength: 4)
             side(icon: "arrow.down", title: downTitle, count: downCount, strong: false)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 44)
-        .background(Palette.background)
+        .padding(.horizontal, 14)
+        .frame(height: 42)
+        .background(Palette.surface)
         .overlay(alignment: .bottom) {
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
         }
@@ -315,13 +315,9 @@ private struct DiagramHeader: View {
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text("\(count)")
-                .font(.pre(12, .bold))
+            Text("\(count)대")
+                .font(.num(12, .semibold))
                 .foregroundStyle(Palette.sub)
-                .padding(.horizontal, 6)
-                .frame(height: 18)
-                .background(Palette.raised, in: Capsule())
-                .monospacedDigit()
         }
     }
 }
@@ -347,6 +343,17 @@ private struct LineDiagram: View {
         .padding(.horizontal, sidePadding)
         .overlay {
             GeometryReader { geo in
+                let center = sidePadding + sideColumn + trackWidth / 2
+                ForEach(trains) { placed in
+                    Circle()
+                        .fill(Palette.surface)
+                        .frame(width: 9, height: 9)
+                        .overlay(Circle().stroke(tint, lineWidth: 2.5))
+                        .position(x: center + (placed.towardStart ? -3.75 : 3.75),
+                                  y: (CGFloat(placed.row) + 0.5) * rowHeight + (placed.towardStart ? -12 : 12))
+                        .animation(.easeInOut(duration: 0.6), value: placed.row)
+                        .allowsHitTesting(false)
+                }
                 ForEach(trains) { placed in
                     Button {
                         onSelect(placed.train)
@@ -392,23 +399,30 @@ private struct StationRow: View {
                     }
                     RoundedRectangle(cornerRadius: 6, style: .continuous)
                         .fill(selected ? tint : Palette.surface)
-                        .frame(width: 22, height: transfers.isEmpty ? 12 : 16)
+                        .frame(width: selected ? 24 : 22, height: transfers.isEmpty ? (selected ? 14 : 12) : 16)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(transfers.isEmpty ? tint : Palette.ink, lineWidth: 2.5)
+                                .stroke(selected ? tint : (transfers.isEmpty ? tint : Palette.ink), lineWidth: 2.5)
                         )
+                        .shadow(color: selected ? tint.opacity(0.4) : .clear, radius: 4)
                 }
                 .frame(width: trackWidth)
-                VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
                     Text(name)
-                        .font(.pre(15.5, selected ? .bold : .semibold))
+                        .font(.pre(16, selected ? .bold : .semibold))
                         .foregroundStyle(selected ? tint : Palette.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
+                        .layoutPriority(1)
                     if !transfers.isEmpty {
-                        HStack(spacing: 3) {
-                            ForEach(Array(transfers.prefix(4))) { other in
-                                LineBadge(line: other, size: 15)
+                        HStack(spacing: 2) {
+                            ForEach(Array(transfers.prefix(3))) { other in
+                                LineBadge(line: other, size: 16)
+                            }
+                            if transfers.count > 3 {
+                                Text("+\(transfers.count - 3)")
+                                    .font(.pre(10.5, .bold))
+                                    .foregroundStyle(Palette.sub)
                             }
                         }
                     }
@@ -418,9 +432,13 @@ private struct StationRow: View {
             }
             .frame(height: rowHeight)
             .background(selected ? tint.opacity(0.08) : Color.clear)
+            .overlay(alignment: .leading) {
+                if selected { Rectangle().fill(tint).frame(width: 3) }
+            }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(transfers.isEmpty ? "\(name)역" : "\(name)역, 환승 \(transfers.map(\.name).joined(separator: ", "))")
     }
 
     private func lane(strong: Bool) -> some View {

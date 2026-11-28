@@ -271,8 +271,8 @@ struct GuidanceView: View {
                     .padding(.top, 8)
             }
             .padding(16)
-            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
+            .background(Palette.accent, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+            .shadow(color: .black.opacity(0.16), radius: 12, y: 4)
             .padding(.horizontal, 12)
             .padding(.top, 4)
         }

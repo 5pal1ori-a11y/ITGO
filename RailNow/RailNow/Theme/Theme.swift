@@ -46,7 +46,7 @@ enum Palette {
     static let hairline = Color(light: "#E6E9EE", dark: "#2A2E36")
     static let ink = Color(light: "#1C2128", dark: "#F1F3F6")           // 짙은 차콜
     static let sub = Color(light: "#6B7280", dark: "#9AA1AC")           // 중간 톤 그레이
-    static let faint = Color(light: "#A8B0BB", dark: "#5B616C")
+    static let faint = Color(light: "#949CA8", dark: "#6B717C")
     static let accent = Color(light: "#2563EB", dark: "#5B8DEF")        // Primary
     static let accentSoft = Color(light: "#EAF1FD", dark: "#1B2740")
     static let live = Color(light: "#1E9E5A", dark: "#34C77B")          // Success
@@ -73,13 +73,26 @@ enum Palette {
 }
 
 /// 모서리 규칙: 작은 배지·칩 10, 버튼·입력칸 14, 묶음(섹션)·시트 20
+/// 모서리 규칙: 배지·입력칸·아이콘 칸 small, 버튼·조작부 medium, 카드·목록 묶음 large
 enum Radius {
     static let small: CGFloat = 10
     static let medium: CGFloat = 14
-    static let large: CGFloat = 20
+    static let large: CGFloat = 18
+}
+
+/// 간격 규칙(4의 배수). 화면 좌우 여백은 gutter.
+enum Space {
+    static let xs: CGFloat = 4
+    static let s: CGFloat = 8
+    static let m: CGFloat = 12
+    static let l: CGFloat = 16
+    static let xl: CGFloat = 24
+    static let gutter: CGFloat = 16
 }
 
 /// 글자 위계
+/// 글자 위계: 화면 제목 > 시트 제목 > 구역 제목 > 줄 제목 > 본문 > 보조 > 아주 작은 표시.
+/// 운행 시간·분·번호 같은 숫자는 num()으로 쓴다(SF 숫자, 자리 고정).
 extension Font {
     static var titleL: Font { .pre(26, .bold) }      // 화면 제목
     static var titleM: Font { .pre(20, .bold) }      // 큰 숫자·시트 제목
@@ -88,6 +101,11 @@ extension Font {
     static var body15: Font { .pre(15, .medium) }
     static var caption13: Font { .pre(13, .medium) }
     static var micro: Font { .pre(11.5, .semibold) }
+
+    /// 숫자 전용: 자리 폭이 같아 시간이 바뀌어도 흔들리지 않는다.
+    static func num(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight, design: .default).monospacedDigit()
+    }
 }
 
 enum PreWeight: String {

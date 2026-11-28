@@ -375,8 +375,9 @@ struct NetworkMapView: View {
     // MARK: 덧붙는 부품
 
     /// 위쪽 검색창: 누르면 도착역을 고르는 길찾기로 간다. 오른쪽 돋보기는 역 찾기.
+    /// 검색창: 로고와 안내 문구(누르면 길찾기), 오른쪽 작은 역 찾기 버튼. 테두리 없이 옅은 그림자로 지도와 나눈다.
     private var topBar: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 10) {
             Button {
                 store.request(from: "", to: "")
             } label: {
@@ -385,35 +386,36 @@ struct NetworkMapView: View {
                         .renderingMode(.template)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 24)
+                        .frame(width: 22)
                         .foregroundStyle(Palette.accent)
                     Text("어디로 갈까요?")
-                        .font(.pre(16, .semibold))
-                        .foregroundStyle(Palette.sub)
-                    Spacer()
+                        .font(.pre(16.5, .semibold))
+                        .foregroundStyle(Palette.ink.opacity(0.62))
+                    Spacer(minLength: 0)
                 }
-                .padding(.leading, 14)
-                .frame(height: 50)
+                .padding(.leading, 16)
+                .frame(height: 52)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("도착역 검색")
-
-            Rectangle().fill(Palette.hairline).frame(width: 1, height: 24)
+            .accessibilityLabel("목적지 검색")
 
             Button {
                 sheet = .search
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                    .frame(width: 52, height: 50)
-                    .contentShape(Rectangle())
+                    .frame(width: 36, height: 36)
+                    .background(Palette.raised, in: Circle())
+                    .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle(scale: 0.9))
+            .padding(.trailing, 8)
             .accessibilityLabel("역 찾기")
         }
-        .glassSurface(Radius.medium)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        .shadow(color: Color.black.opacity(0.12), radius: 14, y: 4)
     }
 
     private var locationButton: some View {
@@ -422,7 +424,8 @@ struct NetworkMapView: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Palette.accent)
                 .frame(width: 44, height: 44)
-                .glassSurface(Radius.medium)
+                .background(Palette.surface, in: Circle())
+                .shadow(color: Color.black.opacity(0.12), radius: 10, y: 3)
         }
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("내 위치로 지도 옮기기")
@@ -447,7 +450,8 @@ struct NetworkMapView: View {
         .foregroundStyle(Palette.ink)
         .padding(.horizontal, 10)
         .frame(height: 28)
-        .glassSurface(14)
+        .background(Palette.surface, in: Capsule())
+        .shadow(color: Color.black.opacity(0.10), radius: 8, y: 2)
     }
 }
 

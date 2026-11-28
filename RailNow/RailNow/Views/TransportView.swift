@@ -273,7 +273,7 @@ struct RoutesPane: View {
                 Button("지우기") { settings.recentRoutes = [] }
                     .font(.caption13)
                     .foregroundStyle(Palette.sub)
-                    .padding(.top, 20)
+                    .padding(.top, Space.xl)
             }
             VStack(spacing: 0) {
                 ForEach(Array(recents.enumerated()), id: \.offset) { index, parts in
@@ -292,9 +292,9 @@ struct RoutesPane: View {
         Text(title)
             .font(.section)
             .foregroundStyle(Palette.ink)
-            .padding(.top, 20)
+            .padding(.top, Space.xl)
             .padding(.bottom, 8)
-            .padding(.leading, 2)
+            .padding(.leading, 4)
     }
 
     private func suggestionRow(icon: String, tint: Color, title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
@@ -360,7 +360,7 @@ struct RoutesPane: View {
     }
 }
 
-/// 추천 경로 한 줄: 걸리는 시간·도착 시각 | 노선 순서와 시간 막대 | 환승·도보·요금. 줄을 누르면 자세히.
+/// 추천 경로 한 줄. 위계: ① 걸리는 시간과 출발→도착 시각 ② 시간 막대 ③ 노선 순서 ④ 환승·도보·요금과 출발 버튼. 줄을 누르면 자세히.
 private struct RouteOptionCard: View {
     let option: RouteOption
     var best = false
@@ -368,62 +368,54 @@ private struct RouteOptionCard: View {
     let onStart: () -> Void
 
     var body: some View {
-        let arrive = Date().addingTimeInterval(Double(option.totalMinutes) * 60)
-        HStack(alignment: .top, spacing: 12) {
+        let now = Date()
+        let arrive = now.addingTimeInterval(Double(option.totalMinutes) * 60)
+        VStack(alignment: .leading, spacing: 10) {
             Button(action: onDetail) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 0) {
                         Text("\(option.totalMinutes)")
-                            .font(.pre(26, .bold))
-                            .foregroundStyle(best ? Palette.accent : Palette.ink)
-                            .monospacedDigit()
+                            .font(.num(28, .bold))
                         Text("분")
-                            .font(.pre(15, .bold))
-                            .foregroundStyle(best ? Palette.accent : Palette.ink)
-                        Text("\(KST.hm(arrive)) 도착")
-                            .font(.caption13)
+                            .font(.pre(16, .bold))
+                            .padding(.leading, 1)
+                        Text("\(KST.hm(now)) → \(KST.hm(arrive))")
+                            .font(.num(13.5, .medium))
                             .foregroundStyle(Palette.sub)
-                            .monospacedDigit()
-                            .padding(.leading, 8)
-                        Spacer(minLength: 4)
+                            .padding(.leading, 10)
+                        Spacer(minLength: 6)
                         if let tag = option.tags.first {
                             Text(tag.rawValue)
                                 .font(.micro)
-                                .foregroundStyle(Palette.accent)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 3)
-                                .background(Palette.accentSoft, in: Capsule())
+                                .foregroundStyle(best ? Palette.accent : Palette.sub)
+                                .padding(.horizontal, 8)
+                                .frame(height: 22)
+                                .background(best ? Palette.accentSoft : Palette.raised, in: Capsule())
                         }
                     }
+                    .foregroundStyle(Palette.ink)
                     TimeBar(option: option)
                     steps
-                    HStack(spacing: 10) {
-                        fact("arrow.triangle.swap", option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회")
-                        fact("figure.walk", "도보 \(option.walkMinutes)분")
-                        fact("wonsign.circle", option.fareText)
-                    }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
-            Button(action: onStart) {
-                Image(systemName: "location.north.line.fill")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(best ? .white : Palette.accent)
-                    .frame(width: 44, height: 44)
-                    .background(best ? Palette.accent : Palette.accentSoft, in: Circle())
+            HStack(spacing: 12) {
+                fact("arrow.triangle.swap", option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회")
+                fact("figure.walk", "도보 \(option.walkMinutes)분")
+                fact("wonsign", option.fareText)
+                Spacer(minLength: 4)
+                PillButton(title: "출발", icon: "location.north.line.fill", prominent: best, action: onStart)
+                    .accessibilityLabel("이 경로로 안내 시작")
             }
-            .buttonStyle(PressStyle(scale: 0.92))
-            .accessibilityLabel("이 경로로 안내 시작")
-            .padding(.top, 2)
         }
         .padding(16)
     }
 
     private func fact(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 10.5, weight: .semibold))
+            Image(systemName: icon).font(.system(size: 11, weight: .semibold))
             Text(text).monospacedDigit()
         }
         .font(.caption13)
@@ -625,18 +617,20 @@ struct RouteDetailSheet: View {
             HStack(spacing: 6) {
                 ForEach(option.tags, id: \.rawValue) { tag in
                     Text(tag.rawValue)
-                        .font(.pre(12, .bold))
+                        .font(.micro)
                         .foregroundStyle(Palette.accent)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
+                        .frame(height: 22)
                         .background(Palette.accentSoft, in: Capsule())
                 }
             }
-            Text("\(option.totalMinutes)분")
-                .font(.pre(30, .bold))
-                .foregroundStyle(Palette.ink)
-            Text("\(KST.hm(start)) - \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회")")
-                .font(.pre(14, .semibold))
+            HStack(alignment: .firstTextBaseline, spacing: 1) {
+                Text("\(option.totalMinutes)").font(.num(32, .bold))
+                Text("분").font(.pre(18, .bold))
+            }
+            .foregroundStyle(Palette.ink)
+            Text("\(KST.hm(start)) → \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회") · 도보 \(option.walkMinutes)분")
+                .font(.caption13)
                 .foregroundStyle(Palette.sub)
                 .monospacedDigit()
         }

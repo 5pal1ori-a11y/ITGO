@@ -191,38 +191,27 @@ struct HomeView: View {
 
     @ViewBuilder
     private func sheetContent(now: Date) -> some View {
-        VStack(alignment: .leading, spacing: 22) {
+        VStack(alignment: .leading, spacing: Space.xl) {
             if guide.isActive {
                 GuideRow { store.showGuide = true }
                     .padding(.horizontal, 16)
             }
 
-            section("교통수단") {
-                Button {
-                    store.transportMode = .subway
-                    store.tab = .transport
-                } label: {
-                    ListRow(title: "지하철", subtitle: "노선별 실시간 열차 위치") {
-                        IconTile(icon: "tram.fill")
-                    } trailing: { chevron }
-                }
-                .buttonStyle(.plain)
-                RowDivider()
-                Button {
-                    store.transportMode = .rail
-                    store.tab = .transport
-                } label: {
-                    ListRow(title: "기차", subtitle: "KTX · SRT · 일반열차 운행 정보") {
-                        IconTile(icon: "train.side.front.car")
-                    } trailing: {
-                        Text("\(store.activeRail(at: now).count)대 운행 중")
-                            .font(.caption13)
-                            .foregroundStyle(Palette.sub)
-                        chevron
+            // 교통수단 바로가기: 두 칸 나란히
+            VStack(alignment: .leading, spacing: 0) {
+                GroupHeader(title: "교통수단")
+                HStack(spacing: 10) {
+                    ModeTile(icon: "tram.fill", title: "지하철", detail: subwayDetail, live: settings.subwayLive) {
+                        store.transportMode = .subway
+                        store.tab = .transport
+                    }
+                    ModeTile(icon: "train.side.front.car", title: "기차", detail: "\(store.activeRail(at: now).count)대 운행 중", live: settings.railLive) {
+                        store.transportMode = .rail
+                        store.tab = .transport
                     }
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.horizontal, 16)
 
             nearby
 
@@ -292,19 +281,21 @@ struct HomeView: View {
             .foregroundStyle(Palette.faint)
     }
 
-    /// 구역: 작은 제목과 흰 목록 묶음
+    private var subwayDetail: String {
+        let live = store.subwaySource.values.filter(\.isLive).count
+        return live > 0 ? "실시간 \(live)개 노선" : "노선별 열차 위치"
+    }
+
+    /// 구역: 구역 제목과 흰 목록 묶음
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.pre(14, .bold))
-                .foregroundStyle(Palette.sub)
-                .padding(.horizontal, 20)
+        VStack(alignment: .leading, spacing: 0) {
+            GroupHeader(title: title)
             VStack(spacing: 0) {
                 content()
             }
             .groupSurface()
-            .padding(.horizontal, 16)
         }
+        .padding(.horizontal, 16)
     }
 
     /// 가까운 역: 역 이름 · 노선 배지 · 거리와 도보 시간
@@ -314,39 +305,41 @@ struct HomeView: View {
         if !near.isEmpty {
             section("가까운 역") {
                 ForEach(Array(near.enumerated()), id: \.element.id) { order, station in
-                    if order > 0 { RowDivider(inset: 16) }
+                    if order > 0 { RowDivider() }
                     Button {
                         if let line = station.lines.first, let spot = store.spot(lineID: line.id, name: station.name) {
                             sheet = .station(lineID: line.id, segment: spot.segment, index: spot.index)
                         }
                     } label: {
-                        HStack(spacing: 10) {
-                            VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 12) {
+                            IconTile(icon: order == 0 ? "location.fill" : "mappin", tint: order == 0 ? Palette.accent : Palette.sub)
+                            VStack(alignment: .leading, spacing: 4) {
                                 Text("\(station.name)역")
                                     .font(.rowTitle)
                                     .foregroundStyle(Palette.ink)
+                                    .lineLimit(1)
                                 HStack(spacing: 3) {
                                     ForEach(Array(station.lines.prefix(5))) { line in
-                                        LineBadge(line: line, size: 18)
+                                        LineBadge(line: line, size: 17)
                                     }
                                 }
                             }
-                            Spacer()
+                            Spacer(minLength: 8)
                             VStack(alignment: .trailing, spacing: 2) {
-                                HStack(spacing: 3) {
-                                    Image(systemName: "figure.walk").font(.system(size: 12, weight: .semibold))
-                                    Text("\(router.walk(to: station.name)?.minutes ?? station.walkMinutes)분")
-                                        .font(.pre(16, .bold))
-                                        .monospacedDigit()
+                                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                                    Text("\(router.walk(to: station.name)?.minutes ?? station.walkMinutes)")
+                                        .font(.num(18, .bold))
+                                    Text("분").font(.pre(13, .bold))
                                 }
                                 .foregroundStyle(Palette.ink)
-                                Text(router.walk(to: station.name)?.distanceText ?? station.distanceText)
+                                Text("도보 · \(router.walk(to: station.name)?.distanceText ?? station.distanceText)")
                                     .font(.caption13)
                                     .foregroundStyle(Palette.sub)
+                                    .monospacedDigit()
                             }
                         }
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
+                        .padding(.vertical, 11)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -358,6 +351,47 @@ struct HomeView: View {
                 .foregroundStyle(Palette.sub)
                 .padding(.horizontal, 20)
         }
+    }
+}
+
+/// 교통수단 바로가기 칸: 아이콘, 이름, 지금 상태
+private struct ModeTile: View {
+    let icon: String
+    let title: String
+    let detail: String
+    let live: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    IconTile(icon: icon)
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Palette.faint)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.rowTitle)
+                        .foregroundStyle(Palette.ink)
+                    HStack(spacing: 5) {
+                        Circle().fill(live ? Palette.live : Palette.faint).frame(width: 6, height: 6)
+                        Text(detail)
+                            .font(.caption13)
+                            .foregroundStyle(Palette.sub)
+                            .lineLimit(1)
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .groupSurface()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
     }
 }
 
@@ -380,7 +414,7 @@ private struct QuickChip: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 12)
-            .frame(height: 36)
+            .frame(height: 34)
             .background(Palette.raised, in: Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.95))
@@ -415,11 +449,11 @@ private struct FavoriteRow: View {
     private func line(_ toward: String, _ arrival: Arrival?) -> some View {
         HStack(spacing: 6) {
             Text("\(toward) 방면")
-                .font(.pre(12.5, .medium))
+                .font(.caption13)
                 .foregroundStyle(Palette.sub)
                 .lineLimit(1)
             Text(arrival?.whenText ?? (loading ? "…" : "없음"))
-                .font(.pre(13.5, .bold))
+                .font(.num(14, .bold))
                 .foregroundStyle((arrival?.minutes ?? 99) <= 1 ? Palette.accent : Palette.ink)
                 .monospacedDigit()
                 .frame(minWidth: 46, alignment: .trailing)
