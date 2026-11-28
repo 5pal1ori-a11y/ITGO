@@ -182,16 +182,22 @@ struct NetworkMapView: View {
 
         return MapReader { proxy in
             Map(position: $camera) {
+                // 노선: 흰 테두리를 먼저 깔고 노선색을 올려 지하철 노선도처럼 또렷하게
+                ForEach(geometry.tracks) { track in
+                    MapPolyline(coordinates: track.coordinates)
+                        .stroke(Color.white.opacity(0.9), style: StrokeStyle(lineWidth: width + 3, lineCap: .round, lineJoin: .round))
+                }
                 ForEach(geometry.tracks) { track in
                     MapPolyline(coordinates: track.coordinates)
                         .stroke(Color(hex: track.line.color), style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
                 }
                 ForEach(stations) { station in
                     Annotation(station.name, coordinate: station.coordinate, anchor: .center) {
+                        let transfer = (RouteFinder.shared.stationLines[station.name]?.count ?? 1) > 1
                         Circle()
                             .fill(Color.white)
-                            .frame(width: 11, height: 11)
-                            .overlay(Circle().stroke(Color(hex: station.color), lineWidth: 3))
+                            .frame(width: transfer ? 15 : 10, height: transfer ? 15 : 10)
+                            .overlay(Circle().stroke(transfer ? Color(hex: "#2B2F36") : Color(hex: station.color), lineWidth: transfer ? 2.5 : 2.5))
                             .allowsHitTesting(false)
                     }
                     .annotationTitles(showNames ? .visible : .hidden)

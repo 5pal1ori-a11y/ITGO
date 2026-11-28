@@ -2,6 +2,7 @@ import SwiftUI
 
 // MARK: - 역 안내
 
+/// 역 안내: 위쪽에 이 역을 지나는 노선 탭, 역명판, 방향별 도착 정보를 양옆 두 칸으로, 앞뒤 열차 그림.
 struct StationSheet: View {
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
@@ -10,70 +11,172 @@ struct StationSheet: View {
     let index: Int
     /// (역 이름, 출발역으로 쓸지)
     let onRoute: (String, Bool) -> Void
+    @State private var pickedLineID: String?
+
+    private var name: String { line.segments[segment][index] }
+
+    /// 고른 노선 위의 이 역. 처음에는 연 노선.
+    private var spot: StationSpot {
+        if let id = pickedLineID, id != line.id, let other = store.spot(lineID: id, name: name) { return other }
+        return StationSpot(line: line, segment: segment, index: index)
+    }
 
     var body: some View {
-        let spot = StationSpot(line: line, segment: segment, index: index)
-        let others = (RouteFinder.shared.stationLines[spot.name] ?? []).filter { $0.id != line.id }
-        let source = store.subwaySource[line.id] ?? .preview
-        let favorite = settings.isFavorite(lineID: line.id, name: spot.name)
+        let spot = spot
+        let current = spot.line
+        let lines = [line] + (RouteFinder.shared.stationLines[name] ?? []).filter { $0.id != line.id }
+        let source = store.subwaySource[current.id] ?? .preview
+        let favorite = settings.isFavorite(lineID: current.id, name: name)
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    LineBadge(line: line, size: 26)
-                    ForEach(others) { other in
-                        LineBadge(line: other, size: 26)
+                HStack(spacing: 8) {
+                    if lines.count > 1 {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(lines) { item in
+                                    lineTab(item, on: item.id == current.id)
+                                }
+                            }
+                        }
+                    } else {
+                        lineTab(current, on: true)
                     }
-                    Spacer()
-                    SourcePill(source: source)
+                    Spacer(minLength: 0)
                     CircleButton(
                         icon: favorite ? "star.fill" : "star",
                         tint: favorite ? Palette.star : Palette.sub,
                         fill: Palette.surface,
                         label: favorite ? "즐겨찾기 해제" : "즐겨찾기 추가"
                     ) {
-                        settings.toggleStation(lineID: line.id, name: spot.name)
+                        settings.toggleStation(lineID: current.id, name: name)
                     }
                 }
-                .padding(.top, 26)
+                .padding(.top, 24)
 
-                StationSign(line: line, name: spot.name, before: spot.upNext, after: spot.downNext)
-                    .padding(.top, 20)
-                    .padding(.bottom, 18)
+                StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext)
+                    .padding(.top, 18)
+                    .padding(.bottom, 16)
 
-                StationStrip(spot: spot, trains: store.placed(line).filter { $0.segment == segment })
-                    .padding(.bottom, 12)
-
-                VStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 10) {
                     if let up = spot.upNext {
-                        DirectionCard(title: "\(up) 방면", icon: "arrow.left", arrivals: store.arrivals(at: spot, towardStart: true))
+                        ArrivalColumn(title: up, leading: true, arrivals: store.arrivals(at: spot, towardStart: true, limit: 2))
                     }
                     if let down = spot.downNext {
-                        DirectionCard(title: "\(down) 방면", icon: "arrow.right", arrivals: store.arrivals(at: spot, towardStart: false))
+                        ArrivalColumn(title: down, leading: false, arrivals: store.arrivals(at: spot, towardStart: false, limit: 2))
                     }
                 }
 
-                HStack(spacing: 10) {
-                    SecondaryButton(title: "출발") { onRoute(spot.name, true) }
-                    PrimaryButton(title: "도착") { onRoute(spot.name, false) }
-                }
-                .padding(.top, 20)
+                StationStrip(spot: spot, trains: store.placed(current).filter { $0.segment == spot.segment })
+                    .padding(.top, 12)
 
-                Text(source.isLive ? "도착 시간은 예상값이에요" : "미리보기 데이터예요")
-                    .font(.pre(13))
-                    .foregroundStyle(Palette.sub)
-                    .padding(.top, 16)
-                    .padding(.bottom, 30)
+                HStack(spacing: 10) {
+                    SecondaryButton(title: "출발", icon: "circle.circle") { onRoute(name, true) }
+                    PrimaryButton(title: "도착", icon: "flag.fill") { onRoute(name, false) }
+                }
+                .padding(.top, 16)
+
+                HStack(spacing: 6) {
+                    SourcePill(source: source)
+                    Text("도착 시간은 예상값이에요")
+                        .font(.pre(12.5))
+                        .foregroundStyle(Palette.sub)
+                }
+                .padding(.top, 14)
+                .padding(.bottom, 30)
             }
             .padding(.horizontal, 20)
         }
         .background(Palette.background.ignoresSafeArea())
-        .task(id: line.id) {
+        .task(id: current.id) {
             while !Task.isCancelled {
-                await store.refreshSubway(line, minInterval: 15)
+                await store.refreshSubway(current, minInterval: 15)
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
             }
         }
+    }
+
+    /// 노선 탭: 고르면 노선색으로 칠한다.
+    private func lineTab(_ item: SubwayLine, on: Bool) -> some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { pickedLineID = item.id }
+        } label: {
+            HStack(spacing: 6) {
+                LineBadge(line: item, size: 22)
+                Text(item.name)
+                    .font(.pre(13.5, .bold))
+                    .foregroundStyle(on ? Color.onColor(hex: item.color) : Palette.ink)
+                    .lineLimit(1)
+            }
+            .padding(.leading, 5)
+            .padding(.trailing, 12)
+            .frame(height: 34)
+            .background(on ? Color(hex: item.color) : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(on ? Color.white.opacity(0.6) : Color.clear, lineWidth: 1))
+        }
+        .buttonStyle(PressStyle(scale: 0.95))
+    }
+}
+
+/// 한 방향의 도착 정보 한 칸: 이번 열차를 크게, 다음 열차를 작게.
+private struct ArrivalColumn: View {
+    let title: String
+    let leading: Bool
+    let arrivals: [Arrival]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 4) {
+                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .heavy)) }
+                Text("\(title) 방면")
+                    .font(.pre(13.5, .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .heavy)) }
+            }
+            .foregroundStyle(Palette.sub)
+
+            if let first = arrivals.first {
+                Text(first.whenText)
+                    .font(.pre(28, .bold))
+                    .foregroundStyle(first.minutes <= 1 ? Palette.accent : Palette.ink)
+                    .monospacedDigit()
+                    .padding(.top, 10)
+                Text(first.whereText)
+                    .font(.pre(13, .semibold))
+                    .foregroundStyle(Palette.ink)
+                Text(first.destinationText + (first.train.express ? " · 급행" : "") + (first.train.lastCar ? " · 막차" : ""))
+                    .font(.pre(12.5))
+                    .foregroundStyle(Palette.sub)
+                    .lineLimit(1)
+                    .padding(.top, 1)
+                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 10)
+                if arrivals.count > 1 {
+                    HStack(spacing: 4) {
+                        Text("다음")
+                            .foregroundStyle(Palette.sub)
+                        Text(arrivals[1].whenText)
+                            .foregroundStyle(Palette.ink)
+                            .monospacedDigit()
+                        Spacer(minLength: 0)
+                    }
+                    .font(.pre(13.5, .bold))
+                } else {
+                    Text("다음 열차 정보 없음")
+                        .font(.pre(12.5))
+                        .foregroundStyle(Palette.faint)
+                }
+            } else {
+                Text("열차 없음")
+                    .font(.pre(18, .bold))
+                    .foregroundStyle(Palette.faint)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 }
 
@@ -116,61 +219,6 @@ struct StationSign: View {
                 .background(Color.white, in: Capsule())
                 .overlay(Capsule().stroke(tint, lineWidth: 6))
         }
-    }
-}
-
-private struct DirectionCard: View {
-    let title: String
-    let icon: String
-    let arrivals: [Arrival]
-
-    var body: some View {
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon).font(.system(size: 11, weight: .heavy))
-                    Text(title).font(.pre(14.5, .bold))
-                }
-                .foregroundStyle(Palette.sub)
-                .padding(.bottom, 6)
-
-                if arrivals.isEmpty {
-                    Text("들어오는 열차 없음")
-                        .font(.pre(15))
-                        .foregroundStyle(Palette.faint)
-                        .padding(.vertical, 10)
-                }
-                ForEach(Array(arrivals.enumerated()), id: \.offset) { order, item in
-                    if order > 0 { Rectangle().fill(Palette.hairline).frame(height: 1) }
-                    HStack(alignment: .center) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(item.whereText)
-                                .font(.pre(order == 0 ? 17 : 15, order == 0 ? .bold : .semibold))
-                                .foregroundStyle(order == 0 ? Palette.ink : Palette.sub)
-                            Text(detail(item))
-                                .font(.pre(12.5))
-                                .foregroundStyle(Palette.sub)
-                                .lineLimit(1)
-                        }
-                        Spacer()
-                        Text(item.whenText)
-                            .font(.pre(order == 0 ? 22 : 16, .bold))
-                            .foregroundStyle(order == 0 ? Palette.accent : Palette.sub)
-                            .monospacedDigit()
-                    }
-                    .padding(.vertical, 11)
-                }
-            }
-        }
-    }
-
-    private func detail(_ item: Arrival) -> String {
-        var parts: [String] = []
-        if !item.destinationText.isEmpty { parts.append(item.destinationText) }
-        if item.train.express { parts.append("급행") }
-        if item.train.lastCar { parts.append("막차") }
-        parts.append("지금 \(SubwayLine.normalize(item.train.station))")
-        return parts.joined(separator: " · ")
     }
 }
 
