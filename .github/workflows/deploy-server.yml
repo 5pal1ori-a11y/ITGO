@@ -3,6 +3,7 @@ name: ITGO 잇고 server
 # 공공데이터 중계 서버(Supabase Edge Function `itgo`)를 배포하고 점검한다.
 # 필요한 저장소 Secrets: SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF
 # 서버에 넣을 인증키: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (앱에는 넣지 않는다)
+# 열차정보는 2026년 3월에 바뀐 주소(1613000/TrainInfo)를 쓴다.
 on:
   workflow_dispatch: {}
   push:
