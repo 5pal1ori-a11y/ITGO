@@ -151,9 +151,23 @@ struct HomeView: View {
                         store.request(from: "", to: name)
                     }
                 }
+                ForEach(favoriteNames, id: \.self) { name in
+                    QuickChip(icon: "star", title: name) {
+                        store.request(from: "", to: name)
+                    }
+                }
             }
             .padding(.horizontal, 16)
         }
+    }
+
+    /// 즐겨찾는 역 이름(바로가기 줄에 최근 목적지와 겹치지 않게)
+    private var favoriteNames: [String] {
+        var out: [String] = []
+        for spot in favoriteSpots where !out.contains(spot.name) && !recentDestinations.contains(spot.name) {
+            out.append(spot.name)
+        }
+        return Array(out.prefix(4))
     }
 
     /// 최근 경로의 도착역(겹치지 않게 세 곳까지)

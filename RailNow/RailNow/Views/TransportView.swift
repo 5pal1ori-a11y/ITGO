@@ -541,9 +541,9 @@ struct RouteDetailSheet: View {
                 .padding(.bottom, 120)
             }
             .background(Palette.surface)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24, style: .continuous))
-            .offset(y: -20)
-            .padding(.bottom, -20)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
+            .offset(y: -14)
+            .padding(.bottom, -14)
         }
         .background(Palette.surface.ignoresSafeArea())
         .overlay(alignment: .bottom) { actions }
@@ -588,7 +588,7 @@ struct RouteDetailSheet: View {
                     .annotationTitles(.hidden)
             }
             if let end = legCoordinates.last?.points.last {
-                Annotation("", coordinate: end, anchor: .bottom) { Pin(text: "도착", color: Color(hex: "#F04452")) }
+                Annotation("", coordinate: end, anchor: .bottom) { Pin(text: "도착", color: Palette.night) }
                     .annotationTitles(.hidden)
             }
             UserAnnotation()
@@ -613,25 +613,57 @@ struct RouteDetailSheet: View {
 
     // MARK: 요약
 
+    /// 안내 시작 전 요약: 어디서 어디로 / 총 시간과 출발·도착 시각 / 환승·도보·요금 세 칸
     private var summary: some View {
         let start = Date()
         let end = start.addingTimeInterval(Double(option.totalMinutes) * 60)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
+                Text(from == RouteSheet.here ? "내 위치" : from)
+                Image(systemName: "arrow.right").font(.system(size: 11, weight: .medium)).foregroundStyle(Palette.faint)
+                Text(to)
+                Spacer()
                 Text(option.tags.map(\.rawValue).joined(separator: " · "))
-                    .font(.pre(13, .medium))
                     .foregroundStyle(Palette.accent)
             }
+            .font(.pre(14, .regular))
+            .foregroundStyle(Palette.sub)
+            .lineLimit(1)
+
             HStack(alignment: .firstTextBaseline, spacing: 1) {
-                Text("\(option.totalMinutes)").font(.num(32, .medium))
+                Text("\(option.totalMinutes)").font(.num(34, .medium))
                 Text("분").font(.pre(18, .medium))
+                Spacer()
+                Text("\(KST.hm(start)) 출발 · \(KST.hm(end)) 도착")
+                    .font(.num(14, .regular))
+                    .foregroundStyle(Palette.sub)
             }
             .foregroundStyle(Palette.ink)
-            Text("\(KST.hm(start)) → \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회") · 도보 \(option.walkMinutes)분")
+            .padding(.top, 6)
+
+            Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.top, 12)
+            HStack(spacing: 0) {
+                fact(option.plan.transfers == 0 ? "없음" : "\(option.plan.transfers)회", "환승")
+                Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 28)
+                fact("\(option.walkMinutes)분", "도보")
+                Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 28)
+                fact(option.fareText, "요금")
+            }
+            .padding(.vertical, 10)
+            Rectangle().fill(Palette.hairline).frame(height: 0.5)
+        }
+    }
+
+    private func fact(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 2) {
+            Text(value)
+                .font(.num(16, .medium))
+                .foregroundStyle(Palette.ink)
+            Text(label)
                 .font(.caption13)
                 .foregroundStyle(Palette.sub)
-                .monospacedDigit()
         }
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: 역별 안내
@@ -686,8 +718,8 @@ struct RouteDetailSheet: View {
                 Image(systemName: "square.and.arrow.up")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.ink)
-                    .frame(width: 56, height: 56)
-                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(width: 50, height: 50)
+                    .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
             }
             .accessibilityLabel("도착 시간 보내기")
             PrimaryButton(title: "안내 시작", icon: "location.north.line.fill", action: onStart)

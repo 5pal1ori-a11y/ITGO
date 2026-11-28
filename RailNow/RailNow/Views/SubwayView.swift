@@ -397,14 +397,24 @@ private struct StationRow: View {
                         lane(strong: true)
                         lane(strong: false)
                     }
-                    // 일반역은 선로를 가로지르는 흰 막대, 환승역은 굵은 차콜 테두리의 알약
-                    RoundedRectangle(cornerRadius: transfers.isEmpty ? 3 : 7, style: .continuous)
-                        .fill(selected ? tint : Palette.background)
-                        .frame(width: transfers.isEmpty ? 18 : 22, height: transfers.isEmpty ? 8 : 14)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: transfers.isEmpty ? 3 : 7, style: .continuous)
-                                .stroke(selected ? tint : (transfers.isEmpty ? tint : Palette.ink), lineWidth: transfers.isEmpty ? 2 : 2.5)
-                        )
+                    // 일반역: 선로를 가로지르는 흰 막대. 환승역: 만나는 노선 색을 나란히 넣은 알약(차콜 테두리).
+                    if transfers.isEmpty {
+                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                            .fill(selected ? tint : Palette.background)
+                            .frame(width: 18, height: 8)
+                            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(tint, lineWidth: 2))
+                    } else {
+                        let colors = ([line] + transfers.prefix(3)).map { Color.line($0.color) }
+                        HStack(spacing: 0) {
+                            ForEach(Array(colors.enumerated()), id: \.offset) { _, c in
+                                Rectangle().fill(c)
+                            }
+                        }
+                        .frame(width: 26, height: 14)
+                        .clipShape(Capsule())
+                        .overlay(Capsule().stroke(Palette.background, lineWidth: 1.5).padding(1.5))
+                        .overlay(Capsule().stroke(selected ? Palette.accent : Palette.ink, lineWidth: 2))
+                    }
                 }
                 .frame(width: trackWidth)
                 HStack(spacing: 6) {
@@ -494,42 +504,71 @@ struct LinePickerSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "노선") { dismiss() }
-                    .padding(.horizontal, 20)
-                ForEach(Array(store.catalog.lines.enumerated()), id: \.element.id) { order, line in
-                    let on = line.id == store.selectedLineID
-                    if order > 0 { RowDivider(inset: 58) }
-                    Button {
-                        onPick(line.id)
-                    } label: {
-                        HStack(spacing: 12) {
-                            LineBadge(line: line, size: 26)
-                                .frame(width: 30)
-                            Text(line.name)
-                                .font(.pre(16, on ? .semibold : .regular))
-                                .foregroundStyle(Palette.ink)
-                            Spacer()
-                            if line.live == nil {
-                                Text("실시간 없음")
-                                    .font(.caption13)
-                                    .foregroundStyle(Palette.faint)
-                            }
-                            if on {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(Palette.accent)
-                            }
-                        }
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: 50)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(RowPressStyle())
+                HStack {
+                    Spacer()
+                    Text("노선 선택")
+                        .font(.pre(17, .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Spacer()
                 }
+                .overlay(alignment: .trailing) {
+                    CircleButton(icon: "xmark", tint: Palette.sub, fill: Palette.raised, label: "닫기") { dismiss() }
+                        .scaleEffect(0.85)
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
+
+                let numbered = store.catalog.lines.filter { $0.short.count == 1 && $0.short.first?.isNumber == true }
+                let others = store.catalog.lines.filter { !($0.short.count == 1 && $0.short.first?.isNumber == true) }
+                pickerSection("수도권 전철", numbered)
+                pickerSection("광역·경전철", others)
                 Color.clear.frame(height: 30)
             }
         }
         .background(Palette.surface.ignoresSafeArea())
+    }
+
+    private func pickerSection(_ title: String, _ lines: [SubwayLine]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title)
+                .font(.section)
+                .foregroundStyle(Palette.sub)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
+                .padding(.bottom, 4)
+            ForEach(Array(lines.enumerated()), id: \.element.id) { order, line in
+                let on = line.id == store.selectedLineID
+                if order > 0 { RowDivider(inset: 62) }
+                Button {
+                    onPick(line.id)
+                } label: {
+                    HStack(spacing: 12) {
+                        LineBadge(line: line, size: 26)
+                            .frame(width: 30)
+                        Text(line.name)
+                            .font(.pre(16, on ? .semibold : .regular))
+                            .foregroundStyle(Palette.ink)
+                        Spacer()
+                        if line.live == nil {
+                            Text("실시간 없음")
+                                .font(.caption13)
+                                .foregroundStyle(Palette.faint)
+                        }
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Palette.accent)
+                            .opacity(on ? 1 : 0)
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(minHeight: 50)
+                    .background(on ? Palette.accentSoft.opacity(0.6) : Color.clear)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
     }
 }
 

@@ -11,6 +11,8 @@ struct GuidanceView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var camera: MapCameraPosition = .automatic
     @State private var showList = false
+    /// 전체 경로 보기: 위·아래 띠를 줄여 지도를 넓게 쓴다
+    @State private var overview = false
 
     private let geometry = NetworkGeometry.shared
 
@@ -121,9 +123,9 @@ struct GuidanceView: View {
         Map(position: $camera) {
             ForEach(pieces) { piece in
                 MapPolyline(coordinates: piece.coordinates)
-                    .stroke(Palette.surface, style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+                    .stroke(Palette.surface, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: piece.coordinates)
-                    .stroke(piece.color, style: StrokeStyle(lineWidth: 5.5, lineCap: .round, lineJoin: .round))
+                    .stroke(piece.color, style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             }
             if let walk {
                 MapPolyline(coordinates: walk.points)
@@ -184,6 +186,8 @@ struct GuidanceView: View {
     }
 
     private func showWhole() {
+        withAnimation(.easeInOut(duration: 0.25)) { overview.toggle() }
+        guard overview else { focusAhead(animated: true); return }
         var points = guide.stops.compactMap(\.coordinate)
         if let here = location.location?.coordinate { points.append(here) }
         guard let region = Self.region(around: points) else { return }
@@ -192,6 +196,7 @@ struct GuidanceView: View {
 
     /// 내 위치와 바라보는 방향을 계속 따라간다. 지도를 손으로 움직이면 따라가기가 풀린다.
     private func showMe() {
+        overview = false
         withAnimation(.easeInOut(duration: 0.5)) {
             camera = .userLocation(followsHeading: true, fallback: camera)
         }
@@ -265,16 +270,18 @@ struct GuidanceView: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
                             .contentTransition(.opacity)
-                        Text(detail(current))
-                            .font(.pre(15, .regular))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(2)
+                        if !overview {
+                            Text(detail(current))
+                                .font(.pre(15, .regular))
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(2)
+                        }
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(.top, 4)
 
-                if guide.phase == .riding || guide.phase == .waiting, let next = guide.next, guide.walkMinutesLeft == nil {
+                if !overview, guide.phase == .riding || guide.phase == .waiting, let next = guide.next, guide.walkMinutesLeft == nil {
                     Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.top, 14)
                     HStack(spacing: 8) {
                         Text("다음")
@@ -359,6 +366,7 @@ struct GuidanceView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
 
+            if !overview {
             VStack(alignment: .leading, spacing: 8) {
                 if let target, guide.stops.indices.contains(target.id - 1), guide.phase != .finished {
                     FastExitLine(station: target.name, line: target.line,
@@ -377,12 +385,15 @@ struct GuidanceView: View {
             .padding(.horizontal, 16)
             .padding(.top, 10)
             .padding(.bottom, 12)
+            } else {
+                Spacer().frame(height: 12)
+            }
 
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
             HStack(spacing: 0) {
                 panelButton(icon: "list.bullet", title: "역 목록") { showList = true }
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 22)
-                panelButton(icon: "map", title: "전체 경로") { showWhole() }
+                panelButton(icon: overview ? "location.north.line" : "map", title: overview ? "안내 보기" : "전체 경로") { showWhole() }
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 22)
                 panelButton(icon: "location", title: "내 위치") { showMe() }
             }
@@ -482,7 +493,22 @@ private struct StopDot: View {
                 .fill(Palette.surface)
                 .frame(width: 9, height: 9)
                 .overlay(Circle().stroke(passed ? Palette.faint : color, lineWidth: 2))
+        } else if stop.kind == .arrive {
+            // 도착: 차콜 사각 깃발
+            Image(systemName: "flag.fill")
+                .font(.system(size: 9, weight: .medium))
+                .foregroundStyle(.white)
+                .frame(width: 20, height: 20)
+                .background(Palette.night, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+        } else if stop.kind == .transfer {
+            // 환승: 갈아탈 노선 색 테두리
+            Circle()
+                .fill(Palette.surface)
+                .frame(width: 16, height: 16)
+                .overlay(Circle().stroke(passed ? Palette.faint : color, lineWidth: 4))
         } else {
+            // 출발
             Circle()
                 .fill(Palette.surface)
                 .frame(width: 15, height: 15)
