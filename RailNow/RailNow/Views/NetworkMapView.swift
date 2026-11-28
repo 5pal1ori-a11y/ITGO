@@ -465,20 +465,22 @@ struct StationSearchSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             SheetHeader(title: title) { dismiss() }
+                .padding(.horizontal, 20)
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .bold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Palette.sub)
                 TextField("역 이름을 적어 보세요", text: $query)
-                    .font(.pre(16, .medium))
+                    .font(.pre(16, .regular))
                     .foregroundStyle(Palette.ink)
                     .autocorrectionDisabled()
                     .focused($focused)
             }
-            .padding(.horizontal, 16)
-            .frame(height: 50)
-            .cardSurface(16)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 12)
+            .frame(height: 44)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+            .padding(.horizontal, 20)
+            .padding(.bottom, 8)
 
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -488,17 +490,16 @@ struct StationSearchSheet: View {
                         } label: {
                             StationListRow(name: name)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(RowPressStyle())
                     }
                 }
-                .cardSurface(18)
+                .animation(.easeOut(duration: 0.15), value: query)
                 .padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.immediately)
         }
-        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.background.ignoresSafeArea())
+        .background(Palette.surface.ignoresSafeArea())
         .onAppear { focused = true }
     }
 }

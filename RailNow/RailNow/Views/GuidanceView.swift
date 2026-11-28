@@ -13,7 +13,7 @@ struct GuidanceListView: View {
                 CircleButton(icon: "chevron.down", tint: Palette.sub, fill: Palette.surface, label: "안내 화면 내리기") { dismiss() }
                 Spacer()
                 Text("\(guide.origin) → \(guide.destination)")
-                    .font(.pre(15, .bold))
+                    .font(.pre(15, .semibold))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Spacer()
@@ -22,7 +22,7 @@ struct GuidanceListView: View {
                     dismiss()
                 } label: {
                     Text(guide.phase == .finished ? "완료" : "종료")
-                        .font(.pre(15, .bold))
+                        .font(.pre(15, .semibold))
                         .foregroundStyle(guide.phase == .finished ? Palette.accent : Palette.sub)
                         .frame(width: 42, height: 42)
                 }
@@ -97,7 +97,7 @@ struct GuidanceListView: View {
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Text(line.name)
-                    .font(.pre(13, .bold))
+                    .font(.pre(13, .semibold))
                     .foregroundStyle(tint)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -163,7 +163,7 @@ struct GuidanceListView: View {
                     .foregroundStyle(ink.opacity(0.75))
                 Text(next.name)
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 13, weight: .heavy))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(ink.opacity(0.75))
             }
         }
@@ -200,7 +200,7 @@ struct GuidanceListView: View {
                     .monospacedDigit()
                     .contentTransition(.numericText())
                 Text(unit)
-                    .font(.pre(15, .bold))
+                    .font(.pre(15, .semibold))
                     .foregroundStyle(Palette.sub)
             }
         }
@@ -247,7 +247,7 @@ struct GuidanceListView: View {
         }
         return HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(tint)
             Text(text)
                 .font(.pre(14, .semibold))
@@ -296,14 +296,14 @@ private struct StopLine: View {
                     .foregroundStyle(mode == .passed ? Palette.faint : Palette.ink)
                 if let caption {
                     Text(caption)
-                        .font(.pre(12.5, .bold))
+                        .font(.pre(12.5, .semibold))
                         .foregroundStyle(mode == .passed ? Palette.faint : captionColor)
                 }
             }
             Spacer()
             if mode == .current {
                 Text("지금")
-                    .font(.pre(12, .bold))
+                    .font(.pre(12, .semibold))
                     .foregroundStyle(Color.onColor(hex: stop.line.color))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
@@ -344,7 +344,7 @@ struct GuidanceBar: View {
                     LineBadge(line: guide.currentLeg?.line ?? current.line, size: 26)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(guide.statusLabel) · \(current.name)")
-                            .font(.pre(14.5, .bold))
+                            .font(.pre(14.5, .semibold))
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Text("\(guide.target?.name ?? "")까지 \(guide.stopsToTarget)정거장 · \(guide.minutesLeft)분 남음")
@@ -354,7 +354,7 @@ struct GuidanceBar: View {
                     }
                     Spacer()
                     Image(systemName: "chevron.up")
-                        .font(.system(size: 12, weight: .heavy))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.6))
                 }
                 .padding(.horizontal, 14)

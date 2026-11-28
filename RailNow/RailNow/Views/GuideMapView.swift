@@ -144,14 +144,14 @@ struct GuidanceView: View {
                     VStack(spacing: 2) {
                         if pin.mine {
                             Text("내 열차")
-                                .font(.pre(10.5, .bold))
+                                .font(.pre(10.5, .semibold))
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
                                 .background(Palette.ink, in: Capsule())
                         }
                         Image(systemName: "tram.fill")
-                            .font(.system(size: pin.mine ? 13 : 10, weight: .bold))
+                            .font(.system(size: pin.mine ? 13 : 10, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: pin.mine ? 30 : 22, height: pin.mine ? 30 : 22)
                             .background(pin.color, in: Circle())
@@ -222,7 +222,7 @@ struct GuidanceView: View {
                 HStack(spacing: 8) {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(.white.opacity(0.8))
                             .frame(width: 34, height: 34)
                             .background(.white.opacity(0.12), in: Circle())
@@ -328,7 +328,7 @@ struct GuidanceView: View {
             }
             HStack(spacing: 6) {
                 Image(systemName: trackingIcon)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Palette.accent)
                 Text(trackingText)
                     .font(.pre(13, .semibold))
@@ -359,7 +359,7 @@ struct GuidanceView: View {
                     .contentTransition(.numericText())
                 if !unit.isEmpty {
                     Text(unit)
-                        .font(.pre(13, .bold))
+                        .font(.pre(13, .semibold))
                         .foregroundStyle(Palette.sub)
                 }
             }
@@ -375,8 +375,8 @@ struct GuidanceView: View {
     private func panelButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 13, weight: .bold))
-                Text(title).font(.pre(13.5, .bold))
+                Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+                Text(title).font(.pre(13.5, .semibold))
             }
             .foregroundStyle(Palette.ink)
             .frame(maxWidth: .infinity)
@@ -440,7 +440,7 @@ private struct StopDot: View {
                 .overlay(Circle().stroke(passed ? Color.gray : color, lineWidth: 2.5))
         } else {
             Image(systemName: stop.kind == .arrive ? "flag.fill" : (stop.kind == .board ? "circle.fill" : "arrow.triangle.swap"))
-                .font(.system(size: 9, weight: .bold))
+                .font(.system(size: 9, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 22, height: 22)
                 .background(passed ? Color.gray : color, in: Circle())

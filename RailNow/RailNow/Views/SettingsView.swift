@@ -216,7 +216,7 @@ struct SettingsView: View {
                     Link(destination: url) {
                         HStack(spacing: 2) {
                             Text("발급받기")
-                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .bold))
+                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
                         }
                         .font(.pre(13, .semibold))
                     }

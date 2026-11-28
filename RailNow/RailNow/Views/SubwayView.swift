@@ -418,7 +418,7 @@ private struct StationRow: View {
                             }
                             if transfers.count > 3 {
                                 Text("+\(transfers.count - 3)")
-                                    .font(.pre(10.5, .bold))
+                                    .font(.pre(10.5, .semibold))
                                     .foregroundStyle(Palette.sub)
                             }
                         }

@@ -478,7 +478,7 @@ private struct GuideRow: View {
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .bold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.8))
                 }
                 .padding(.horizontal, 14)

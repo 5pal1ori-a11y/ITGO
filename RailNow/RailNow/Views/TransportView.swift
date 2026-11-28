@@ -432,7 +432,7 @@ private struct RouteOptionCard: View {
             HStack(spacing: 6) {
                 if option.walkMinutes > 0 {
                     HStack(spacing: 3) {
-                        Image(systemName: "figure.walk").font(.system(size: 11, weight: .bold))
+                        Image(systemName: "figure.walk").font(.system(size: 11, weight: .semibold))
                         Text("\(option.walkMinutes)분").font(.pre(13, .regular))
                     }
                     .foregroundStyle(Palette.sub)
@@ -454,7 +454,7 @@ private struct RouteOptionCard: View {
 
     private var arrow: some View {
         Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .heavy))
+            .font(.system(size: 9, weight: .semibold))
             .foregroundStyle(Palette.faint)
     }
 }
@@ -576,9 +576,9 @@ struct RouteDetailSheet: View {
                             Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7)).foregroundStyle(Palette.ink)
                             LineBadge(line: item.leg.line, size: 20)
                         }
-                        .padding(4)
-                        .background(Color.white, in: Capsule())
-                        .shadow(color: .black.opacity(0.2), radius: 4, y: 2)
+                        .padding(3)
+                        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                     }
                     .annotationTitles(.hidden)
                 }
@@ -684,7 +684,7 @@ struct RouteDetailSheet: View {
         return HStack(spacing: 10) {
             ShareLink(item: "잇고로 확인한 도착 예정 시간이에요. \(to)역에 \(KST.hm(end))쯤 도착해요. (\(option.plan.legs.map(\.line.name).joined(separator: " → ")))") {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.ink)
                     .frame(width: 56, height: 56)
                     .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -707,17 +707,17 @@ private struct Pin: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(text)
-                .font(.pre(12, .bold))
+                .font(.pre(12, .semibold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(color, in: Capsule())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(color, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
             Image(systemName: "arrowtriangle.down.fill")
                 .font(.system(size: 9))
                 .foregroundStyle(color)
                 .offset(y: -2)
         }
-        .shadow(color: .black.opacity(0.2), radius: 3, y: 2)
+        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
     }
 }
 
@@ -742,17 +742,17 @@ private struct SegmentBar: View {
                             LineBadge(line: line, size: 16)
                         }
                         Text("\(part.minutes)분")
-                            .font(.pre(11, .bold))
+                            .font(.pre(11, .semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor(hex: part.line?.color ?? "#000000"))
-                    .frame(width: width, height: 24)
-                    .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: Capsule())
+                    .frame(width: width, height: 22)
+                    .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                 }
             }
         }
-        .frame(height: 24)
+        .frame(height: 22)
     }
 }
 
@@ -776,7 +776,7 @@ private struct TimelineRow<Extra: View>: View {
                 if let title {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(title)
-                            .font(.pre(17, .bold))
+                            .font(.pre(17, .semibold))
                             .foregroundStyle(Palette.ink)
                         if let subtitle {
                             Text(subtitle)
@@ -807,7 +807,7 @@ private struct TimelineRow<Extra: View>: View {
         case .walk:
             VStack(spacing: 4) {
                 ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
-                Image(systemName: "figure.walk").font(.system(size: 13, weight: .bold)).foregroundStyle(Palette.sub)
+                Image(systemName: "figure.walk").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sub)
                 ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
             }
             .padding(.top, 4)
@@ -841,7 +841,7 @@ private struct ArrivalBox: View {
                 let list = store.arrivals(at: spot, towardStart: toward, limit: 2)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("\(next) 방면")
-                        .font(.pre(13, .bold))
+                        .font(.pre(13, .semibold))
                         .foregroundStyle(Palette.ink)
                     if list.isEmpty {
                         Text("들어오는 열차가 없어요")
@@ -854,7 +854,7 @@ private struct ArrivalBox: View {
                                 .font(.pre(13.5, .semibold))
                                 .foregroundStyle(Palette.ink)
                             Text(item.whenText)
-                                .font(.pre(13.5, .bold))
+                                .font(.pre(13.5, .semibold))
                                 .foregroundStyle(Color(hex: "#F04452"))
                                 .monospacedDigit()
                             Text(item.whereText)

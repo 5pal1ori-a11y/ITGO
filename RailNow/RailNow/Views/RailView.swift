@@ -250,7 +250,7 @@ struct RailTrainSheet: View {
                     HStack(spacing: 10) {
                         Text(train.origin)
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 16, weight: .heavy))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Palette.faint)
                         Text(train.destination)
                     }

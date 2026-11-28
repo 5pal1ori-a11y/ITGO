@@ -236,24 +236,20 @@ struct StationListRow: View {
     let name: String
 
     var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "mappin.circle.fill")
-                .font(.system(size: 18))
-                .foregroundStyle(Palette.faint)
+        HStack(spacing: 4) {
             Text(name)
-                .font(.pre(16, .semibold))
+                .font(.pre(16, .regular))
                 .foregroundStyle(Palette.ink)
-                .padding(.leading, 4)
             Spacer()
             ForEach(RouteFinder.shared.stationLines[name] ?? []) { line in
-                LineBadge(line: line, size: 22)
+                LineBadge(line: line, size: 20)
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
+        .padding(.horizontal, 20)
+        .frame(height: 50)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) {
-            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 46)
+            Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.leading, 20)
         }
     }
 }
@@ -280,7 +276,7 @@ struct LegView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
                     Text(leg.from)
-                        .font(.pre(18, .bold))
+                        .font(.pre(18, .semibold))
                         .foregroundStyle(Palette.ink)
                     Spacer()
                     Text(KST.hm(depart))
@@ -299,10 +295,10 @@ struct LegView: View {
                 } label: {
                     HStack(spacing: 4) {
                         Text("\(leg.hops)개 역, \(leg.minutes)분 타요")
-                            .font(.pre(13, .bold))
+                            .font(.pre(13, .semibold))
                         if leg.hops > 1 {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .heavy))
+                                .font(.system(size: 10, weight: .semibold))
                         }
                     }
                     .foregroundStyle(tint)
@@ -327,7 +323,7 @@ struct LegView: View {
 
                 HStack {
                     Text(leg.to)
-                        .font(.pre(18, .bold))
+                        .font(.pre(18, .semibold))
                         .foregroundStyle(Palette.ink)
                     Spacer()
                     Text(KST.hm(arrive))
@@ -352,7 +348,7 @@ struct WalkRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 4) {
                 Image(systemName: "figure.walk")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(Palette.accent, in: Circle())
@@ -364,7 +360,7 @@ struct WalkRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("지금 계신 곳")
-                        .font(.pre(18, .bold))
+                        .font(.pre(18, .semibold))
                         .foregroundStyle(Palette.ink)
                     Spacer()
                     Text(KST.hm(start))
@@ -389,13 +385,13 @@ struct HereRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "location.fill")
-                .font(.system(size: 15, weight: .bold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(denied ? Palette.faint : Palette.accent, in: Circle())
             VStack(alignment: .leading, spacing: 2) {
                 Text("지금 계신 곳에서 출발")
-                    .font(.pre(16, .bold))
+                    .font(.pre(16, .semibold))
                     .foregroundStyle(Palette.ink)
                 Text(detail)
                     .font(.pre(13))
@@ -450,7 +446,7 @@ struct StationStrip: View {
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
                 Text("앞뒤 열차")
-                    .font(.pre(14.5, .bold))
+                    .font(.pre(14.5, .semibold))
                     .foregroundStyle(Palette.sub)
                 GeometryReader { geo in
                     let w = geo.size.width
@@ -527,7 +523,7 @@ private struct TrainMarker: View {
         let label = dest.hasSuffix("순환") ? String(dest.prefix(2)) : (dest.isEmpty ? "열차" : dest)
         let tag = VStack(spacing: 0) {
             Text(label)
-                .font(.pre(11, .bold))
+                .font(.pre(11, .semibold))
                 .foregroundStyle(Palette.ink)
                 .lineLimit(1)
             if !placed.train.estimated && !placed.train.number.isEmpty {
@@ -536,7 +532,7 @@ private struct TrainMarker: View {
                     .foregroundStyle(Palette.sub)
                     .monospacedDigit()
             } else if placed.train.express {
-                Text("급행").font(.pre(9.5, .bold)).foregroundStyle(tint)
+                Text("급행").font(.pre(9.5, .semibold)).foregroundStyle(tint)
             }
         }
         .padding(.horizontal, 7)
