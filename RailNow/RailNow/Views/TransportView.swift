@@ -635,7 +635,7 @@ struct RouteDetailSheet: View {
             Text("\(option.totalMinutes)분")
                 .font(.pre(30, .bold))
                 .foregroundStyle(Palette.ink)
-            Text("\(KST.hm(start)) - \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "한 번에 가요" : "\(option.plan.transfers)번 갈아타요")")
+            Text("\(KST.hm(start)) - \(KST.hm(end)) · \(option.fareText) · \(option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회")")
                 .font(.pre(14, .semibold))
                 .foregroundStyle(Palette.sub)
                 .monospacedDigit()
