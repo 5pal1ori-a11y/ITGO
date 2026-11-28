@@ -71,15 +71,14 @@ jobs:
             shoot 4-rail -screenshotTab rail
             if [ "$MODE" = light ]; then
               shoot 5-station -screenshotTab subway -screenshotLine 2 -screenshotSheet station
-              shoot 6-route -screenshotTab subway -screenshotLine 2 -screenshotSheet route
               shoot 7-lines -screenshotTab subway -screenshotLine 2 -screenshotSheet lines
               shoot 8-settings -screenshotTab settings
               shoot 9-guide -screenshotSheet guide
               shoot 10-guidebar -screenshotTab subway -screenshotLine 2 -screenshotSheet guidebar
               shoot 11-guidewait -screenshotSheet guidewait
               shoot 12-home-guide -screenshotSheet guidebar
-              shoot 13-route-here -screenshotTab subway -screenshotSheet routehere
               shoot 14-walk -screenshotSheet guidewalk
+              shoot 15-routes -screenshotTab routes
             fi
           done
           ls -la shots

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsView: View {
+    /// 탭으로 띄우면 닫기 버튼을 없앤다
+    var inTab = false
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
@@ -16,7 +18,7 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "설정") { dismiss() }
+                SheetHeader(title: "설정", close: inTab ? nil : { dismiss() })
 
                 group("열차 정보는 어디서 받나요") {
                     statusRow(

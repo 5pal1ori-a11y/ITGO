@@ -1,14 +1,12 @@
 import SwiftUI
 
 private enum HomeSheet: Identifiable {
-    case route(from: String, to: String, askDestination: Bool)
     case station(lineID: String, segment: Int, index: Int)
     case setPlace(work: Bool)
 
     var id: String {
         switch self {
         case .setPlace(let work): return work ? "set-work" : "set-home"
-        case .route(let from, let to, _): return "route-\(from)-\(to)"
         case .station(let lineID, let segment, let index): return "station-\(lineID)-\(segment)-\(index)"
         }
     }
@@ -63,10 +61,6 @@ struct HomeView: View {
         .onAppear { location.start() }
         .sheet(item: $sheet) { item in
             switch item {
-            case .route(let from, let to, let ask):
-                RouteSheet(from: from, to: to, askDestinationFirst: ask)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
             case .setPlace(let work):
                 StationSearchSheet(title: work ? "회사 근처 역을 골라 주세요" : "집 근처 역을 골라 주세요") { name in
                     if work { settings.workStation = name } else { settings.homeStation = name }
@@ -78,8 +72,8 @@ struct HomeView: View {
                 if let line = store.line(lineID), segment < line.segments.count, index < line.segments[segment].count {
                     StationSheet(line: line, segment: segment, index: index) { name, asOrigin in
                         sheet = nil
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                            sheet = .route(from: asOrigin ? name : "", to: asOrigin ? "" : name, askDestination: asOrigin)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                            store.request(from: asOrigin ? name : "", to: asOrigin ? "" : name)
                         }
                     }
                     .presentationDetents([.medium, .large])
@@ -129,7 +123,7 @@ struct HomeView: View {
                         .minimumScaleFactor(0.8)
                     Spacer()
                     CircleButton(icon: "gearshape.fill", tint: Palette.sub, fill: Palette.raised, label: "설정") {
-                        store.showSettings = true
+                        store.tab = .settings
                     }
                 }
                 .padding(.horizontal, 20)
@@ -187,7 +181,7 @@ struct HomeView: View {
             }
 
             Button {
-                sheet = .route(from: "", to: "", askDestination: true)
+                store.request(from: "", to: "")
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
@@ -212,7 +206,7 @@ struct HomeView: View {
                         let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
                         if parts.count == 2 {
                             shortcut(icon: "clock.arrow.circlepath", tint: Palette.sub, title: "\(parts[0] == RouteSheet.here ? "여기" : parts[0]) → \(parts[1])") {
-                                sheet = .route(from: parts[0] == RouteSheet.here ? "" : parts[0], to: parts[1], askDestination: false)
+                                store.request(from: parts[0] == RouteSheet.here ? "" : parts[0], to: parts[1])
                             }
                         }
                     }
@@ -221,6 +215,18 @@ struct HomeView: View {
             }
             .padding(.horizontal, -20)
             .padding(.top, 12)
+
+            HStack(spacing: 10) {
+                modeTile(icon: "tram.fill", tint: Color(hex: "#00A23F"), title: "지하철 실시간", detail: "노선마다 열차가 어디 있는지") {
+                    store.transportMode = .subway
+                    store.tab = .transport
+                }
+                modeTile(icon: "train.side.front.car", tint: Color(hex: "#1D4E9E"), title: "기차 위치", detail: "KTX·SRT·일반열차") {
+                    store.transportMode = .rail
+                    store.tab = .transport
+                }
+            }
+            .padding(.top, 16)
 
             nearby
 
@@ -256,7 +262,7 @@ struct HomeView: View {
                 }
             }
 
-            SectionTitle(title: "지금 달리고 있는 기차", trailing: "모두 보기") { store.tab = .rail }
+            SectionTitle(title: "지금 달리고 있는 기차", trailing: "모두 보기") { store.transportMode = .rail; store.tab = .transport }
                 .padding(.top, 34)
                 .padding(.bottom, 14)
             kindSummary(active)
@@ -279,6 +285,32 @@ struct HomeView: View {
         }
     }
 
+    private func modeTile(icon: String, tint: Color, title: String, detail: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 36, height: 36)
+                    .background(tint, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.pre(15.5, .bold))
+                        .foregroundStyle(Palette.ink)
+                    Text(detail)
+                        .font(.pre(12.5))
+                        .foregroundStyle(Palette.sub)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
+    }
+
     /// 집·회사 바로가기. 정하지 않았으면 눌러서 정하고, 길게 누르면 바꾼다.
     private func placeChip(work: Bool) -> some View {
         let name = work ? settings.workStation : settings.homeStation
@@ -289,7 +321,7 @@ struct HomeView: View {
             if name.isEmpty {
                 sheet = .setPlace(work: work)
             } else {
-                sheet = .route(from: "", to: name, askDestination: false)
+                store.request(from: "", to: name)
             }
         }
         .contextMenu {
@@ -387,7 +419,7 @@ struct HomeView: View {
                     let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
                     if parts.count == 2 {
                         Button {
-                            sheet = .route(from: parts[0], to: parts[1], askDestination: false)
+                            store.request(from: parts[0], to: parts[1])
                         } label: {
                             HStack(spacing: 6) {
                                 Image(systemName: "clock.arrow.circlepath")
@@ -434,7 +466,7 @@ struct HomeView: View {
 
     private var keyNotice: some View {
         Button {
-            store.showSettings = true
+            store.tab = .settings
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "info.circle.fill")

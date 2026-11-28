@@ -107,9 +107,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var stopsToTarget: Int { max((target?.id ?? index) - index, 0) }
 
+    /// 출발부터 지난 시간(분, 추정). 다음 역을 확인하기 전에는 다음 역 시각을 넘지 않는다.
     private var elapsedMinute: Double {
-        guard phase == .riding else { return stops.indices.contains(index) ? stops[index].minute : 0 }
-        return ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        guard phase == .riding, stops.indices.contains(index) else { return stops.indices.contains(index) ? stops[index].minute : 0 }
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        let cap = stops.indices.contains(index + 1) ? stops[index + 1].minute : stops[index].minute
+        return min(raw, cap)
     }
 
     var minutesLeft: Int {
@@ -333,7 +336,9 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         } else {
             incoming = nil
         }
-        if let departed, userMayBeAtStation() {
+        // 실제 수신한 열차 위치일 때만 "떠난 열차에 탔다"고 본다. 미리보기 열차는 실제 열차가 아니다.
+        let live = store?.subwaySource[leg.line.id]?.isLive == true
+        if let departed, live, !departed.train.estimated, userMayBeAtStation() {
             board(departed.train)
         }
     }
@@ -384,12 +389,15 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    /// 열차를 따라가지 못할 때: 역 사이 평균 시간으로 앞으로 나아간다. 환승역은 넘지 않는다.
+    /// 열차를 따라가지 못할 때: 역 사이 평균 시간으로 앞으로 나아간다.
+    /// GPS가 잡히는 곳(지상)에서는 GPS를 믿고 시간으로 움직이지 않는다. 그래야 가만히 있는데 역이 넘어가지 않는다.
+    /// 시간만으로는 환승역과 도착역에 닿았다고 하지 않는다(열차·GPS·직접 고르기로만 확인).
     private func timeStep() {
         guard let leg = currentLeg else { return }
-        let estimate = elapsedMinute
+        if let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 90 { return }
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
         var byTime = index
-        for stop in stops where stop.id > index && stop.id <= leg.lastStop && stop.minute <= estimate {
+        for stop in stops where stop.id > index && stop.id < leg.lastStop && stop.minute <= raw {
             byTime = stop.id
         }
         if byTime > index {

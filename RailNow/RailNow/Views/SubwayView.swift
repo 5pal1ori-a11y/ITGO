@@ -6,7 +6,6 @@ enum SubwaySheet: Identifiable {
     case search
     case train(SubwayTrain)
     case station(segment: Int, index: Int)
-    case route(from: String, to: String)
 
     var id: String {
         switch self {
@@ -14,7 +13,6 @@ enum SubwaySheet: Identifiable {
         case .search: return "search"
         case .train(let train): return "train-\(train.id)"
         case .station(let segment, let index): return "station-\(segment)-\(index)"
-        case .route(let from, let to): return "route-\(from)-\(to)"
         }
     }
 }
@@ -57,9 +55,7 @@ struct SubwayView: View {
             // 시뮬레이터 스크린샷용: -screenshotSheet station|route|lines
             switch UserDefaults.standard.string(forKey: "screenshotSheet") {
             case "station": sheet = .station(segment: 0, index: 21)
-            case "route": sheet = .route(from: "서울", to: "판교")
             case "lines": sheet = .lines
-            case "routehere": sheet = .route(from: "", to: "판교")
             default: break
             }
         }
@@ -87,15 +83,14 @@ struct SubwayView: View {
         case .station(let si, let index):
             if si < line.segments.count, index < line.segments[si].count {
                 StationSheet(line: line, segment: si, index: index) { name, asOrigin in
-                    sheet = .route(from: asOrigin ? name : "", to: asOrigin ? "" : name)
+                    sheet = nil
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        store.request(from: asOrigin ? name : "", to: asOrigin ? "" : name)
+                    }
                 }
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
-        case .route(let from, let to):
-            RouteSheet(from: from, to: to, askDestinationFirst: !from.isEmpty && to.isEmpty)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
         }
     }
 
@@ -144,7 +139,7 @@ struct SubwayView: View {
                     sheet = .search
                 }
                 CircleButton(icon: "arrow.triangle.turn.up.right.diamond.fill", tint: ink, fill: ink.opacity(0.18), label: "가는 길 알아보기") {
-                    sheet = .route(from: "", to: "")
+                    store.request(from: "", to: "")
                 }
             }
 

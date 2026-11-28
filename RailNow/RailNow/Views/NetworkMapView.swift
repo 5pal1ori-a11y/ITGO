@@ -82,13 +82,11 @@ final class NetworkGeometry {
 private enum MapSheet: Identifiable {
     case search
     case station(lineID: String, segment: Int, index: Int)
-    case route(from: String, to: String)
 
     var id: String {
         switch self {
         case .search: return "search"
         case .station(let lineID, let segment, let index): return "station-\(lineID)-\(segment)-\(index)"
-        case .route(let from, let to): return "route-\(from)-\(to)"
         }
     }
 }
@@ -153,15 +151,14 @@ struct NetworkMapView: View {
             case .station(let lineID, let segment, let index):
                 if let line = store.catalog.lines.first(where: { $0.id == lineID }) {
                     StationSheet(line: line, segment: segment, index: index) { name, asOrigin in
-                        sheet = asOrigin ? .route(from: name, to: "") : .route(from: "", to: name)
+                        sheet = nil
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                            store.request(from: asOrigin ? name : "", to: asOrigin ? "" : name)
+                        }
                     }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
                 }
-            case .route(let from, let to):
-                RouteSheet(from: from, to: to, askDestinationFirst: !from.isEmpty && to.isEmpty)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.visible)
             }
         }
     }
@@ -389,7 +386,7 @@ struct NetworkMapView: View {
             Rectangle().fill(Palette.hairline).frame(width: 1, height: 26)
 
             Button {
-                sheet = .route(from: "", to: "")
+                store.request(from: "", to: "")
             } label: {
                 VStack(spacing: 2) {
                     Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")

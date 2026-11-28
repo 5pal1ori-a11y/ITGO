@@ -110,14 +110,15 @@ final class RouteFinder {
         return starts + contains
     }
 
-    func plan(from: String, to: String) -> RoutePlan? {
+    /// `transferCost`를 키우면 덜 갈아타는 길을, `avoid`에 노선을 넣으면 그 노선을 빼고 찾는다.
+    func plan(from: String, to: String, transferCost: Double = RouteFinder.transferMinutes, avoid: Set<String> = []) -> RoutePlan? {
         guard from != to, let startLines = stationLines[from], stationLines[to] != nil else { return nil }
 
         var dist: [Node: Double] = [:]
         var previous: [Node: Node] = [:]
         var frontier: [Node: Double] = [:]
         var done = Set<Node>()
-        for line in startLines {
+        for line in startLines where !avoid.contains(line.id) {
             let node = Node(line: line.id, station: from)
             dist[node] = 0
             frontier[node] = 0
@@ -132,8 +133,9 @@ final class RouteFinder {
                 goal = node
                 break
             }
-            for edge in edges[node] ?? [] where !done.contains(edge.node) {
-                let next = current.value + edge.cost
+            for edge in edges[node] ?? [] where !done.contains(edge.node) && !avoid.contains(edge.node.line) {
+                let cost = edge.node.line != node.line ? transferCost : edge.cost
+                let next = current.value + cost
                 if next < (dist[edge.node] ?? .infinity) {
                     dist[edge.node] = next
                     previous[edge.node] = node

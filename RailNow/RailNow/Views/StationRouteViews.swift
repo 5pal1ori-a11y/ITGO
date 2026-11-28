@@ -176,307 +176,11 @@ private struct DirectionCard: View {
     }
 }
 
-// MARK: - 경로 찾기
+// MARK: - 경로 부품
 
-struct RouteSheet: View {
+/// 출발이 "내 위치"일 때 쓰는 표시
+enum RouteSheet {
     static let here = "내 위치"
-
-    @EnvironmentObject private var store: TrainStore
-    @EnvironmentObject private var location: LocationService
-    @EnvironmentObject private var router: WalkRouter
-    @EnvironmentObject private var guide: RideGuide
-    @EnvironmentObject private var settings: AppSettings
-    @Environment(\.dismiss) private var dismiss
-    @State var from: String
-    @State var to: String
-    var askDestinationFirst = false
-    @State private var picking: Slot?
-    @State private var query = ""
-    @FocusState private var searching: Bool
-
-    private enum Slot {
-        case from, to
-    }
-
-    private let finder = RouteFinder.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SheetHeader(title: "어디서 어디까지 가세요?") { dismiss() }
-            fields
-
-            if picking != nil {
-                picker
-            } else if from.isEmpty || to.isEmpty {
-                hint("타는 역과 내리는 역을 골라 주시면\n가는 길을 알려 드릴게요")
-            } else if let found = resolve() {
-                result(found.plan, walk: found.walk)
-            } else if from == RouteSheet.here {
-                hint(location.denied ? "위치를 쓸 수 없어요.\n타는 역을 직접 골라 주세요" : "지금 계신 곳을 찾고 있어요")
-            } else {
-                hint(from == to ? "타는 역과 내리는 역이 같아요" : "두 역을 잇는 길을 찾지 못했어요")
-            }
-        }
-        .padding(.horizontal, 20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Palette.background.ignoresSafeArea())
-        .onAppear {
-            location.start()
-            if from.isEmpty && !location.denied {
-                from = RouteSheet.here
-            }
-            if askDestinationFirst && to.isEmpty {
-                pick(.to)
-            } else if from.isEmpty {
-                pick(.from)
-            } else if to.isEmpty {
-                pick(.to)
-            }
-        }
-        .onChange(of: picking == nil) { _, closed in
-            if closed { settings.remember(from: from, to: to) }
-        }
-    }
-
-    /// 출발이 "내 위치"면 가까운 역 세 곳 중 걷는 시간까지 더해 가장 빨리 도착하는 역에서 탄다.
-    private func resolve() -> (plan: RoutePlan, walk: NearStation?)? {
-        guard from == RouteSheet.here else {
-            guard let plan = finder.plan(from: from, to: to) else { return nil }
-            return (plan, nil)
-        }
-        var best: (plan: RoutePlan, walk: NearStation, total: Int)?
-        for near in location.nearestStations(limit: 3) where near.name != to {
-            guard let plan = finder.plan(from: near.name, to: to) else { continue }
-            let total = plan.totalMinutes + (router.walk(to: near.name)?.minutes ?? near.walkMinutes)
-            if total < (best?.total ?? Int.max) { best = (plan, near, total) }
-        }
-        guard let best else { return nil }
-        return (best.plan, best.walk)
-    }
-
-    private func pick(_ slot: Slot) {
-        picking = slot
-        query = ""
-        searching = true
-    }
-
-    private var fields: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                field(label: "타는 역", value: from, tint: Palette.live, active: picking == .from) { pick(.from) }
-                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 46)
-                field(label: "내리는 역", value: to, tint: Palette.accent, active: picking == .to) { pick(.to) }
-            }
-            Button {
-                let old = from
-                from = to
-                to = old
-            } label: {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.sub)
-                    .frame(width: 40, height: 40)
-                    .background(Palette.raised, in: Circle())
-            }
-            .buttonStyle(PressStyle(scale: 0.9))
-            .padding(.trailing, 12)
-            .accessibilityLabel("출발역과 도착역 바꾸기")
-        }
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func field(label: String, value: String, tint: Color, active: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Circle().stroke(tint, lineWidth: 3.5).frame(width: 12, height: 12)
-                    .padding(.leading, 4)
-                Text(label)
-                    .font(.pre(14, .semibold))
-                    .foregroundStyle(Palette.sub)
-                Text(value.isEmpty ? "눌러서 고르기" : value)
-                    .font(.pre(17, .bold))
-                    .foregroundStyle(value.isEmpty ? Palette.faint : Palette.ink)
-                Spacer()
-                if active {
-                    Capsule().fill(Palette.accent).frame(width: 4, height: 18)
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(height: 58)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var picker: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(Palette.sub)
-                TextField(picking == .from ? "어느 역에서 타세요?" : "어느 역에서 내리세요?", text: $query)
-                    .font(.pre(16, .medium))
-                    .foregroundStyle(Palette.ink)
-                    .autocorrectionDisabled()
-                    .focused($searching)
-            }
-            .padding(.horizontal, 16)
-            .frame(height: 50)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .padding(.top, 14)
-            .padding(.bottom, 8)
-
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    if picking == .from && query.isEmpty {
-                        Button {
-                            from = RouteSheet.here
-                            searching = false
-                            if to.isEmpty { pick(.to) } else { picking = nil }
-                        } label: {
-                            HereRow(near: location.nearestStations(limit: 1).first, denied: location.denied)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(location.denied)
-                    }
-                    ForEach(Array(finder.search(query).prefix(60)), id: \.self) { name in
-                        Button {
-                            if picking == .from { from = name } else { to = name }
-                            searching = false
-                            if from.isEmpty { pick(.from) } else if to.isEmpty { pick(.to) } else { picking = nil }
-                        } label: {
-                            StationListRow(name: name)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .padding(.bottom, 30)
-            }
-            .scrollDismissesKeyboard(.immediately)
-        }
-    }
-
-    private func hint(_ text: String) -> some View {
-        Text(text)
-            .font(.pre(15))
-            .foregroundStyle(Palette.sub)
-            .frame(maxWidth: .infinity)
-            .padding(.top, 60)
-    }
-
-    /// 지금 출발한다고 볼 때 구간마다 타는 시각과 내리는 시각(추정).
-    private func legTimes(_ plan: RoutePlan, start: Date) -> [(Date, Date)] {
-        var out: [(Date, Date)] = []
-        var clock = start
-        for leg in plan.legs {
-            let arrive = clock.addingTimeInterval(Double(leg.minutes) * 60)
-            out.append((clock, arrive))
-            clock = arrive.addingTimeInterval(RouteFinder.transferMinutes * 60)
-        }
-        return out
-    }
-
-    private func barWidth(_ leg: RouteLeg, plan: RoutePlan, total: CGFloat) -> CGFloat {
-        let riding = plan.legs.reduce(0) { $0 + $1.minutes }
-        let usable = total - CGFloat(plan.legs.count - 1) * 3
-        let share = CGFloat(leg.minutes) / CGFloat(max(riding, 1))
-        return max(10, usable * share)
-    }
-
-    private func result(_ plan: RoutePlan, walk: NearStation?) -> some View {
-        let now = Date()
-        let realWalk = walk.flatMap { router.walk(to: $0.name) }
-        let walkMinutes = realWalk?.minutes ?? walk?.walkMinutes ?? 0
-        let total = plan.totalMinutes + walkMinutes
-        let times = legTimes(plan, start: now.addingTimeInterval(Double(walkMinutes) * 60))
-        let arrive = now.addingTimeInterval(Double(total) * 60)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Card {
-                    VStack(alignment: .leading, spacing: 14) {
-                        HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(total)")
-                                .font(.pre(40, .bold))
-                                .foregroundStyle(Palette.ink)
-                                .monospacedDigit()
-                            Text("분")
-                                .font(.pre(20, .bold))
-                                .foregroundStyle(Palette.ink)
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text("\(KST.hm(arrive))에 도착해요")
-                                    .font(.pre(16, .bold))
-                                    .foregroundStyle(Palette.accent)
-                                    .monospacedDigit()
-                                Text(plan.transfers == 0 ? "갈아타지 않고 \(plan.hops)개 역" : "\(plan.transfers)번 갈아타고 \(plan.hops)개 역")
-                                    .font(.pre(13, .medium))
-                                    .foregroundStyle(Palette.sub)
-                            }
-                        }
-                        GeometryReader { geo in
-                            HStack(spacing: 3) {
-                                ForEach(plan.legs) { leg in
-                                    Capsule()
-                                        .fill(Color(hex: leg.line.color))
-                                        .frame(width: barWidth(leg, plan: plan, total: geo.size.width))
-                                }
-                            }
-                        }
-                        .frame(height: 8)
-                        PrimaryButton(title: "이 길로 안내받기", icon: "location.north.line.fill") {
-                            settings.remember(from: from, to: to)
-                            guide.start(plan, walk: walk)
-                            dismiss()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.showGuide = true }
-                        }
-                    }
-                }
-                .padding(.top, 16)
-
-                Card {
-                    VStack(alignment: .leading, spacing: 0) {
-                        if let walk {
-                            WalkRow(
-                                name: walk.name,
-                                minutes: realWalk?.minutes ?? walk.walkMinutes,
-                                distance: realWalk?.distanceText ?? walk.distanceText,
-                                start: now
-                            )
-                        }
-                        ForEach(plan.legs) { leg in
-                            if leg.id > 0 {
-                                HStack(spacing: 12) {
-                                    VStack(spacing: 3) {
-                                        ForEach(0..<3, id: \.self) { _ in
-                                            Circle().fill(Palette.faint).frame(width: 3, height: 3)
-                                        }
-                                    }
-                                    .frame(width: 40)
-                                    Image(systemName: "figure.walk")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(Palette.sub)
-                                    Text("걸어서 갈아타요 · 약 \(Int(RouteFinder.transferMinutes))분")
-                                        .font(.pre(13, .semibold))
-                                        .foregroundStyle(Palette.sub)
-                                }
-                                .frame(height: 38)
-                            }
-                            LegView(leg: leg, depart: times[leg.id].0, arrive: times[leg.id].1)
-                        }
-                    }
-                }
-                .padding(.top, 12)
-
-                Text("걸리는 시간은 역 사이 평균 시간과 갈아타는 시간 4분으로 어림한 값이에요. 실제 시간표, 급행 여부, 갈아타는 거리에 따라 달라질 수 있어요.")
-                    .font(.pre(13))
-                    .foregroundStyle(Palette.sub)
-                    .lineSpacing(3)
-                    .padding(.top, 16)
-                    .padding(.bottom, 30)
-            }
-        }
-    }
 }
 
 struct StationListRow: View {
@@ -505,7 +209,7 @@ struct StationListRow: View {
     }
 }
 
-private struct LegView: View {
+struct LegView: View {
     let leg: RouteLeg
     let depart: Date
     let arrive: Date
@@ -589,7 +293,7 @@ private struct LegView: View {
 }
 
 /// 경로 맨 앞: 지금 있는 곳에서 타는 역까지 걷는 길.
-private struct WalkRow: View {
+struct WalkRow: View {
     let name: String
     let minutes: Int
     let distance: String
@@ -629,7 +333,7 @@ private struct WalkRow: View {
 }
 
 /// 출발역 고르기 맨 위: 지금 위치에서 출발.
-private struct HereRow: View {
+struct HereRow: View {
     let near: NearStation?
     let denied: Bool
 

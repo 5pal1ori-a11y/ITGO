@@ -2,7 +2,19 @@ import Foundation
 import SwiftUI
 
 enum AppTab: Hashable {
-    case home, subway, rail
+    case home, transport, settings
+}
+
+/// 교통수단 탭 위쪽에서 고르는 화면
+enum TransportMode: Hashable {
+    case routes, subway, rail
+}
+
+/// 다른 화면에서 교통수단 탭으로 넘기는 길찾기 요청
+struct RouteRequest: Equatable {
+    let id = UUID()
+    let from: String
+    let to: String
 }
 
 enum DataSource: Equatable {
@@ -173,11 +185,12 @@ final class AppSettings: ObservableObject {
 @MainActor
 final class TrainStore: ObservableObject {
     @Published var tab: AppTab = .home
+    @Published var transportMode: TransportMode = .routes
+    @Published var routeRequest: RouteRequest?
     @Published var selectedLineID: String = "2"
     @Published var focusedRailID: String?
     /// 탑승 안내 화면을 띄울지
     @Published var showGuide = false
-    @Published var showSettings = false
 
     @Published private(set) var subway: [String: [SubwayTrain]] = [:]
     @Published private(set) var subwaySource: [String: DataSource] = [:]
@@ -199,9 +212,10 @@ final class TrainStore: ObservableObject {
         // 시뮬레이터 스크린샷용 실행 인자: -screenshotTab map|subway|rail|settings -screenshotLine 1 -screenshotSheet rail
         let args = UserDefaults.standard
         switch args.string(forKey: "screenshotTab") {
-        case "subway": tab = .subway
-        case "rail": tab = .rail
-        case "settings": showSettings = true
+        case "subway": tab = .transport; transportMode = .subway
+        case "rail": tab = .transport; transportMode = .rail
+        case "routes": tab = .transport; transportMode = .routes
+        case "settings": tab = .settings
         default: break
         }
         if let line = args.string(forKey: "screenshotLine") { selectedLineID = line }
@@ -311,13 +325,22 @@ final class TrainStore: ObservableObject {
         return Array(out.sorted { $0.stops < $1.stops }.prefix(limit))
     }
 
+    /// 교통수단 탭의 길찾기로 넘어간다. 출발이 비어 있으면 내 위치에서 출발한다.
+    func request(from: String, to: String) {
+        routeRequest = RouteRequest(from: from, to: to)
+        transportMode = .routes
+        tab = .transport
+    }
+
     func openLine(_ id: String) {
         selectedLineID = id
-        tab = .subway
+        transportMode = .subway
+        tab = .transport
     }
 
     func openRail(_ id: String) {
         focusedRailID = id
-        tab = .rail
+        transportMode = .rail
+        tab = .transport
     }
 }

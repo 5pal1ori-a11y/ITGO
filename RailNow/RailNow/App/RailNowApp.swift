@@ -41,16 +41,15 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $store.tab) {
             HomeView()
-                .tabItem { Label("홈", systemImage: "map.fill") }
+                .tabItem { Label("홈", systemImage: "house.fill") }
                 .tag(AppTab.home)
-            SubwayView()
+            TransportView()
                 .guidanceBar()
-                .tabItem { Label("지하철", systemImage: "tram.fill") }
-                .tag(AppTab.subway)
-            RailView()
-                .guidanceBar()
-                .tabItem { Label("기차", systemImage: "train.side.front.car") }
-                .tag(AppTab.rail)
+                .tabItem { Label("교통수단", systemImage: "tram.fill") }
+                .tag(AppTab.transport)
+            SettingsView(inTab: true)
+                .tabItem { Label("설정", systemImage: "gearshape.fill") }
+                .tag(AppTab.settings)
         }
         .onReceive(location.$location) { here in
             guard let here else { return }
@@ -68,11 +67,6 @@ struct RootView: View {
         }
         .sheet(isPresented: $store.showGuide) {
             GuidanceView()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
-        }
-        .sheet(isPresented: $store.showSettings) {
-            SettingsView()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
