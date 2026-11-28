@@ -106,6 +106,7 @@ struct NetworkMapView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var router: WalkRouter
     @State private var camera: MapCameraPosition = .region(NetworkMapView.seoul)
     @State private var region = NetworkMapView.seoul
     @State private var sheet: MapSheet?
@@ -218,8 +219,10 @@ struct NetworkMapView: View {
                     MapPolyline(coordinates: guide.stops.compactMap(\.coordinate))
                         .stroke(Palette.accent, style: StrokeStyle(lineWidth: width + 3, lineCap: .round, lineJoin: .round))
                     if let walk = walkLine {
-                        MapPolyline(coordinates: [walk.from, walk.to])
-                            .stroke(Palette.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [0.5, 10]))
+                        MapPolyline(coordinates: walk.points)
+                            .stroke(Color.white, style: StrokeStyle(lineWidth: 8, lineCap: .round, lineJoin: .round))
+                        MapPolyline(coordinates: walk.points)
+                            .stroke(Palette.accent, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round, dash: walk.real ? [] : [0.5, 10]))
                         Annotation("", coordinate: walk.middle, anchor: .center) {
                             Label("걸어서 \(walk.minutes)분", systemImage: "figure.walk")
                                 .font(.pre(12.5, .bold))
@@ -278,20 +281,22 @@ struct NetworkMapView: View {
     }
 
     private struct WalkLine {
-        let from: CLLocationCoordinate2D
-        let to: CLLocationCoordinate2D
+        let points: [CLLocationCoordinate2D]
         let minutes: Int
+        /// 실제 걷는 길이면 true, 길을 못 받아 직선이면 false(점선으로 그린다)
+        let real: Bool
 
-        var middle: CLLocationCoordinate2D {
-            CLLocationCoordinate2D(latitude: (from.latitude + to.latitude) / 2, longitude: (from.longitude + to.longitude) / 2)
-        }
+        var middle: CLLocationCoordinate2D { points[points.count / 2] }
     }
 
-    /// 안내를 시작했는데 아직 역에 오지 않았으면 내 위치에서 타는 역까지 점선을 긋는다.
+    /// 안내를 시작했는데 아직 역에 오지 않았으면 내 위치에서 타는 역까지 걷는 길을 긋는다.
     private var walkLine: WalkLine? {
-        guard guide.phase == .waiting, let minutes = guide.walkMinutesLeft,
-              let here = location.location?.coordinate, let station = guide.current?.coordinate else { return nil }
-        return WalkLine(from: here, to: station, minutes: minutes)
+        guard guide.phase == .waiting, let minutes = guide.walkMinutesLeft, let current = guide.current,
+              let here = location.location?.coordinate, let station = current.coordinate else { return nil }
+        if let walk = router.walk(to: current.name), walk.points.count >= 2 {
+            return WalkLine(points: walk.points, minutes: walk.minutes, real: true)
+        }
+        return WalkLine(points: [here, station], minutes: minutes, real: false)
     }
 
     /// 내 위치로 지도를 옮긴다. 권한이 없으면 먼저 묻는다.

@@ -4,6 +4,7 @@ import SwiftUI
 /// 탑승 여부는 묻지 않는다. RideGuide가 열차 위치와 GPS로 알아챈다.
 struct GuidanceView: View {
     @EnvironmentObject private var guide: RideGuide
+    @EnvironmentObject private var router: WalkRouter
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -148,7 +149,7 @@ struct GuidanceView: View {
         if guide.phase == .finished {
             Text("목적지에 도착했어요")
         } else if guide.phase == .waiting, let walk = guide.walkMinutesLeft {
-            Text("\(current.name)역까지 걸어서 약 \(walk)분 남았어요")
+            Text("\(current.name)역까지 걸어서 약 \(router.walk(to: current.name)?.minutes ?? walk)분 남았어요")
         } else if guide.phase == .waiting {
             if let incoming = guide.incoming {
                 let when = incoming.stops < 0.15 ? "지금 들어와 있어요" : (incoming.minutes <= 1 ? "곧 들어와요" : "약 \(incoming.minutes)분 뒤 도착")

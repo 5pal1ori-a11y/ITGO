@@ -20,6 +20,7 @@ struct HomeView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var router: WalkRouter
     @State private var sheet: HomeSheet?
     @State private var stop: PanelStop = .middle
     @GestureState private var drag: CGFloat = 0
@@ -353,12 +354,12 @@ struct HomeView: View {
                             VStack(alignment: .trailing, spacing: 2) {
                                 HStack(spacing: 4) {
                                     Image(systemName: "figure.walk").font(.system(size: 13, weight: .bold))
-                                    Text("\(station.walkMinutes)분")
+                                    Text("\(router.walk(to: station.name)?.minutes ?? station.walkMinutes)분")
                                         .font(.pre(17, .bold))
                                         .monospacedDigit()
                                 }
                                 .foregroundStyle(Palette.accent)
-                                Text(station.distanceText)
+                                Text(router.walk(to: station.name)?.distanceText ?? station.distanceText)
                                     .font(.pre(12.5, .medium))
                                     .foregroundStyle(Palette.sub)
                             }

@@ -183,6 +183,7 @@ struct RouteSheet: View {
 
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var location: LocationService
+    @EnvironmentObject private var router: WalkRouter
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
@@ -246,7 +247,7 @@ struct RouteSheet: View {
         var best: (plan: RoutePlan, walk: NearStation, total: Int)?
         for near in location.nearestStations(limit: 3) where near.name != to {
             guard let plan = finder.plan(from: near.name, to: to) else { continue }
-            let total = plan.totalMinutes + near.walkMinutes
+            let total = plan.totalMinutes + (router.walk(to: near.name)?.minutes ?? near.walkMinutes)
             if total < (best?.total ?? Int.max) { best = (plan, near, total) }
         }
         guard let best else { return nil }
@@ -385,7 +386,8 @@ struct RouteSheet: View {
 
     private func result(_ plan: RoutePlan, walk: NearStation?) -> some View {
         let now = Date()
-        let walkMinutes = walk?.walkMinutes ?? 0
+        let realWalk = walk.flatMap { router.walk(to: $0.name) }
+        let walkMinutes = realWalk?.minutes ?? walk?.walkMinutes ?? 0
         let total = plan.totalMinutes + walkMinutes
         let times = legTimes(plan, start: now.addingTimeInterval(Double(walkMinutes) * 60))
         let arrive = now.addingTimeInterval(Double(total) * 60)
@@ -435,7 +437,12 @@ struct RouteSheet: View {
                 Card {
                     VStack(alignment: .leading, spacing: 0) {
                         if let walk {
-                            WalkRow(walk: walk, start: now)
+                            WalkRow(
+                                name: walk.name,
+                                minutes: realWalk?.minutes ?? walk.walkMinutes,
+                                distance: realWalk?.distanceText ?? walk.distanceText,
+                                start: now
+                            )
                         }
                         ForEach(plan.legs) { leg in
                             if leg.id > 0 {
@@ -583,7 +590,9 @@ private struct LegView: View {
 
 /// 경로 맨 앞: 지금 있는 곳에서 타는 역까지 걷는 길.
 private struct WalkRow: View {
-    let walk: NearStation
+    let name: String
+    let minutes: Int
+    let distance: String
     let start: Date
 
     var body: some View {
@@ -610,7 +619,7 @@ private struct WalkRow: View {
                         .foregroundStyle(Palette.sub)
                         .monospacedDigit()
                 }
-                Text("\(walk.name)역까지 걸어서 약 \(walk.walkMinutes)분이에요 · \(walk.distanceText)")
+                Text("\(name)역까지 걸어서 약 \(minutes)분이에요 · \(distance)")
                     .font(.pre(14, .semibold))
                     .foregroundStyle(Palette.accent)
             }
