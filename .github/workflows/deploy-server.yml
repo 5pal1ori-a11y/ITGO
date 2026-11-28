@@ -39,6 +39,19 @@ jobs:
         with:
           version: latest
 
+      - name: Check Supabase access
+        run: |
+          set -o pipefail
+          if ! supabase projects list > /tmp/projects.txt 2>&1; then
+            echo "::error::Supabase 토큰으로 로그인하지 못했어요: $(tail -3 /tmp/projects.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          if ! grep -q "$PROJECT_REF" /tmp/projects.txt; then
+            echo "::error::이 토큰의 계정에 SUPABASE_PROJECT_REF 프로젝트가 없어요 (프로젝트 $(grep -cE '[a-z]{20}' /tmp/projects.txt)개 보임)"
+            exit 1
+          fi
+          echo "Supabase access OK"
+
       - name: Put API keys on the server
         env:
           SEOUL_SUBWAY_API_KEY: ${{ secrets.SEOUL_SUBWAY_API_KEY }}
@@ -48,13 +61,22 @@ jobs:
           [ -n "$SEOUL_SUBWAY_API_KEY" ] && args="$args SEOUL_SUBWAY_API_KEY=$SEOUL_SUBWAY_API_KEY"
           [ -n "$DATA_GO_KR_KEY" ] && args="$args DATA_GO_KR_KEY=$DATA_GO_KR_KEY"
           if [ -n "$args" ]; then
-            supabase secrets set --project-ref "$PROJECT_REF" $args
+            if ! supabase secrets set --project-ref "$PROJECT_REF" $args > /tmp/secrets.txt 2>&1; then
+              echo "::error::서버에 인증키를 넣지 못했어요: $(tail -3 /tmp/secrets.txt | tr '\n' ' ')"
+              exit 1
+            fi
+            echo "API keys set"
           else
             echo "::warning::No API keys in repository secrets; the server will answer 503"
           fi
 
       - name: Deploy function
-        run: supabase functions deploy itgo --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+        run: |
+          if ! supabase functions deploy itgo --project-ref "$PROJECT_REF" --no-verify-jwt --use-api > /tmp/deploy.txt 2>&1; then
+            echo "::error::함수를 배포하지 못했어요: $(tail -4 /tmp/deploy.txt | tr '\n' ' ')"
+            exit 1
+          fi
+          tail -3 /tmp/deploy.txt
 
       - name: Smoke test
         run: |
@@ -65,6 +87,6 @@ jobs:
             code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/$path")
             echo "$code  $(wc -c < /tmp/body) bytes  ${path%%\?*}"
             head -c 300 /tmp/body | sed 's/"trainNo":"[0-9A-Z]*"/"trainNo":"…"/g'; echo
-            [ "$code" = "200" ] || fail=1
+            if [ "$code" != "200" ]; then fail=1; echo "::error::$code ${path%%\?*}: $(head -c 200 /tmp/body)"; fi
           done
           exit $fail
