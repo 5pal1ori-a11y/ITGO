@@ -226,13 +226,11 @@ struct SubwayView: View {
         let text: String
         switch source {
         case .live:
-            text = "서울 열린데이터광장 실시간 열차 위치예요. 20초마다 새로 받아요. 역을 누르면 도착 정보가 나와요."
+            text = "역을 누르면 도착 정보가 나와요"
         case .preview:
-            text = line.live == nil
-                ? "이 노선은 실시간 위치가 공개되지 않아 운행 간격으로 만든 미리보기를 보여 줘요. 실제 열차 위치와 달라요."
-                : "인증키가 없어 운행 간격으로 만든 미리보기를 보여 주고 있어요. 실제 열차 위치와 달라요."
+            text = "미리보기 · 실제 위치와 달라요"
         case .failed(let message):
-            text = "실시간 정보를 받지 못해 미리보기를 보여 주고 있어요. (\(message))"
+            text = "연결 실패 · 미리보기 (\(message))"
         }
         return Text(text)
             .font(.pre(13))
@@ -432,7 +430,7 @@ struct LinePickerSheet: View {
         let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SheetHeader(title: "어느 노선을 볼까요?") { dismiss() }
+                SheetHeader(title: "노선") { dismiss() }
                 LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(store.catalog.lines) { line in
                         let on = line.id == store.selectedLineID
@@ -467,7 +465,7 @@ struct LinePickerSheet: View {
                 HStack(alignment: .top, spacing: 6) {
                     Image(systemName: "antenna.radiowaves.left.and.right.slash")
                         .font(.system(size: 11))
-                    Text("이 표시가 붙은 노선은 실시간 위치가 공개되지 않아서 운행 간격으로 만든 미리보기로만 보여 드려요.")
+                    Text("실시간 미제공 노선")
                 }
                 .font(.pre(13))
                 .foregroundStyle(Palette.sub)

@@ -76,13 +76,13 @@ struct RailView: View {
                 .padding(.horizontal, -20)
                 .padding(.top, 16)
 
-                SectionTitle(title: "지금 달리고 있는 기차", trailing: "\(active.count)대")
+                SectionTitle(title: "운행 중", trailing: "\(active.count)대")
                     .padding(.top, 26)
                     .padding(.bottom, 12)
 
                 if active.isEmpty {
                     Card {
-                        Text("지금은 달리고 있는 기차가 없어요")
+                        Text("운행 중인 기차가 없어요")
                             .font(.pre(15))
                             .foregroundStyle(Palette.sub)
                             .frame(maxWidth: .infinity)
@@ -100,11 +100,6 @@ struct RailView: View {
                     }
                 }
 
-                Text("KTX·SRT·ITX-새마을·무궁화호는 열차 좌표가 공개되지 않아 시간표로 위치를 계산해요. 지연은 반영되지 않아요.")
-                    .font(.pre(13))
-                    .foregroundStyle(Palette.sub)
-                    .lineSpacing(3)
-                    .padding(.top, 18)
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 36)
@@ -139,7 +134,7 @@ struct RailView: View {
         .frame(height: 320)
         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(alignment: .bottomLeading) {
-            Text("위치는 시간표로 계산한 추정값")
+            Text("시간표 기준 추정 위치")
                 .font(.pre(12, .semibold))
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 10)
@@ -195,7 +190,7 @@ struct RailRow: View {
                 VStack(spacing: 6) {
                     ProgressBar(value: pos.progress, tint: train.kind.color)
                     HStack {
-                        Text("\(pos.previous)와 \(pos.next) 사이를 달리는 중")
+                        Text("\(pos.previous) → \(pos.next)")
                         Spacer()
                         Text("\(KST.hm(train.arrive)) 종착")
                             .monospacedDigit()
@@ -304,9 +299,9 @@ struct RailTrainSheet: View {
 
     private var note: String {
         if train.scheduled {
-            return "출발·종착 시각은 공공데이터포털(국토교통부 TAGO) 시간표이고, 중간 역 시각과 현재 위치는 구간 비율로 계산한 추정값이에요. 지연은 반영되지 않으니 타기 전에 운영사 안내를 확인하세요."
+            return "중간 역 시각과 위치는 예상값이에요. 지연은 반영되지 않아요."
         }
-        return "인증키가 없어 배차 간격으로 만든 미리보기 열차예요. 실제 시간표와 달라요."
+        return "미리보기 열차예요"
     }
 }
 

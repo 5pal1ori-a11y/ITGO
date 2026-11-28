@@ -20,7 +20,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 SheetHeader(title: "설정", close: inTab ? nil : { dismiss() })
 
-                group("열차 정보는 어디서 받나요") {
+                group("데이터") {
                     statusRow(
                         icon: "tram.fill", title: "지하철 실시간 위치",
                         detail: routeText(settings.subwayRoute, source: "서울 열린데이터광장"), connected: settings.subwayLive
@@ -32,9 +32,9 @@ struct SettingsView: View {
                     )
                 }
 
-                group("내 인증키로 직접 받기 (선택)") {
+                group("내 인증키 (선택)") {
                     VStack(alignment: .leading, spacing: 16) {
-                        Text("보통은 잇고 서버가 대신 받아 주니 비워 두셔도 돼요. 직접 받은 인증키를 넣으면 서버를 거치지 않고 바로 받아요. 키는 이 기기에만 저장돼요.")
+                        Text("비워 두면 잇고 서버를 써요")
                             .font(.pre(13.5))
                             .foregroundStyle(Palette.sub)
                         keyField(title: "서울 열린데이터광장", hint: "지하철 실시간 열차 위치정보 인증키", text: $seoulDraft, link: "https://data.seoul.go.kr")
@@ -50,18 +50,17 @@ struct SettingsView: View {
                     .padding(.vertical, 6)
                 }
 
-                group("알아 두시면 좋아요") {
+                group("안내") {
                     VStack(alignment: .leading, spacing: 14) {
-                        note("지하철 위치는 서울시가 주는 실시간 정보예요. 받는 시점에 따라 실제와 조금 다를 수 있어요. 인천 1·2호선, 김포골드라인, 용인·의정부경전철은 실시간 위치가 공개되지 않아요.")
-                        note("KTX·SRT·ITX-새마을·무궁화호는 열차 좌표를 주는 공개 API가 없어 시간표로 위치를 계산해요. 지연은 반영되지 않아요.")
-                        note("탑승 안내는 지금 지나는 역을 알아내려고 위치를 써요. 위치는 이 기기 안에서만 쓰고 저장하거나 서버로 보내지 않아요. 지하에서는 열차 위치와 시간으로 추정해요.")
-                        note("이 앱은 국토교통부, 한국철도공사, 에스알, 서울교통공사 등과 관계없는 비공식 앱이에요. 승차권과 정확한 운행 정보는 각 운영기관에서 확인하세요.")
-                        note("이 앱은 개인정보를 모으거나 서버로 보내지 않아요.")
-                    }
+                        note("지하철 위치는 서울시 실시간 정보예요. 일부 노선은 미리보기예요.")
+                        note("기차 위치는 시간표로 계산한 예상값이에요.")
+                        note("위치는 기기 안에서만 쓰고 저장하거나 보내지 않아요.")
+                        note("운영기관과 관계없는 비공식 앱이에요.")
+                                            }
                     .padding(.vertical, 6)
                 }
 
-                group("정보 출처") {
+                group("출처") {
                     VStack(alignment: .leading, spacing: 12) {
                         note("지하철 실시간 열차 위치: 서울특별시, 서울 열린데이터광장")
                         note("열차 시간표: 국토교통부 TAGO 열차정보, 공공데이터포털")
@@ -97,9 +96,9 @@ struct SettingsView: View {
 
     private func routeText(_ route: AppSettings.Route, source: String) -> String {
         switch route {
-        case .server: return "\(source) 정보를 잇고 서버를 거쳐 받아요"
-        case .key: return "\(source)에서 인증키로 바로 받아요"
-        case .none: return "아직 연결되지 않아 미리보기로 보여 드려요"
+        case .server: return "\(source) · 잇고 서버"
+        case .key: return "\(source) · 내 인증키"
+        case .none: return "미리보기"
         }
     }
 

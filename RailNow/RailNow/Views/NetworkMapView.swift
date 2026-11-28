@@ -372,7 +372,7 @@ struct NetworkMapView: View {
                         .scaledToFit()
                         .frame(width: 26)
                         .foregroundStyle(Palette.accent)
-                    Text("역 이름을 검색하세요")
+                    Text("역 검색")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()
@@ -424,7 +424,7 @@ struct NetworkMapView: View {
     private var legend: some View {
         HStack(spacing: 6) {
             if liveKey { LiveDot() } else { Circle().fill(Palette.faint).frame(width: 6, height: 6) }
-            Text(liveKey ? "점은 지금 달리는 열차예요 · 열어 본 노선만 보여요" : "점은 미리보기 열차라 실제 위치와 달라요")
+            Text(liveKey ? "실시간 열차" : "미리보기 열차")
         }
         .font(.pre(12, .semibold))
         .foregroundStyle(Palette.ink)

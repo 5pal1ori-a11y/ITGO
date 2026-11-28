@@ -63,7 +63,7 @@ struct GuidanceListView: View {
                             }
                             .padding(.top, 20)
 
-                            Text("타고 있는 역이 실제와 다르면 위 목록에서 지금 있는 역을 눌러 주세요. 거기서부터 다시 안내해요. 위치는 이 기기 안에서 가까운 역을 찾는 데만 쓰고 저장하거나 밖으로 보내지 않아요.")
+                            Text("역을 누르면 지금 위치로 바뀌어요")
                                 .font(.pre(12.5))
                                 .foregroundStyle(Palette.sub)
                                 .lineSpacing(3)

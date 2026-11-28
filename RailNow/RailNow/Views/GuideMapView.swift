@@ -233,7 +233,7 @@ struct GuidanceView: View {
                         guide.stop()
                         dismiss()
                     } label: {
-                        Text(guide.phase == .finished ? "완료" : "안내 종료")
+                        Text(guide.phase == .finished ? "완료" : "종료")
                             .font(.pre(13.5, .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 12)
@@ -276,21 +276,21 @@ struct GuidanceView: View {
     private func detail(_ current: RideStop) -> String {
         switch guide.phase {
         case .finished:
-            return "목적지에 도착했어요"
+            return "도착했어요"
         case .waiting:
             if let walk = guide.walkMinutesLeft {
-                return "\(current.name)역까지 걸어서 약 \(router.walk(to: current.name)?.minutes ?? walk)분"
+                return "도보 \(router.walk(to: current.name)?.minutes ?? walk)분"
             }
             if current.kind == .transfer, let line = guide.currentLeg?.line {
                 if let incoming = guide.incoming {
-                    return "\(line.name)으로 갈아타세요 · \(incoming.destination) \(whenText(incoming))"
+                    return "\(line.name) 환승 · \(whenText(incoming))"
                 }
-                return "\(line.name)으로 갈아타세요"
+                return "\(line.name) 환승"
             }
             if let incoming = guide.incoming {
                 return "\(incoming.destination.isEmpty ? "다음 열차" : incoming.destination) · \(whenText(incoming))"
             }
-            return "들어오는 열차를 찾고 있어요"
+            return "열차 찾는 중"
         default:
             if let next = guide.next { return "다음 역 \(next.name)" }
             return ""
@@ -298,9 +298,9 @@ struct GuidanceView: View {
     }
 
     private func whenText(_ incoming: RideGuide.Incoming) -> String {
-        if incoming.stops < 0.15 { return "지금 들어와 있어요" }
-        if incoming.minutes <= 1 { return "곧 들어와요" }
-        return "약 \(incoming.minutes)분 뒤 도착"
+        if incoming.stops < 0.15 { return "도착" }
+        if incoming.minutes <= 1 { return "곧 도착" }
+        return "\(incoming.minutes)분 후"
     }
 
     // MARK: 아래쪽 패널
@@ -310,11 +310,11 @@ struct GuidanceView: View {
         let word = target?.kind == .transfer ? "갈아타기" : "내리기"
         return VStack(spacing: 14) {
             HStack(spacing: 0) {
-                stat(value: "\(guide.stopsToTarget)", unit: "정거장", label: "\(target?.name ?? "")에서 \(word)")
+                stat(value: "\(guide.stopsToTarget)", unit: "정거장", label: "\(target?.name ?? "") \(word == "갈아타기" ? "환승" : "하차")")
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 38)
                 stat(value: "\(guide.minutesLeft)", unit: "분", label: "남은 시간")
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 38)
-                stat(value: guide.phase == .finished ? "도착" : KST.hm(guide.arrivalTime), unit: "", label: "\(guide.destination) 도착")
+                stat(value: guide.phase == .finished ? "도착" : KST.hm(guide.arrivalTime), unit: "", label: "도착")
             }
             ProgressBar(value: guide.progress, tint: Color(hex: guide.current?.line.color ?? "#1A6DFF"), height: 5)
             HStack(spacing: 6) {
@@ -328,8 +328,8 @@ struct GuidanceView: View {
                 Spacer(minLength: 0)
             }
             HStack(spacing: 8) {
-                panelButton(icon: "list.bullet", title: "지나갈 역") { showList = true }
-                panelButton(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", title: "경로 전체") { showWhole() }
+                panelButton(icon: "list.bullet", title: "역 목록") { showList = true }
+                panelButton(icon: "point.topleft.down.to.point.bottomright.curvepath.fill", title: "전체") { showWhole() }
                 panelButton(icon: "location.fill", title: "내 위치") { showMe() }
             }
         }
@@ -395,16 +395,16 @@ struct GuidanceView: View {
         switch guide.phase {
         case .waiting:
             return guide.walkMinutesLeft != nil
-                ? "파란 길을 따라 역까지 걸어가세요. 열차에 타면 자동으로 이어서 안내해요"
-                : "열차에 타면 자동으로 알아채요. 따로 누를 필요 없어요"
+                ? "역으로 걸어가세요"
+                : "탑승 자동 감지 중"
         case .finished:
-            return "안내가 끝났어요"
+            return "안내 끝"
         default:
             switch guide.source {
-            case .train: return "\(guide.trainNumber.map { "\($0) 열차" } ?? "타신 열차")를 실시간으로 따라가고 있어요"
-            case .gps: return "GPS로 지금 위치를 확인했어요"
-            case .manual: return "직접 고른 역에서 이어서 안내해요"
-            case .time: return guide.locationDenied ? "위치 권한이 없어 시간으로 어림하고 있어요" : "지하라 신호가 약해 시간으로 어림하고 있어요"
+            case .train: return "\(guide.trainNumber.map { "\($0) 열차" } ?? "탄 열차") 추적 중"
+            case .gps: return "GPS 확인"
+            case .manual: return "직접 선택한 역"
+            case .time: return "시간으로 추정 중"
             }
         }
     }

@@ -46,22 +46,20 @@ struct StationSheet: View {
 
                 VStack(spacing: 12) {
                     if let up = spot.upNext {
-                        DirectionCard(title: "\(up) 쪽으로 가는 열차", icon: "arrow.left", arrivals: store.arrivals(at: spot, towardStart: true))
+                        DirectionCard(title: "\(up) 방면", icon: "arrow.left", arrivals: store.arrivals(at: spot, towardStart: true))
                     }
                     if let down = spot.downNext {
-                        DirectionCard(title: "\(down) 쪽으로 가는 열차", icon: "arrow.right", arrivals: store.arrivals(at: spot, towardStart: false))
+                        DirectionCard(title: "\(down) 방면", icon: "arrow.right", arrivals: store.arrivals(at: spot, towardStart: false))
                     }
                 }
 
                 HStack(spacing: 10) {
-                    SecondaryButton(title: "이 역에서 타기") { onRoute(spot.name, true) }
-                    PrimaryButton(title: "이 역까지 가기") { onRoute(spot.name, false) }
+                    SecondaryButton(title: "출발") { onRoute(spot.name, true) }
+                    PrimaryButton(title: "도착") { onRoute(spot.name, false) }
                 }
                 .padding(.top, 20)
 
-                Text(source.isLive
-                     ? "남은 시간은 열차 위치에 역 사이 평균 시간을 곱한 추정값이에요."
-                     : "미리보기 데이터라 실제 열차 위치와 달라요.")
+                Text(source.isLive ? "도착 시간은 예상값이에요" : "미리보기 데이터예요")
                     .font(.pre(13))
                     .foregroundStyle(Palette.sub)
                     .padding(.top, 16)
@@ -137,7 +135,7 @@ private struct DirectionCard: View {
                 .padding(.bottom, 6)
 
                 if arrivals.isEmpty {
-                    Text("지금은 이쪽으로 들어오는 열차가 없어요")
+                    Text("들어오는 열차 없음")
                         .font(.pre(15))
                         .foregroundStyle(Palette.faint)
                         .padding(.vertical, 10)
@@ -240,7 +238,7 @@ struct LegView: View {
                         .monospacedDigit()
                 }
                 .frame(height: 28)
-                Text("\(leg.line.name) \(leg.heading)으로 타세요")
+                Text("\(leg.line.name) · \(leg.heading)")
                     .font(.pre(13.5, .medium))
                     .foregroundStyle(Palette.sub)
                     .padding(.top, 2)
@@ -249,7 +247,7 @@ struct LegView: View {
                     withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() }
                 } label: {
                     HStack(spacing: 4) {
-                        Text("\(leg.hops)개 역을 지나요 · 약 \(leg.minutes)분")
+                        Text("\(leg.hops)개 역 · \(leg.minutes)분")
                             .font(.pre(13, .bold))
                         if leg.hops > 1 {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")
@@ -323,7 +321,7 @@ struct WalkRow: View {
                         .foregroundStyle(Palette.sub)
                         .monospacedDigit()
                 }
-                Text("\(name)역까지 걸어서 약 \(minutes)분이에요 · \(distance)")
+                Text("\(name)역까지 도보 \(minutes)분 · \(distance)")
                     .font(.pre(14, .semibold))
                     .foregroundStyle(Palette.accent)
             }
@@ -400,7 +398,7 @@ struct StationStrip: View {
 
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 10) {
-                Text("앞뒤 두 정거장 사이를 달리는 열차")
+                Text("앞뒤 열차")
                     .font(.pre(14.5, .bold))
                     .foregroundStyle(Palette.sub)
                 GeometryReader { geo in
@@ -435,7 +433,7 @@ struct StationStrip: View {
                                 .animation(.easeInOut(duration: 0.6), value: p.row)
                         }
                         if visible.isEmpty {
-                            Text("지금 이 구간에는 열차가 없어요")
+                            Text("열차 없음")
                                 .font(.pre(13))
                                 .foregroundStyle(Palette.faint)
                                 .frame(width: w)

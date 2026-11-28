@@ -4,10 +4,10 @@ import Foundation
 /// 추천 경로 하나: 걷는 길 + 지하철 경로 + 예상 요금.
 struct RouteOption: Identifiable {
     enum Tag: String {
-        case fastest = "가장 빨라요"
-        case fewestTransfers = "덜 갈아타요"
-        case cheapest = "요금이 가장 싸요"
-        case leastWalk = "덜 걸어요"
+        case fastest = "최단 시간"
+        case fewestTransfers = "최소 환승"
+        case cheapest = "최저 요금"
+        case leastWalk = "최소 도보"
     }
 
     let id: String

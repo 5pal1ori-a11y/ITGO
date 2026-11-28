@@ -164,10 +164,10 @@ struct HomeView: View {
     private var greeting: String {
         let hour = KST.calendar.component(.hour, from: Date())
         switch hour {
-        case 5..<11: return "좋은 아침이에요, 어디로 가세요?"
-        case 11..<17: return "오늘은 어디로 가세요?"
-        case 17..<22: return "퇴근길도 함께할게요"
-        default: return "늦은 시간엔 막차를 꼭 확인하세요"
+        case 5..<11: return "좋은 아침이에요"
+        case 11..<17: return "안녕하세요"
+        case 17..<22: return "오늘도 수고했어요"
+        default: return "막차를 확인하세요"
         }
     }
 
@@ -187,7 +187,7 @@ struct HomeView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(Palette.ink)
-                    Text("어디로 갈지 역 이름을 적어 보세요")
+                    Text("어디로 갈까요?")
                         .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.faint)
                     Spacer()
@@ -217,11 +217,11 @@ struct HomeView: View {
             .padding(.top, 12)
 
             HStack(spacing: 10) {
-                modeTile(icon: "tram.fill", tint: Color(hex: "#00A23F"), title: "지하철 실시간", detail: "노선마다 열차가 어디 있는지") {
+                modeTile(icon: "tram.fill", tint: Color(hex: "#00A23F"), title: "지하철", detail: "실시간 위치") {
                     store.transportMode = .subway
                     store.tab = .transport
                 }
-                modeTile(icon: "train.side.front.car", tint: Color(hex: "#1D4E9E"), title: "기차 위치", detail: "KTX·SRT·일반열차") {
+                modeTile(icon: "train.side.front.car", tint: Color(hex: "#1D4E9E"), title: "기차", detail: "KTX·SRT") {
                     store.transportMode = .rail
                     store.tab = .transport
                 }
@@ -230,16 +230,16 @@ struct HomeView: View {
 
             nearby
 
-            SectionTitle(title: "자주 타는 역에 들어오는 열차")
+            SectionTitle(title: "즐겨찾는 역")
                 .padding(.top, 30)
                 .padding(.bottom, 14)
             if favoriteSpots.isEmpty {
                 Card {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("자주 타는 역을 모아 보세요")
+                        Text("즐겨찾는 역이 없어요")
                             .font(.pre(16, .semibold))
                             .foregroundStyle(Palette.ink)
-                        Text("지도나 지하철 화면에서 역을 누른 뒤 별을 누르면, 여기에서 바로 다음 열차를 볼 수 있어요.")
+                        Text("역 화면에서 ☆를 누르세요")
                             .font(.pre(14))
                             .foregroundStyle(Palette.sub)
                     }
@@ -262,7 +262,7 @@ struct HomeView: View {
                 }
             }
 
-            SectionTitle(title: "지금 달리고 있는 기차", trailing: "모두 보기") { store.transportMode = .rail; store.tab = .transport }
+            SectionTitle(title: "달리는 기차", trailing: "전체") { store.transportMode = .rail; store.tab = .transport }
                 .padding(.top, 34)
                 .padding(.bottom, 14)
             kindSummary(active)
@@ -360,7 +360,7 @@ struct HomeView: View {
     private var nearby: some View {
         let near = location.nearestStations(limit: 3)
         if !near.isEmpty {
-            SectionTitle(title: "지금 계신 곳에서 가까운 역")
+            SectionTitle(title: "가까운 역")
                 .padding(.top, 30)
                 .padding(.bottom, 14)
             VStack(spacing: 0) {
@@ -405,7 +405,7 @@ struct HomeView: View {
             }
             .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         } else if location.denied {
-            Text("위치 사용을 허용하시면 가까운 역과 걸어서 걸리는 시간을 알려 드려요.")
+            Text("위치를 허용하면 가까운 역이 보여요")
                 .font(.pre(13.5))
                 .foregroundStyle(Palette.sub)
                 .padding(.top, 16)
@@ -425,7 +425,7 @@ struct HomeView: View {
                                 Image(systemName: "clock.arrow.circlepath")
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(Palette.faint)
-                                Text("\(parts[0])에서 \(parts[1])까지")
+                                Text("\(parts[0]) → \(parts[1])")
                                     .font(.pre(14, .semibold))
                                     .foregroundStyle(Palette.ink)
                             }
@@ -476,7 +476,7 @@ struct HomeView: View {
                     Text(!settings.subwayLive ? "지금 보이는 열차는 미리보기예요" : "기차는 아직 미리보기예요")
                         .font(.pre(14.5, .semibold))
                         .foregroundStyle(Palette.ink)
-                    Text("열차 정보를 받을 수 있게 되면 실제 위치로 바뀌어요. 자세한 내용은 설정에서 볼 수 있어요.")
+                    Text("설정에서 연결 상태를 볼 수 있어요")
                         .font(.pre(13))
                         .foregroundStyle(Palette.sub)
                         .multilineTextAlignment(.leading)
@@ -590,7 +590,7 @@ private struct GuideCard: View {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 8) {
                         LiveDot(color: Color(hex: current.line.color))
-                        Text("탑승 안내 중 · \(guide.origin) → \(guide.destination)")
+                        Text("\(guide.origin) → \(guide.destination)")
                             .font(.pre(13, .semibold))
                             .foregroundStyle(.white.opacity(0.7))
                             .lineLimit(1)
