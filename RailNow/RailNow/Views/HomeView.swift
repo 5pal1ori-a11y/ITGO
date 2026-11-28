@@ -17,6 +17,7 @@ struct HomeView: View {
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var guide: RideGuide
+    @EnvironmentObject private var location: LocationService
     @State private var sheet: HomeSheet?
     @State private var stop: PanelStop = .middle
     @GestureState private var drag: CGFloat = 0
@@ -56,6 +57,7 @@ struct HomeView: View {
             }
         }
         .task { await store.loadRail() }
+        .onAppear { location.start() }
         .sheet(item: $sheet) { item in
             switch item {
             case .route(let from, let to, let ask):
@@ -185,7 +187,7 @@ struct HomeView: View {
                         Text("어디로 가시는지 알려 주세요")
                             .font(.pre(16.5, .bold))
                             .foregroundStyle(Palette.ink)
-                        Text("내리는 역을 고르면 가는 길과 시간을 알려 드려요")
+                        Text("내리는 역만 고르면 지금 계신 곳에서 가는 길을 알려 드려요")
                             .font(.pre(13))
                             .foregroundStyle(Palette.sub)
                     }
@@ -198,6 +200,8 @@ struct HomeView: View {
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             }
             .buttonStyle(PressStyle(scale: 0.98))
+
+            nearby
 
             if !settings.recentRoutes.isEmpty {
                 Text("최근에 알아본 길")
@@ -260,6 +264,63 @@ struct HomeView: View {
                 keyNotice
                     .padding(.top, 28)
             }
+        }
+    }
+
+    /// 지금 있는 곳에서 가까운 역 세 곳과 걷는 시간.
+    @ViewBuilder
+    private var nearby: some View {
+        let near = location.nearestStations(limit: 3)
+        if !near.isEmpty {
+            SectionTitle(title: "지금 계신 곳에서 가까운 역")
+                .padding(.top, 30)
+                .padding(.bottom, 14)
+            VStack(spacing: 0) {
+                ForEach(Array(near.enumerated()), id: \.element.id) { order, station in
+                    if order > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 18) }
+                    Button {
+                        if let line = station.lines.first, let spot = store.spot(lineID: line.id, name: station.name) {
+                            sheet = .station(lineID: line.id, segment: spot.segment, index: spot.index)
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(station.name)
+                                    .font(.pre(17, .bold))
+                                    .foregroundStyle(Palette.ink)
+                                HStack(spacing: 3) {
+                                    ForEach(Array(station.lines.prefix(5))) { line in
+                                        LineBadge(line: line, size: 18)
+                                    }
+                                }
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 2) {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "figure.walk").font(.system(size: 13, weight: .bold))
+                                    Text("\(station.walkMinutes)분")
+                                        .font(.pre(17, .bold))
+                                        .monospacedDigit()
+                                }
+                                .foregroundStyle(Palette.accent)
+                                Text(station.distanceText)
+                                    .font(.pre(12.5, .medium))
+                                    .foregroundStyle(Palette.sub)
+                            }
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressStyle(scale: 0.98))
+                }
+            }
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        } else if location.denied {
+            Text("위치 사용을 허용하시면 가까운 역과 걸어서 걸리는 시간을 알려 드려요.")
+                .font(.pre(13.5))
+                .foregroundStyle(Palette.sub)
+                .padding(.top, 16)
         }
     }
 

@@ -39,7 +39,10 @@ struct StationSheet: View {
 
                 StationSign(line: line, name: spot.name, before: spot.upNext, after: spot.downNext)
                     .padding(.top, 20)
-                    .padding(.bottom, 24)
+                    .padding(.bottom, 18)
+
+                StationStrip(spot: spot, trains: store.placed(line).filter { $0.segment == segment })
+                    .padding(.bottom, 12)
 
                 VStack(spacing: 12) {
                     if let up = spot.upNext {
@@ -176,7 +179,10 @@ private struct DirectionCard: View {
 // MARK: - 경로 찾기
 
 struct RouteSheet: View {
+    static let here = "내 위치"
+
     @EnvironmentObject private var store: TrainStore
+    @EnvironmentObject private var location: LocationService
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
@@ -202,8 +208,10 @@ struct RouteSheet: View {
                 picker
             } else if from.isEmpty || to.isEmpty {
                 hint("타는 역과 내리는 역을 골라 주시면\n가는 길을 알려 드릴게요")
-            } else if let plan = finder.plan(from: from, to: to) {
-                result(plan)
+            } else if let found = resolve() {
+                result(found.plan, walk: found.walk)
+            } else if from == RouteSheet.here {
+                hint(location.denied ? "위치를 쓸 수 없어요.\n타는 역을 직접 골라 주세요" : "지금 계신 곳을 찾고 있어요")
             } else {
                 hint(from == to ? "타는 역과 내리는 역이 같아요" : "두 역을 잇는 길을 찾지 못했어요")
             }
@@ -212,6 +220,10 @@ struct RouteSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.background.ignoresSafeArea())
         .onAppear {
+            location.start()
+            if from.isEmpty && !location.denied && (askDestinationFirst || to.isEmpty) {
+                from = RouteSheet.here
+            }
             if askDestinationFirst && to.isEmpty {
                 pick(.to)
             } else if from.isEmpty {
@@ -223,6 +235,22 @@ struct RouteSheet: View {
         .onChange(of: picking == nil) { _, closed in
             if closed { settings.remember(from: from, to: to) }
         }
+    }
+
+    /// 출발이 "내 위치"면 가까운 역 세 곳 중 걷는 시간까지 더해 가장 빨리 도착하는 역에서 탄다.
+    private func resolve() -> (plan: RoutePlan, walk: NearStation?)? {
+        guard from == RouteSheet.here else {
+            guard let plan = finder.plan(from: from, to: to) else { return nil }
+            return (plan, nil)
+        }
+        var best: (plan: RoutePlan, walk: NearStation, total: Int)?
+        for near in location.nearestStations(limit: 3) where near.name != to {
+            guard let plan = finder.plan(from: near.name, to: to) else { continue }
+            let total = plan.totalMinutes + near.walkMinutes
+            if total < (best?.total ?? Int.max) { best = (plan, near, total) }
+        }
+        guard let best else { return nil }
+        return (best.plan, best.walk)
     }
 
     private func pick(_ slot: Slot) {
@@ -299,6 +327,17 @@ struct RouteSheet: View {
 
             ScrollView {
                 LazyVStack(spacing: 0) {
+                    if picking == .from && query.isEmpty {
+                        Button {
+                            from = RouteSheet.here
+                            searching = false
+                            if to.isEmpty { pick(.to) } else { picking = nil }
+                        } label: {
+                            HereRow(near: location.nearestStations(limit: 1).first, denied: location.denied)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(location.denied)
+                    }
                     ForEach(Array(finder.search(query).prefix(60)), id: \.self) { name in
                         Button {
                             if picking == .from { from = name } else { to = name }
@@ -344,16 +383,18 @@ struct RouteSheet: View {
         return max(10, usable * share)
     }
 
-    private func result(_ plan: RoutePlan) -> some View {
+    private func result(_ plan: RoutePlan, walk: NearStation?) -> some View {
         let now = Date()
-        let times = legTimes(plan, start: now)
-        let arrive = now.addingTimeInterval(Double(plan.totalMinutes) * 60)
+        let walkMinutes = walk?.walkMinutes ?? 0
+        let total = plan.totalMinutes + walkMinutes
+        let times = legTimes(plan, start: now.addingTimeInterval(Double(walkMinutes) * 60))
+        let arrive = now.addingTimeInterval(Double(total) * 60)
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Card {
                     VStack(alignment: .leading, spacing: 14) {
                         HStack(alignment: .firstTextBaseline, spacing: 4) {
-                            Text("\(plan.totalMinutes)")
+                            Text("\(total)")
                                 .font(.pre(40, .bold))
                                 .foregroundStyle(Palette.ink)
                                 .monospacedDigit()
@@ -383,7 +424,7 @@ struct RouteSheet: View {
                         .frame(height: 8)
                         PrimaryButton(title: "이 길로 안내받기", icon: "location.north.line.fill") {
                             settings.remember(from: from, to: to)
-                            guide.start(plan)
+                            guide.start(plan, walk: walk)
                             dismiss()
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { store.showGuide = true }
                         }
@@ -393,6 +434,9 @@ struct RouteSheet: View {
 
                 Card {
                     VStack(alignment: .leading, spacing: 0) {
+                        if let walk {
+                            WalkRow(walk: walk, start: now)
+                        }
                         ForEach(plan.legs) { leg in
                             if leg.id > 0 {
                                 HStack(spacing: 12) {
@@ -534,5 +578,207 @@ private struct LegView: View {
                 .padding(.top, 16)
             }
         }
+    }
+}
+
+/// 경로 맨 앞: 지금 있는 곳에서 타는 역까지 걷는 길.
+private struct WalkRow: View {
+    let walk: NearStation
+    let start: Date
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 4) {
+                Image(systemName: "figure.walk")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 28, height: 28)
+                    .background(Palette.accent, in: Circle())
+                ForEach(0..<5, id: \.self) { _ in
+                    Circle().fill(Palette.accent.opacity(0.5)).frame(width: 4, height: 4)
+                }
+            }
+            .frame(width: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("지금 계신 곳")
+                        .font(.pre(18, .bold))
+                        .foregroundStyle(Palette.ink)
+                    Spacer()
+                    Text(KST.hm(start))
+                        .font(.pre(14, .semibold))
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
+                }
+                Text("\(walk.name)역까지 걸어서 약 \(walk.walkMinutes)분이에요 · \(walk.distanceText)")
+                    .font(.pre(14, .semibold))
+                    .foregroundStyle(Palette.accent)
+            }
+        }
+        .padding(.bottom, 12)
+    }
+}
+
+/// 출발역 고르기 맨 위: 지금 위치에서 출발.
+private struct HereRow: View {
+    let near: NearStation?
+    let denied: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "location.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(denied ? Palette.faint : Palette.accent, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text("지금 계신 곳에서 출발")
+                    .font(.pre(16, .bold))
+                    .foregroundStyle(Palette.ink)
+                Text(detail)
+                    .font(.pre(13))
+                    .foregroundStyle(Palette.sub)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 66)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 60)
+        }
+    }
+
+    private var detail: String {
+        if denied { return "설정에서 위치 사용을 허용하면 쓸 수 있어요" }
+        guard let near else { return "위치를 찾고 있어요" }
+        return "가장 가까운 \(near.name)역까지 걸어서 약 \(near.walkMinutes)분"
+    }
+}
+
+/// 이 역 앞뒤 두 정거장 사이를 달리는 열차. 위 줄은 왼쪽(목록 앞쪽)으로, 아래 줄은 오른쪽으로 간다.
+struct StationStrip: View {
+    let spot: StationSpot
+    let trains: [PlacedTrain]
+
+    private var loopMain: Bool { spot.line.loop && spot.segment == 0 }
+    private var count: Int { spot.stations.count }
+
+    private func name(_ k: Int) -> String? {
+        let j = spot.index + k
+        if loopMain { return spot.stations[((j % count) + count) % count] }
+        return (0..<count).contains(j) ? spot.stations[j] : nil
+    }
+
+    /// 이 역 기준 상대 위치(정거장). 순환선은 가까운 쪽으로 감는다.
+    private func offset(_ p: PlacedTrain) -> Double {
+        var r = p.row - Double(spot.index)
+        if loopMain {
+            let n = Double(count)
+            if r > n / 2 { r -= n } else if r < -n / 2 { r += n }
+        }
+        return r
+    }
+
+    var body: some View {
+        let tint = Color(hex: spot.line.color)
+        let visible = trains.filter { abs(offset($0)) <= 2.45 }
+        let ks = Array(-2...2).filter { name($0) != nil }
+
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("앞뒤 두 정거장 사이를 달리는 열차")
+                    .font(.pre(14.5, .bold))
+                    .foregroundStyle(Palette.sub)
+                GeometryReader { geo in
+                    let w = geo.size.width
+                    let step = (w - 56) / 4
+                    let x: (Double) -> CGFloat = { k in 28 + CGFloat(k + 2) * step }
+                    ZStack(alignment: .topLeading) {
+                        if let first = ks.first, let last = ks.last {
+                            Capsule()
+                                .fill(tint)
+                                .frame(width: x(Double(last)) - x(Double(first)), height: 5)
+                                .position(x: (x(Double(first)) + x(Double(last))) / 2, y: 62)
+                        }
+                        ForEach(ks, id: \.self) { k in
+                            let center = k == 0
+                            Circle()
+                                .fill(center ? tint : Palette.surface)
+                                .frame(width: center ? 18 : 12, height: center ? 18 : 12)
+                                .overlay(Circle().stroke(center ? Palette.surface : tint, lineWidth: 3))
+                                .position(x: x(Double(k)), y: 62)
+                            Text(name(k) ?? "")
+                                .font(.pre(center ? 13.5 : 12.5, center ? .bold : .medium))
+                                .foregroundStyle(center ? Palette.ink : Palette.sub)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.6)
+                                .frame(width: step + 6)
+                                .position(x: x(Double(k)), y: 84)
+                        }
+                        ForEach(visible) { p in
+                            StripChip(placed: p, hex: spot.line.color)
+                                .position(x: x(offset(p)), y: p.towardStart ? 26 : 112)
+                                .animation(.easeInOut(duration: 0.6), value: p.row)
+                        }
+                        if visible.isEmpty {
+                            Text("지금 이 구간에는 열차가 없어요")
+                                .font(.pre(13))
+                                .foregroundStyle(Palette.faint)
+                                .frame(width: w)
+                                .position(x: w / 2, y: 120)
+                        }
+                    }
+                }
+                .frame(height: 134)
+                HStack {
+                    Label(spot.upNext.map { "\($0) 쪽" } ?? "", systemImage: "arrow.left")
+                    Spacer()
+                    Label(spot.downNext.map { "\($0) 쪽" } ?? "", systemImage: "arrow.right")
+                        .labelStyle(TrailingIconLabel())
+                }
+                .font(.pre(12, .semibold))
+                .foregroundStyle(Palette.faint)
+            }
+        }
+    }
+}
+
+private struct TrailingIconLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 4) {
+            configuration.title
+            configuration.icon
+        }
+    }
+}
+
+private struct StripChip: View {
+    let placed: PlacedTrain
+    let hex: String
+
+    var body: some View {
+        let tint = Color(hex: hex)
+        let ink = Color.onColor(hex: hex)
+        let dest = SubwayLine.normalize(placed.train.destination)
+        let label = dest.hasSuffix("순환") ? String(dest.prefix(2)) : dest
+        HStack(spacing: 3) {
+            if placed.towardStart {
+                Image(systemName: "arrow.left").font(.system(size: 8.5, weight: .black))
+            }
+            Text(label.isEmpty ? "열차" : label)
+                .font(.pre(11, .bold))
+                .lineLimit(1)
+            if !placed.towardStart {
+                Image(systemName: "arrow.right").font(.system(size: 8.5, weight: .black))
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(.horizontal, 7)
+        .frame(height: 24)
+        .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+        .shadow(color: tint.opacity(0.35), radius: 4, y: 1)
+        .fixedSize()
     }
 }

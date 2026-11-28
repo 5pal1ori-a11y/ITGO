@@ -104,6 +104,8 @@ struct NetworkMapView: View {
     var embedded = false
     @EnvironmentObject private var store: TrainStore
     @EnvironmentObject private var settings: AppSettings
+    @EnvironmentObject private var guide: RideGuide
+    @EnvironmentObject private var location: LocationService
     @State private var camera: MapCameraPosition = .region(NetworkMapView.seoul)
     @State private var region = NetworkMapView.seoul
     @State private var sheet: MapSheet?
@@ -195,6 +197,37 @@ struct NetworkMapView: View {
                     }
                     .annotationTitles(.hidden)
                 }
+                // 안내 중인 경로: 흰 테두리를 두른 굵은 파란 선
+                if guide.isActive {
+                    MapPolyline(coordinates: guide.stops.compactMap(\.coordinate))
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: width + 8, lineCap: .round, lineJoin: .round))
+                    MapPolyline(coordinates: guide.stops.compactMap(\.coordinate))
+                        .stroke(Palette.accent, style: StrokeStyle(lineWidth: width + 3, lineCap: .round, lineJoin: .round))
+                    if let walk = walkLine {
+                        MapPolyline(coordinates: [walk.from, walk.to])
+                            .stroke(Palette.accent, style: StrokeStyle(lineWidth: 5, lineCap: .round, dash: [0.5, 10]))
+                        Annotation("", coordinate: walk.middle, anchor: .center) {
+                            Label("걸어서 \(walk.minutes)분", systemImage: "figure.walk")
+                                .font(.pre(12.5, .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Palette.accent, in: Capsule())
+                                .allowsHitTesting(false)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                    if let current = guide.current, let c = current.coordinate {
+                        Annotation(current.name, coordinate: c, anchor: .bottom) {
+                            Image(systemName: "mappin.circle.fill")
+                                .font(.system(size: 30))
+                                .foregroundStyle(.white, Palette.accent)
+                                .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                }
+                UserAnnotation()
             }
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
             .onMapCameraChange(frequency: .onEnd) { context in
@@ -228,6 +261,32 @@ struct NetworkMapView: View {
             }
         }
         return out
+    }
+
+    private struct WalkLine {
+        let from: CLLocationCoordinate2D
+        let to: CLLocationCoordinate2D
+        let minutes: Int
+
+        var middle: CLLocationCoordinate2D {
+            CLLocationCoordinate2D(latitude: (from.latitude + to.latitude) / 2, longitude: (from.longitude + to.longitude) / 2)
+        }
+    }
+
+    /// 안내를 시작했는데 아직 역에 오지 않았으면 내 위치에서 타는 역까지 점선을 긋는다.
+    private var walkLine: WalkLine? {
+        guard guide.phase == .waiting, let minutes = guide.walkMinutesLeft,
+              let here = location.location?.coordinate, let station = guide.current?.coordinate else { return nil }
+        return WalkLine(from: here, to: station, minutes: minutes)
+    }
+
+    /// 내 위치로 지도를 옮긴다. 권한이 없으면 먼저 묻는다.
+    private func showMe() {
+        location.start()
+        guard let here = location.location?.coordinate else { return }
+        withAnimation(.easeInOut(duration: 0.4)) {
+            camera = .region(MKCoordinateRegion(center: here, span: MKCoordinateSpan(latitudeDelta: 0.02, longitudeDelta: 0.02)))
+        }
     }
 
     // MARK: 조작
@@ -306,10 +365,24 @@ struct NetworkMapView: View {
                     .shadow(color: Palette.accent.opacity(0.35), radius: 12, y: 4)
             }
             .buttonStyle(PressStyle(scale: 0.94))
-            .accessibilityLabel("경로 찾기")
+            .accessibilityLabel("가는 길 알아보기")
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+        .overlay(alignment: .bottomTrailing) {
+            Button(action: showMe) {
+                Image(systemName: location.location == nil ? "location" : "location.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                    .frame(width: 52, height: 52)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: .black.opacity(0.10), radius: 10, y: 3)
+            }
+            .buttonStyle(PressStyle(scale: 0.92))
+            .padding(.trailing, 16)
+            .offset(y: 62)
+            .accessibilityLabel("내 위치로 지도 옮기기")
+        }
     }
 
     private var legend: some View {

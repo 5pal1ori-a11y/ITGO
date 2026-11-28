@@ -147,6 +147,8 @@ struct GuidanceView: View {
     private func heroDetail(_ current: RideStop, ink: Color) -> some View {
         if guide.phase == .finished {
             Text("목적지에 도착했어요")
+        } else if guide.phase == .waiting, let walk = guide.walkMinutesLeft {
+            Text("\(current.name)역까지 걸어서 약 \(walk)분 남았어요")
         } else if guide.phase == .waiting {
             if let incoming = guide.incoming {
                 let when = incoming.stops < 0.15 ? "지금 들어와 있어요" : (incoming.minutes <= 1 ? "곧 들어와요" : "약 \(incoming.minutes)분 뒤 도착")
@@ -214,8 +216,8 @@ struct GuidanceView: View {
         switch guide.phase {
         case .waiting:
             icon = "sparkles"
-            text = guide.farFromStation
-                ? "역에 도착해 열차에 타면 자동으로 안내가 이어져요"
+            text = guide.walkMinutesLeft != nil
+                ? "역까지 걸어가세요. 열차에 타면 자동으로 안내가 이어져요"
                 : "열차에 타면 자동으로 알아채요. 따로 누를 필요 없어요"
             tint = Palette.accent
         case .finished:

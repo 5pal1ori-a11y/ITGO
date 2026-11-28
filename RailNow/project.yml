@@ -24,7 +24,7 @@ targets:
         SeoulSubwayKey: $(SEOUL_SUBWAY_API_KEY)
         DataGoKrKey: $(DATA_GO_KR_KEY)
         NSSupportsLiveActivities: true   # 탑승 안내를 잠금화면·다이내믹 아일랜드에 표시
-        NSLocationWhenInUseUsageDescription: 탑승 안내 중 지금 어느 역을 지나는지 알아내는 데 위치를 사용해요. 위치는 기기 안에서만 쓰고 저장하거나 보내지 않아요.
+        NSLocationWhenInUseUsageDescription: 가까운 역과 걸어서 걸리는 시간을 알려 드리고, 탑승 안내 중 지금 어느 역을 지나는지 알아내는 데 위치를 사용해요. 위치는 기기 안에서만 쓰고 저장하거나 보내지 않아요.
         UIBackgroundModes:
           - location   # 안내 중 화면을 꺼도 환승·도착 알림을 주기 위해
         NSAppTransportSecurity:

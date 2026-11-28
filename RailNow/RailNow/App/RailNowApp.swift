@@ -5,6 +5,7 @@ struct RailNowApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var store: TrainStore
     @StateObject private var guide: RideGuide
+    @StateObject private var location = LocationService()
 
     @MainActor
     init() {
@@ -23,6 +24,7 @@ struct RailNowApp: App {
                 .environmentObject(settings)
                 .environmentObject(store)
                 .environmentObject(guide)
+                .environmentObject(location)
                 .tint(Palette.accent)
         }
     }

@@ -72,6 +72,14 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var incoming: Incoming?
     /// GPS로 보니 아직 타는 역에서 멀다
     @Published private(set) var farFromStation = false
+    /// 타는 역까지 남은 걸음 거리(m). 기다리는 중에만 쓴다.
+    @Published private(set) var walkMeters: Double?
+
+    /// 역까지 걸어서 남은 분. 역에 거의 다 왔으면 nil.
+    var walkMinutesLeft: Int? {
+        guard phase == .waiting, let m = walkMeters, m > 150 else { return nil }
+        return max(1, Int((m * 1.25 / 70).rounded(.up)))
+    }
 
     weak var store: TrainStore?
 
@@ -106,7 +114,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var minutesLeft: Int {
         guard let last = stops.last, phase != .finished else { return 0 }
-        let wait = phase == .waiting ? Double(incoming?.minutes ?? 0) : 0
+        let wait = phase == .waiting ? Double(walkMinutesLeft ?? incoming?.minutes ?? 0) : 0
         return max(0, Int((last.minute - elapsedMinute + wait).rounded(.up)))
     }
 
@@ -143,7 +151,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: 시작과 끝
 
     /// `quiet`는 스크린샷용: 권한 요청·위치·잠금화면 표시 없이 화면 상태만 만든다.
-    func start(_ plan: RoutePlan, quiet: Bool = false) {
+    func start(_ plan: RoutePlan, walk: NearStation? = nil, quiet: Bool = false) {
         stop()
         var list: [RideStop] = []
         var legList: [RideLeg] = []
@@ -194,6 +202,8 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         incoming = nil
         lastSeen = [:]
         lastFetch = .distantPast
+        walkMeters = walk?.meters
+        farFromStation = (walk?.meters ?? 0) > 500
         self.quiet = quiet
 
         if !quiet {
@@ -448,9 +458,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 200 else { return }
 
         if phase == .waiting, let c = current?.coordinate {
-            farFromStation = location.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) > 500
+            let meters = location.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+            walkMeters = meters
+            farFromStation = meters > 500
         } else {
             farFromStation = false
+            walkMeters = nil
         }
 
         // 지금 역의 한 정거장 앞부터 네 정거장 뒤까지만 본다. 엉뚱한 역으로 튀지 않게 하기 위해서다.
@@ -517,7 +530,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     var statusLabel: String {
         switch phase {
         case .waiting:
-            if farFromStation { return "역으로 가는 중" }
+            if walkMinutesLeft != nil { return "역으로 걸어가는 중" }
             return current?.kind == .transfer ? "환승 열차 기다리는 중" : "열차 기다리는 중"
         case .finished: return "도착"
         default: return "이번 역"
