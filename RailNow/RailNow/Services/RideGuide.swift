@@ -318,7 +318,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         lastSeen = seen
         if let best {
             let stops = max(best.d, 0)
-            let dest = Arrival(train: best.train, stops: stops, minutes: 0).destinationText
+            let dest = Arrival(train: best.train.train, stops: stops, minutes: 0).destinationText
             incoming = Incoming(destination: dest, stops: stops, minutes: Int((stops * hop).rounded()))
         } else {
             incoming = nil
