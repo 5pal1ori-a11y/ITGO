@@ -407,8 +407,7 @@ struct NetworkMapView: View {
             .buttonStyle(PressStyle(scale: 0.92))
             .accessibilityLabel("가는 길 알아보기")
         }
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.12), radius: 16, y: 5)
+        .glassSurface(22)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .overlay(alignment: .bottomTrailing) {
@@ -417,8 +416,7 @@ struct NetworkMapView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(Palette.accent)
                     .frame(width: 46, height: 46)
-                    .background(Palette.surface, in: Circle())
-                    .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+                    .glassSurface(23)
             }
             .buttonStyle(PressStyle(scale: 0.92))
             .padding(.trailing, 16)
@@ -467,7 +465,7 @@ struct StationSearchSheet: View {
             }
             .padding(.horizontal, 16)
             .frame(height: 50)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .cardSurface(16)
             .padding(.bottom, 10)
 
             ScrollView {
@@ -481,7 +479,7 @@ struct StationSearchSheet: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .cardSurface(18)
                 .padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.immediately)

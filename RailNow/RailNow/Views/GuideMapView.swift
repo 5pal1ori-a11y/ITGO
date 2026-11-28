@@ -143,7 +143,7 @@ struct GuidanceView: View {
                                 .foregroundStyle(.white)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Palette.night, in: Capsule())
+                                .background(Palette.navy, in: Capsule())
                         }
                         Image(systemName: "tram.fill")
                             .font(.system(size: pin.mine ? 13 : 10, weight: .bold))
@@ -266,7 +266,7 @@ struct GuidanceView: View {
                     .padding(.top, 8)
             }
             .padding(16)
-            .background(Palette.night.opacity(0.96), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Palette.navyGradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: .black.opacity(0.25), radius: 16, y: 6)
             .padding(.horizontal, 12)
             .padding(.top, 4)
@@ -334,7 +334,7 @@ struct GuidanceView: View {
             }
         }
         .padding(18)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .cardSurface(26)
         .shadow(color: .black.opacity(0.15), radius: 18, y: -2)
         .padding(.horizontal, 12)
         .padding(.bottom, 8)

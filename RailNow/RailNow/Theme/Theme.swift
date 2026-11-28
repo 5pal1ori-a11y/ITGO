@@ -54,6 +54,19 @@ enum Palette {
     static let brand = [Color(hex: "#0A3BE0"), Color(hex: "#0A6CF5"), Color(hex: "#2FA8FF")]
     static let live = Color(light: "#15A85A", dark: "#2EDB8A")
     static let night = Color(hex: "#15171B")   // 안내 카드처럼 늘 어두운 면
+
+    // 브랜드: 남색 머리 영역과 파랑→하늘 그라데이션
+    static let navy = Color(hex: "#0E1A3D")
+    static let navyDeep = Color(hex: "#091129")
+    static let navyRaised = Color(hex: "#1B2A5C")
+    static let brandStart = Color(hex: "#2F6BFF")
+    static let brandEnd = Color(hex: "#1FB6F0")
+    static var brandGradient: LinearGradient {
+        LinearGradient(colors: [brandStart, brandEnd], startPoint: .leading, endPoint: .trailing)
+    }
+    static var navyGradient: LinearGradient {
+        LinearGradient(colors: [navyRaised, navy, navyDeep], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
 }
 
 enum PreWeight: String {

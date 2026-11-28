@@ -176,7 +176,7 @@ private struct ArrivalColumn: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .cardSurface(20)
     }
 }
 
@@ -538,7 +538,7 @@ private struct TrainMarker: View {
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 4)
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .cardSurface(8)
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tint, lineWidth: 1.5))
         .fixedSize()
 

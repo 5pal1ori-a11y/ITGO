@@ -453,7 +453,7 @@ struct LinePickerSheet: View {
                             }
                             .padding(.horizontal, 14)
                             .frame(height: 60)
-                            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .cardSurface(18)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     .stroke(on ? Color(hex: line.color) : Color.clear, lineWidth: 2.5)

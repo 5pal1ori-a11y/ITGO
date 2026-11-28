@@ -1,5 +1,6 @@
 import ActivityKit
 import CoreLocation
+import CoreMotion
 import SwiftUI
 import UserNotifications
 
@@ -144,13 +145,46 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var currentLeg: RideLeg? { legs.indices.contains(legNumber) ? legs[legNumber] : nil }
 
+    /// 휴대폰 움직임 센서로 본 지금 상태. 지하에서 GPS가 끊겨도 쓸 수 있다.
+    enum Motion {
+        case unknown, still, walking, vehicle
+    }
+
+    @Published private(set) var motion: Motion = .unknown
+    private var motionSince = Date()
+    private let motionManager = CMMotionActivityManager()
+    private var backgroundSession: AnyObject?
+
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = 25
+        // 안내 중에는 내비게이션 수준으로 받는다(배터리를 더 쓰지만 역 판단이 정확해진다).
+        manager.desiredAccuracy = kCLLocationAccuracyBestForNavigation
+        manager.distanceFilter = 10
         manager.activityType = .otherNavigation
     }
+
+    /// 움직임 센서: 걷기·차량·멈춤을 받아 둔다. 권한이 없거나 기기가 지원하지 않으면 unknown으로 남는다.
+    private func startMotion() {
+        guard CMMotionActivityManager.isActivityAvailable() else { return }
+        motionManager.startActivityUpdates(to: .main) { [weak self] activity in
+            guard let self, let activity, activity.confidence != .low else { return }
+            let next: Motion
+            if activity.automotive { next = .vehicle }
+            else if activity.walking || activity.running { next = .walking }
+            else if activity.stationary { next = .still }
+            else { return }
+            Task { @MainActor in
+                if next != self.motion {
+                    self.motion = next
+                    self.motionSince = Date()
+                }
+            }
+        }
+    }
+
+    /// 같은 움직임 상태가 몇 초째인지
+    private var motionSeconds: TimeInterval { Date().timeIntervalSince(motionSince) }
 
     // MARK: 시작과 끝
 
@@ -214,6 +248,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
             manager.requestWhenInUseAuthorization()
             startLocation()
+            startMotion()
             startActivity()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -226,6 +261,9 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         timer?.invalidate()
         timer = nil
         manager.stopUpdatingLocation()
+        motionManager.stopActivityUpdates()
+        backgroundSession = nil
+        motion = .unknown
         if let activity {
             let last = activityState()
             Task { await activity.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .immediate) }
@@ -349,10 +387,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// GPS가 살아 있으면 역에서 400m 안이면서 실제로 움직이고 있을 때만 탔다고 본다.
     /// (역 근처 길 위에 서 있는데 열차가 떠났다고 탄 것으로 치면 안 된다)
     private func boardingPlausible() -> Bool {
+        // 움직임 센서가 걷는 중이거나 오래 멈춰 있다고 하면 아직 안 탔다.
+        if motion == .walking || (motion == .still && motionSeconds > 40) { return false }
         guard let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 45,
               let c = current?.coordinate else { return true }
         let meters = fix.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
-        return meters < 400 && fix.speed > 3
+        return meters < 400 && (fix.speed > 3 || motion == .vehicle)
     }
 
     private func board(_ train: SubwayTrain) {
@@ -401,6 +441,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func timeStep() {
         guard let leg = currentLeg else { return }
         if let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 90 { return }
+        // 움직임 센서가 오래 멈춰 있거나 걷는 중이라고 하면 시간이 흘러도 역을 넘기지 않는다.
+        if (motion == .still && motionSeconds > 60) || motion == .walking {
+            ridingSince = Date()
+            ridingFromMinute = stops[index].minute
+            return
+        }
         let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
         var byTime = index
         for stop in stops where stop.id > index && stop.id < leg.lastStop && stop.minute <= raw {
@@ -467,6 +513,11 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     // MARK: 위치
 
     private func handle(_ location: CLLocation) {
+        // 순간적으로 튀는 값(앞 위치에서 초속 60m 넘게 움직인 것처럼 보이는 값)은 버린다.
+        if let previous = lastFix {
+            let seconds = max(location.timestamp.timeIntervalSince(previous.timestamp), 1)
+            if location.distance(from: previous) / seconds > 60 && location.horizontalAccuracy > 30 { return }
+        }
         lastFix = location
         guard phase == .waiting || phase == .riding else { return }
         guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 200 else { return }
@@ -538,6 +589,8 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             manager.showsBackgroundLocationIndicator = true
             manager.pausesLocationUpdatesAutomatically = false
             manager.startUpdatingLocation()
+            // 화면을 꺼도 위치를 계속 받도록 백그라운드 세션을 잡아 둔다(iOS 17+).
+            if backgroundSession == nil { backgroundSession = CLBackgroundActivitySession() }
         case .denied, .restricted:
             locationDenied = true
         default:

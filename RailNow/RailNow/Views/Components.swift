@@ -141,7 +141,45 @@ struct Card<Content: View>: View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .cardSurface()
+    }
+}
+
+extension View {
+    /// 흰 카드: 얇은 테두리와 옅은 그림자
+    func cardSurface(_ radius: CGFloat = 22) -> some View {
+        background(Palette.surface, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.05), radius: 14, y: 6)
+    }
+
+    /// 지도 위에 뜨는 조작부: iOS 26은 유리 재질, 그 전에는 반투명 재질
+    @ViewBuilder
+    func glassSurface(_ radius: CGFloat = 20) -> some View {
+        if #available(iOS 26.0, *) {
+            glassEffect(.regular, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+        } else {
+            background(.regularMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).stroke(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.12), radius: 14, y: 5)
+        }
+    }
+}
+
+/// 남색 머리 영역. 위로는 상태 표시줄 뒤까지 칠하고 아래 모서리를 둥글린다.
+struct BrandHeader<Content: View>: View {
+    var bottomRadius: CGFloat = 28
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        content()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                Palette.navyGradient
+                    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: bottomRadius, bottomTrailingRadius: bottomRadius, style: .continuous))
+                    .ignoresSafeArea(edges: .top)
+            )
+            .environment(\.colorScheme, .dark)
     }
 }
 
@@ -202,7 +240,8 @@ struct PrimaryButton: View {
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
             .frame(height: 56)
-            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(Palette.brandGradient, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .shadow(color: Palette.brandStart.opacity(0.35), radius: 12, y: 6)
         }
         .buttonStyle(PressStyle())
     }
@@ -235,8 +274,8 @@ struct Chip: View {
     let title: String
     var dot: Color? = nil
     let selected: Bool
-    var selectedFill: Color = Palette.ink
-    var selectedText: Color = Palette.background
+    var selectedFill: Color = Palette.navy
+    var selectedText: Color = .white
     let action: () -> Void
 
     var body: some View {
@@ -253,6 +292,7 @@ struct Chip: View {
             .padding(.horizontal, 14)
             .frame(height: 36)
             .background(selected ? selectedFill : Palette.surface, in: Capsule())
+            .overlay(Capsule().stroke(selected ? Color.clear : Palette.hairline, lineWidth: 1))
         }
         .buttonStyle(PressStyle(scale: 0.95))
     }

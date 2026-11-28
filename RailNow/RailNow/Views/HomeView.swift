@@ -194,7 +194,7 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(height: 54)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .cardSurface(16)
             }
             .buttonStyle(PressStyle(scale: 0.98))
 
@@ -306,7 +306,7 @@ struct HomeView: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .cardSurface(20)
         }
         .buttonStyle(PressStyle(scale: 0.97))
     }
@@ -403,7 +403,7 @@ struct HomeView: View {
                     .buttonStyle(PressStyle(scale: 0.98))
                 }
             }
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .cardSurface(22)
         } else if location.denied {
             Text("위치를 허용하면 가까운 역이 보여요")
                 .font(.pre(13.5))
@@ -610,7 +610,7 @@ private struct GuideCard: View {
                         .monospacedDigit()
                 }
                 .padding(20)
-                .background(Palette.night, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .background(Palette.navyGradient, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             }
             .buttonStyle(PressStyle(scale: 0.98))
         }

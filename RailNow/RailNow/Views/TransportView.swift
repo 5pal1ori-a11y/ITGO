@@ -6,17 +6,19 @@ struct TransportView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                mode("길찾기", icon: "arrow.triangle.turn.up.right.diamond.fill", .routes)
-                mode("지하철", icon: "tram.fill", .subway)
-                mode("기차", icon: "train.side.front.car", .rail)
+            // 남색 머리: 길찾기 화면은 아래 입력칸까지 이어지고, 기차는 여기서 둥글게 끝난다.
+            BrandHeader(bottomRadius: store.transportMode == .rail ? 28 : 0) {
+                HStack(spacing: 4) {
+                    mode("길찾기", icon: "arrow.triangle.turn.up.right.diamond.fill", .routes)
+                    mode("지하철", icon: "tram.fill", .subway)
+                    mode("기차", icon: "train.side.front.car", .rail)
+                }
+                .padding(4)
+                .background(Color.white.opacity(0.1), in: Capsule())
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .padding(.bottom, store.transportMode == .rail ? 18 : 12)
             }
-            .padding(4)
-            .background(Palette.raised, in: Capsule())
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .padding(.bottom, 10)
-            .background(Palette.background)
 
             switch store.transportMode {
             case .routes: RoutesPane()
@@ -36,11 +38,10 @@ struct TransportView: View {
                 Image(systemName: icon).font(.system(size: 12, weight: .bold))
                 Text(title).font(.pre(14.5, on ? .bold : .semibold))
             }
-            .foregroundStyle(on ? Palette.ink : Palette.sub)
+            .foregroundStyle(on ? Palette.navy : Color.white.opacity(0.7))
             .frame(maxWidth: .infinity)
             .frame(height: 38)
-            .background(on ? Palette.surface : Color.clear, in: Capsule())
-            .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 4, y: 1)
+            .background(on ? Color.white : Color.clear, in: Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.96))
     }
@@ -75,22 +76,28 @@ struct RoutesPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지")
-                    .font(.pre(28, .bold))
-                    .foregroundStyle(Palette.ink)
-                    .padding(.top, 6)
-
-                fields
-                    .padding(.top, 18)
-
-                if to.isEmpty {
-                    suggestions
-                } else {
-                    results
+                BrandHeader {
+                    VStack(alignment: .leading, spacing: 16) {
+                        Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지")
+                            .font(.pre(28, .bold))
+                            .foregroundStyle(.white)
+                        fields
+                    }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 4)
+                    .padding(.bottom, 22)
                 }
+
+                VStack(alignment: .leading, spacing: 0) {
+                    if to.isEmpty {
+                        suggestions
+                    } else {
+                        results
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 40)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 40)
         }
         .background(Palette.background)
         .onAppear {
@@ -178,7 +185,8 @@ struct RoutesPane: View {
             }
             .padding(.trailing, 12)
         }
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Color.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(Color.white.opacity(0.12), lineWidth: 1))
     }
 
     private func fieldRow(dot: Color, label: String, value: String, isHere: Bool, empty: Bool = false, action: @escaping () -> Void) -> some View {
@@ -241,7 +249,7 @@ struct RoutesPane: View {
                     suggestionRow(icon: "star.fill", tint: Palette.star, title: "\(name)역") { to = name }
                 }
             }
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .cardSurface(20)
         } else {
             Card {
                 Text("홈에서 집·회사를 정해 두세요")
@@ -384,7 +392,7 @@ private struct RouteOptionCard: View {
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .frame(height: 46)
-                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        .background(Palette.brandGradient, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
                     .buttonStyle(PressStyle())
                 }

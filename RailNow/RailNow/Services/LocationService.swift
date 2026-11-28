@@ -31,8 +31,8 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         status = manager.authorizationStatus
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
-        manager.distanceFilter = 30
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+        manager.distanceFilter = 10
     }
 
     var denied: Bool { status == .denied || status == .restricted }
@@ -80,7 +80,7 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard let last = locations.last, last.horizontalAccuracy >= 0, last.horizontalAccuracy <= 300 else { return }
+        guard let last = locations.last, last.horizontalAccuracy >= 0, last.horizontalAccuracy <= 150 else { return }
         Task { @MainActor in self.location = last }
     }
 

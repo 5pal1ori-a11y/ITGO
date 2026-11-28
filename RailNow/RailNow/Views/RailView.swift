@@ -57,10 +57,12 @@ struct RailView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                ScreenHeader(title: "기차") {
+                HStack {
+                    Spacer()
                     SourcePill(source: store.railSource, liveLabel: "오늘 시간표")
                 }
-                .padding(.horizontal, -20)
+                .padding(.top, 14)
+                .padding(.bottom, 10)
 
                 map(active: active, routes: routes)
 
