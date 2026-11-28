@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// 색과 글꼴. 로고의 파랑을 강조색으로 쓰고, 그 밖의 채도 높은 색은 노선색과 열차 종류색뿐이다.
+// 색과 글꼴, 시간 계산.
 
 extension Color {
     init(hex: String) {
@@ -39,18 +39,21 @@ extension Color {
 }
 
 enum Palette {
-    // 밝은 화면은 흰 바탕에 파랑, 어두운 화면은 검정 바탕. 기기 설정을 따른다.
-    static let background = Color(light: "#F5F6F8", dark: "#0A0B0E")
-    static let surface = Color(light: "#FFFFFF", dark: "#15171C")
-    static let raised = Color(light: "#E9ECF1", dark: "#20232B")
-    static let hairline = Color(light: "#E1E5EB", dark: "#272B34")
-    static let ink = Color(light: "#111318", dark: "#F4F5F7")
-    static let sub = Color(light: "#6B7079", dark: "#8D929C")
-    static let faint = Color(light: "#A7ACB5", dark: "#555A66")
-    static let accent = Color(light: "#1A6DFF", dark: "#3D8BFF")
-    static let star = Color(light: "#F5A623", dark: "#FFC043")
+    // 밝은 화면: 옅은 회색 바탕 위에 흰 카드. 어두운 화면: 검정 바탕 위에 짙은 회색 카드.
+    // 채도 높은 색은 강조 파랑, 노선색, 열차 종류색뿐이다.
+    static let background = Color(light: "#F2F4F6", dark: "#0B0C0E")
+    static let surface = Color(light: "#FFFFFF", dark: "#18191C")
+    static let raised = Color(light: "#F2F4F6", dark: "#232529")
+    static let hairline = Color(light: "#EBEDF0", dark: "#2A2C31")
+    static let ink = Color(light: "#191F28", dark: "#F2F3F5")
+    static let sub = Color(light: "#6B7684", dark: "#9AA0A8")
+    static let faint = Color(light: "#B0B8C1", dark: "#5A5F68")
+    static let accent = Color(light: "#1A6DFF", dark: "#4D8EFF")
+    static let accentSoft = Color(light: "#E8F0FF", dark: "#1A2740")
+    static let star = Color(light: "#FFB020", dark: "#FFC043")
     static let brand = [Color(hex: "#0A3BE0"), Color(hex: "#0A6CF5"), Color(hex: "#2FA8FF")]
-    static let live = Color(light: "#12A150", dark: "#2EDB8A")
+    static let live = Color(light: "#15A85A", dark: "#2EDB8A")
+    static let night = Color(hex: "#15171B")   // 안내 카드처럼 늘 어두운 면
 }
 
 enum PreWeight: String {

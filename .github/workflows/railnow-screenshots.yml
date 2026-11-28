@@ -74,6 +74,8 @@ jobs:
               shoot 8-settings -screenshotTab settings
               shoot 9-guide -screenshotSheet guide
               shoot 10-guidebar -screenshotTab subway -screenshotLine 2 -screenshotSheet guidebar
+              shoot 11-guidewait -screenshotSheet guidewait
+              shoot 12-home-guide -screenshotSheet guidebar
             fi
           done
           ls -la shots

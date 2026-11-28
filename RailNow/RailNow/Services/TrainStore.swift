@@ -2,7 +2,7 @@ import Foundation
 import SwiftUI
 
 enum AppTab: Hashable {
-    case home, map, subway, rail, settings
+    case home, map, subway, rail
 }
 
 enum DataSource: Equatable {
@@ -13,7 +13,59 @@ enum DataSource: Equatable {
     var isLive: Bool { self == .live }
 }
 
-/// 인증키와 즐겨찾기. 키는 무료 공공데이터 키라 기기 설정에 그대로 저장한다.
+/// 어느 역으로 들어오는 열차 하나.
+struct Arrival: Identifiable {
+    let train: SubwayTrain
+    /// 역까지 남은 정거장 (0이면 역에 있음)
+    let stops: Double
+    let minutes: Int
+
+    var id: String { train.id }
+
+    var whenText: String {
+        if stops < 0.15 { return "도착" }
+        if minutes <= 1 { return "곧 도착" }
+        return "\(minutes)분"
+    }
+
+    var whereText: String {
+        if stops < 0.15 { return "지금 역에 있어요" }
+        if stops < 1 { return "전역 출발" }
+        return "\(Int((stops - 0.01).rounded(.up)))정거장 전"
+    }
+
+    var destinationText: String {
+        let d = SubwayLine.normalize(train.destination)
+        if d.isEmpty { return "" }
+        return d.hasSuffix("순환") ? d : "\(d)행"
+    }
+}
+
+/// 노선 위의 역 한 곳.
+struct StationSpot: Identifiable {
+    let line: SubwayLine
+    let segment: Int
+    let index: Int
+
+    var id: String { "\(line.id)|\(segment)|\(index)" }
+
+    var stations: [String] { line.segments[segment] }
+    var name: String { stations[index] }
+    private var loopMain: Bool { line.loop && segment == 0 }
+
+    /// 위쪽(역 목록 앞쪽)으로 가면 다음 역
+    var upNext: String? {
+        if index > 0 { return stations[index - 1] }
+        return loopMain ? stations.last : nil
+    }
+
+    var downNext: String? {
+        if index < stations.count - 1 { return stations[index + 1] }
+        return loopMain ? stations.first : nil
+    }
+}
+
+/// 인증키, 즐겨찾는 역, 최근 경로. 키는 무료 공공데이터 키라 기기 설정에 그대로 저장한다.
 final class AppSettings: ObservableObject {
     @Published var seoulKey: String {
         didSet { UserDefaults.standard.set(seoulKey, forKey: "seoulKey") }
@@ -21,15 +73,21 @@ final class AppSettings: ObservableObject {
     @Published var railKey: String {
         didSet { UserDefaults.standard.set(railKey, forKey: "railKey") }
     }
-    @Published var favorites: [String] {
-        didSet { UserDefaults.standard.set(favorites, forKey: "favoriteLines") }
+    /// "노선ID|역이름"
+    @Published var favoriteStations: [String] {
+        didSet { UserDefaults.standard.set(favoriteStations, forKey: "favoriteStations.v1") }
+    }
+    /// "출발>도착", 최근 것이 앞
+    @Published var recentRoutes: [String] {
+        didSet { UserDefaults.standard.set(recentRoutes, forKey: "recentRoutes.v1") }
     }
 
     init() {
         let defaults = UserDefaults.standard
         seoulKey = defaults.string(forKey: "seoulKey") ?? ""
         railKey = defaults.string(forKey: "railKey") ?? ""
-        favorites = defaults.stringArray(forKey: "favoriteLines") ?? ["2", "1", "shinbundang"]
+        favoriteStations = defaults.stringArray(forKey: "favoriteStations.v1") ?? ["2|강남", "1|서울", "shinbundang|판교"]
+        recentRoutes = defaults.stringArray(forKey: "recentRoutes.v1") ?? []
     }
 
     private func bundled(_ name: String) -> String {
@@ -48,12 +106,25 @@ final class AppSettings: ObservableObject {
         return typed.isEmpty ? bundled("DataGoKrKey") : typed
     }
 
-    func toggleFavorite(_ id: String) {
-        if let i = favorites.firstIndex(of: id) {
-            favorites.remove(at: i)
+    func isFavorite(lineID: String, name: String) -> Bool {
+        favoriteStations.contains("\(lineID)|\(name)")
+    }
+
+    func toggleStation(lineID: String, name: String) {
+        let key = "\(lineID)|\(name)"
+        if let i = favoriteStations.firstIndex(of: key) {
+            favoriteStations.remove(at: i)
         } else {
-            favorites.append(id)
+            favoriteStations.append(key)
         }
+    }
+
+    func remember(from: String, to: String) {
+        guard !from.isEmpty, !to.isEmpty, from != to else { return }
+        let key = "\(from)>\(to)"
+        var list = recentRoutes.filter { $0 != key }
+        list.insert(key, at: 0)
+        recentRoutes = Array(list.prefix(6))
     }
 }
 
@@ -64,6 +135,7 @@ final class TrainStore: ObservableObject {
     @Published var focusedRailID: String?
     /// 탑승 안내 화면을 띄울지
     @Published var showGuide = false
+    @Published var showSettings = false
 
     @Published private(set) var subway: [String: [SubwayTrain]] = [:]
     @Published private(set) var subwaySource: [String: DataSource] = [:]
@@ -76,18 +148,19 @@ final class TrainStore: ObservableObject {
     let catalog = SubwayCatalog.shared
     let settings: AppSettings
     private var railLoadedFor = ""
+    private var inFlight = Set<String>()
 
     init(settings: AppSettings) {
         self.settings = settings
         rail = RailCatalog.previewTrains(day: Date())
         #if DEBUG
-        // 시뮬레이터 스크린샷용 실행 인자: -screenshotTab subway|rail|settings -screenshotLine 1 -screenshotSheet rail
+        // 시뮬레이터 스크린샷용 실행 인자: -screenshotTab map|subway|rail|settings -screenshotLine 1 -screenshotSheet rail
         let args = UserDefaults.standard
         switch args.string(forKey: "screenshotTab") {
         case "subway": tab = .subway
         case "map": tab = .map
         case "rail": tab = .rail
-        case "settings": tab = .settings
+        case "settings": showSettings = true
         default: break
         }
         if let line = args.string(forKey: "screenshotLine") { selectedLineID = line }
@@ -98,7 +171,13 @@ final class TrainStore: ObservableObject {
         #endif
     }
 
-    func refreshSubway(_ line: SubwayLine) async {
+    /// 노선의 열차 위치를 새로 받는다. 여러 화면이 같은 노선을 부르므로 `minInterval` 안에 받은 적이 있으면 건너뛴다.
+    func refreshSubway(_ line: SubwayLine, minInterval: TimeInterval = 0) async {
+        if let last = subwayUpdated[line.id], Date().timeIntervalSince(last) < minInterval { return }
+        if inFlight.contains(line.id) { return }
+        inFlight.insert(line.id)
+        defer { inFlight.remove(line.id) }
+
         let key = settings.effectiveSeoulKey
         let now = Date()
         if let liveName = line.live, !key.isEmpty {
@@ -154,6 +233,34 @@ final class TrainStore: ObservableObject {
 
     func placed(_ line: SubwayLine) -> [PlacedTrain] {
         (subway[line.id] ?? []).compactMap { line.place($0) }
+    }
+
+    func line(_ id: String) -> SubwayLine? {
+        catalog.lines.first { $0.id == id }
+    }
+
+    func spot(lineID: String, name: String) -> StationSpot? {
+        guard let line = line(lineID) else { return nil }
+        for (si, stations) in line.segments.enumerated() {
+            if let i = stations.firstIndex(of: name) { return StationSpot(line: line, segment: si, index: i) }
+        }
+        return nil
+    }
+
+    /// 역으로 들어오는 열차를 가까운 순서로. `towardStart`는 역 목록 앞쪽으로 가는 방향.
+    func arrivals(at spot: StationSpot, towardStart: Bool, limit: Int = 3) -> [Arrival] {
+        let n = Double(spot.stations.count)
+        let loopMain = spot.line.loop && spot.segment == 0
+        let hop = RouteFinder.hopMinutes(spot.line.id)
+        var out: [Arrival] = []
+        for placed in placed(spot.line) where placed.segment == spot.segment && placed.towardStart == towardStart {
+            var d = towardStart ? placed.row - Double(spot.index) : Double(spot.index) - placed.row
+            if loopMain && d < -0.05 { d += n }
+            guard d >= -0.05 else { continue }
+            let stops = max(d, 0)
+            out.append(Arrival(train: placed.train, stops: stops, minutes: Int((stops * hop).rounded())))
+        }
+        return Array(out.sorted { $0.stops < $1.stops }.prefix(limit))
     }
 
     func openLine(_ id: String) {

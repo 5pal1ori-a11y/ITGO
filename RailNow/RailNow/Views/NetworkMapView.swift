@@ -136,7 +136,7 @@ struct NetworkMapView: View {
                     .presentationDragIndicator(.visible)
                 }
             case .route(let from, let to):
-                RouteSheet(from: from, to: to)
+                RouteSheet(from: from, to: to, askDestinationFirst: !from.isEmpty && to.isEmpty)
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
@@ -266,37 +266,37 @@ struct NetworkMapView: View {
     // MARK: 덧붙는 부품
 
     private var topBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Button {
                 sheet = .search
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(Palette.sub)
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(Palette.accent)
                     Text("역 이름 검색")
-                        .font(.pre(15, .medium))
+                        .font(.pre(16, .semibold))
                         .foregroundStyle(Palette.sub)
                     Spacer()
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 46)
-                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
+                .padding(.horizontal, 16)
+                .frame(height: 52)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .shadow(color: .black.opacity(0.10), radius: 14, y: 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle(scale: 0.98))
 
             Button {
                 sheet = .route(from: "", to: "")
             } label: {
                 Image(systemName: "arrow.triangle.turn.up.right.diamond.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 46, height: 46)
-                    .background(Palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .shadow(color: .black.opacity(0.14), radius: 10, y: 3)
+                    .frame(width: 52, height: 52)
+                    .background(Palette.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: Palette.accent.opacity(0.35), radius: 12, y: 4)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle(scale: 0.94))
             .accessibilityLabel("경로 찾기")
         }
         .padding(.horizontal, 16)
@@ -304,19 +304,23 @@ struct NetworkMapView: View {
     }
 
     private var legend: some View {
-        Text(liveKey ? "색 점은 실시간 열차 · 열어 본 노선만 표시" : "색 점은 미리보기 열차 · 실제 위치와 다름")
-            .font(.pre(11.5, .medium))
-            .foregroundStyle(Palette.sub)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(Palette.surface.opacity(0.94), in: Capsule())
-            .padding(.leading, 16)
-            .padding(.bottom, 40)
+        HStack(spacing: 6) {
+            if liveKey { LiveDot() } else { Circle().fill(Palette.faint).frame(width: 6, height: 6) }
+            Text(liveKey ? "실시간 열차 · 열어 본 노선만" : "미리보기 열차 · 실제와 달라요")
+        }
+        .font(.pre(12, .semibold))
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.regularMaterial, in: Capsule())
+        .padding(.leading, 16)
+        .padding(.bottom, 40)
     }
 }
 
 /// 역 이름으로 찾기.
 struct StationSearchSheet: View {
+    @Environment(\.dismiss) private var dismiss
     let onPick: (String) -> Void
     @State private var query = ""
     @FocusState private var focused: Bool
@@ -325,25 +329,21 @@ struct StationSearchSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("역 검색")
-                .font(.pre(22, .bold))
-                .foregroundStyle(Palette.ink)
-                .padding(.top, 26)
-                .padding(.bottom, 14)
+            SheetHeader(title: "역 검색") { dismiss() }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(Palette.sub)
                 TextField("역 이름", text: $query)
-                    .font(.pre(16))
+                    .font(.pre(16, .medium))
                     .foregroundStyle(Palette.ink)
                     .autocorrectionDisabled()
                     .focused($focused)
             }
-            .padding(.horizontal, 13)
-            .frame(height: 46)
-            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .padding(.bottom, 6)
+            .padding(.horizontal, 16)
+            .frame(height: 50)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.bottom, 10)
 
             ScrollView {
                 LazyVStack(spacing: 0) {
@@ -351,26 +351,17 @@ struct StationSearchSheet: View {
                         Button {
                             onPick(name)
                         } label: {
-                            HStack(spacing: 6) {
-                                Text(name)
-                                    .font(.pre(16, .medium))
-                                    .foregroundStyle(Palette.ink)
-                                Spacer()
-                                ForEach(finder.stationLines[name] ?? []) { line in
-                                    LineBadge(line: line, size: 21)
-                                }
-                            }
-                            .frame(height: 50)
-                            .contentShape(Rectangle())
+                            StationListRow(name: name)
                         }
                         .buttonStyle(.plain)
-                        Rectangle().fill(Palette.hairline).frame(height: 1)
                     }
                 }
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.bottom, 30)
             }
             .scrollDismissesKeyboard(.immediately)
         }
-        .padding(.horizontal, 22)
+        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.background.ignoresSafeArea())
         .onAppear { focused = true }

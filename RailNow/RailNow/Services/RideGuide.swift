@@ -24,9 +24,26 @@ struct RideStop: Identifiable {
     let minute: Double
 }
 
+/// 경로의 한 구간(한 노선을 타고 가는 부분)을 노선 자료 위에 놓은 것.
+struct RideLeg {
+    let line: SubwayLine
+    /// 구간 전체가 들어 있는 노선 자료 구간. 지선을 넘나들면 nil(열차 추적 불가)
+    let segment: Int?
+    let firstStop: Int
+    let lastStop: Int
+    /// 각 역의 노선 자료 상 순서
+    let segIndex: [Int]
+    let towardStart: Bool
+}
+
 /// "안내 시작" 이후의 진행 상태.
-/// 위치는 GPS로 확인하고, 지하라서 GPS가 안 잡히면 역 사이 평균 시간으로 추정한다.
-/// 위치는 기기 안에서 가장 가까운 역을 찾는 데만 쓰고 저장하거나 밖으로 보내지 않는다.
+///
+/// 탑승은 묻지 않고 스스로 알아챈다.
+/// 1) 타야 할 방향의 실시간 열차가 승강장에 섰다가 떠나면, 그 열차에 탔다고 보고 열차 번호를 따라간다.
+///    (GPS가 신선하고 역에서 멀리 있으면 아직 역에 오는 중이라 보고 탑승으로 치지 않는다)
+/// 2) GPS가 잡히면서 빠르게 다음 역 쪽으로 움직이면 탄 것으로 본다.
+/// 3) 따라가던 열차가 사라지면 역 사이 평균 시간으로 이어서 추정한다.
+/// 위치는 기기 안에서 가까운 역을 찾는 데만 쓰고 저장하거나 밖으로 보내지 않는다.
 @MainActor
 final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     enum Phase {
@@ -34,24 +51,45 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     enum Source {
-        case time, gps, manual
+        case train, gps, time, manual
+    }
+
+    struct Incoming: Equatable {
+        let destination: String
+        let stops: Double
+        let minutes: Int
     }
 
     @Published private(set) var stops: [RideStop] = []
+    @Published private(set) var legs: [RideLeg] = []
     @Published private(set) var index = 0
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var source: Source = .time
     @Published private(set) var locationDenied = false
+    /// 타고 있다고 판단한 열차 번호
+    @Published private(set) var trainNumber: String?
+    /// 기다리는 중일 때 가장 먼저 들어올 열차
+    @Published private(set) var incoming: Incoming?
+    /// GPS로 보니 아직 타는 역에서 멀다
+    @Published private(set) var farFromStation = false
+
+    weak var store: TrainStore?
 
     private let manager = CLLocationManager()
     private var timer: Timer?
-    private var confirmedAt = Date()
-    private var confirmedMinute = 0.0
+    private var lastFix: CLLocation?
+    private var lastSeen: [String: Double] = [:]
+    private var trainLostSince: Date?
+    private var ridingSince = Date()
+    private var ridingFromMinute = 0.0
+    private var lastFetch = Date.distantPast
+    private var quiet = false
     private var activity: Activity<RideActivityAttributes>?
 
     var isActive: Bool { phase != .idle }
     var current: RideStop? { stops.indices.contains(index) ? stops[index] : nil }
     var next: RideStop? { stops.indices.contains(index + 1) ? stops[index + 1] : nil }
+    var origin: String { stops.first?.name ?? "" }
     var destination: String { stops.last?.name ?? "" }
 
     /// 다음에 내리거나 갈아탈 역
@@ -61,17 +99,45 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     var stopsToTarget: Int { max((target?.id ?? index) - index, 0) }
 
-    var minutesLeft: Int {
-        guard let last = stops.last else { return 0 }
-        let now = phase == .riding ? confirmedMinute + Date().timeIntervalSince(confirmedAt) / 60 : confirmedMinute
-        return max(0, Int((last.minute - now).rounded(.up)))
+    private var elapsedMinute: Double {
+        guard phase == .riding else { return stops.indices.contains(index) ? stops[index].minute : 0 }
+        return ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
     }
+
+    var minutesLeft: Int {
+        guard let last = stops.last, phase != .finished else { return 0 }
+        let wait = phase == .waiting ? Double(incoming?.minutes ?? 0) : 0
+        return max(0, Int((last.minute - elapsedMinute + wait).rounded(.up)))
+    }
+
+    var arrivalTime: Date { Date().addingTimeInterval(Double(minutesLeft) * 60) }
+
+    var progress: Double {
+        guard let total = stops.last?.minute, total > 0 else { return 0 }
+        if phase == .finished { return 1 }
+        return min(max(elapsedMinute / total, 0), 1)
+    }
+
+    /// 기다리는 중이면 이 역에서 출발하는 구간, 타고 있으면 지금 지나는 구간
+    private var legNumber: Int {
+        for (k, leg) in legs.enumerated() {
+            if phase == .waiting {
+                if leg.firstStop == index { return k }
+            } else if index >= leg.firstStop && index < leg.lastStop {
+                return k
+            }
+        }
+        return max(legs.count - 1, 0)
+    }
+
+    var currentLeg: RideLeg? { legs.indices.contains(legNumber) ? legs[legNumber] : nil }
 
     override init() {
         super.init()
         manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-        manager.distanceFilter = 30
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.distanceFilter = 25
+        manager.activityType = .otherNavigation
     }
 
     // MARK: 시작과 끝
@@ -80,10 +146,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     func start(_ plan: RoutePlan, quiet: Bool = false) {
         stop()
         var list: [RideStop] = []
+        var legList: [RideLeg] = []
         var minute = 0.0
         for (li, leg) in plan.legs.enumerated() {
             let hop = RouteFinder.hopMinutes(leg.line.id)
             let lastLeg = li == plan.legs.count - 1
+            let first = max(list.count - 1, 0)
             for (si, name) in leg.stations.enumerated() {
                 if si == 0 {
                     if li > 0 { continue }   // 환승역은 앞 구간의 마지막 역으로 이미 넣었다
@@ -109,24 +177,35 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
                 ))
                 if kind == .transfer { minute += RouteFinder.transferMinutes }
             }
+            let spot = RideGuide.locate(leg)
+            legList.append(RideLeg(
+                line: leg.line, segment: spot?.segment, firstStop: first,
+                lastStop: list.count - 1, segIndex: spot?.indices ?? [], towardStart: spot?.towardStart ?? false
+            ))
         }
         guard list.count >= 2 else { return }
 
         stops = list
+        legs = legList
         index = 0
         phase = .waiting
         source = .time
-        confirmedAt = Date()
-        confirmedMinute = 0
+        trainNumber = nil
+        incoming = nil
+        lastSeen = [:]
+        lastFetch = .distantPast
+        self.quiet = quiet
 
-        if quiet { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-        manager.requestWhenInUseAuthorization()
-        startLocation()
-        startActivity()
+        if !quiet {
+            UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+            manager.requestWhenInUseAuthorization()
+            startLocation()
+            startActivity()
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
+        tick()
     }
 
     func stop() {
@@ -139,51 +218,246 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         activity = nil
         stops = []
+        legs = []
         index = 0
         phase = .idle
+        trainNumber = nil
+        incoming = nil
     }
 
-    /// 열차에 탔을 때 누른다. 이때부터 시간 추정이 흐른다.
-    func boarded() {
-        guard phase == .waiting else { return }
-        phase = .riding
-        confirmedAt = Date()
-        confirmedMinute = stops[index].minute
-        pushActivity()
-    }
-
-    /// 목록에서 "지금 여기"를 직접 고른다.
+    /// 자동 판단이 틀렸을 때 목록에서 "지금 여기"를 직접 고른다.
     func setCurrent(_ id: Int) {
         guard stops.indices.contains(id), phase != .finished else { return }
         source = .manual
+        trainNumber = nil
+        let stop = stops[id]
+        if stop.kind == .board || stop.kind == .transfer {
+            index = id
+            phase = .waiting
+            lastSeen = [:]
+            pushActivity()
+            return
+        }
         move(to: id, confirmed: true)
     }
 
-    // MARK: 위치 판단
+    /// 노선 자료에서 구간 역들이 모두 들어 있는 구간과 진행 방향을 찾는다.
+    private static func locate(_ leg: RouteLeg) -> (segment: Int, indices: [Int], towardStart: Bool)? {
+        for (si, names) in leg.line.segments.enumerated() {
+            var indices: [Int] = []
+            for name in leg.stations {
+                guard let i = names.firstIndex(of: name) else { break }
+                indices.append(i)
+            }
+            guard indices.count == leg.stations.count, indices.count >= 2 else { continue }
+            let n = names.count
+            let forward: Bool
+            if leg.line.loop && si == 0 {
+                forward = (indices[1] - indices[0] + n) % n == 1
+            } else {
+                forward = indices[1] > indices[0]
+            }
+            return (si, indices, !forward)
+        }
+        return nil
+    }
+
+    // MARK: 주기 판단
 
     private func tick() {
-        guard phase == .riding, let last = stops.last else { return }
-        let estimate = confirmedMinute + Date().timeIntervalSince(confirmedAt) / 60
-        // 환승역에서는 갈아타는 시간이 지나야 다음 역으로 넘어간다.
+        guard phase == .waiting || phase == .riding else { return }
+        if let leg = currentLeg, let store, Date().timeIntervalSince(lastFetch) >= 20 {
+            lastFetch = Date()
+            Task {
+                await store.refreshSubway(leg.line, minInterval: 15)
+                self.follow()
+            }
+        }
+        follow()
+        if phase == .riding && trainNumber == nil { timeStep() }
+        objectWillChange.send()   // 남은 시간 갱신
+    }
+
+    /// 열차가 이 구간에서 역 `i`까지 얼마나 남았는지(정거장). 음수면 이미 지났다.
+    private func distance(_ p: PlacedTrain, to i: Int, leg: RideLeg) -> Double {
+        var d = leg.towardStart ? p.row - Double(i) : Double(i) - p.row
+        if leg.line.loop && leg.segment == 0 {
+            let n = Double(leg.line.segments[0].count)
+            if d < -n / 2 { d += n } else if d > n / 2 { d -= n }
+        }
+        return d
+    }
+
+    private func follow() {
+        guard let leg = currentLeg, let store, let seg = leg.segment, let i0 = leg.segIndex.first else {
+            incoming = nil
+            return
+        }
+        let trains = store.placed(leg.line).filter { $0.segment == seg && $0.towardStart == leg.towardStart }
+        if phase == .waiting {
+            watchPlatform(leg: leg, trains: trains, boardIndex: i0)
+        } else if phase == .riding {
+            trackTrain(leg: leg, trains: trains)
+        }
+    }
+
+    /// 기다리는 동안: 들어오는 열차를 보여 주고, 승강장에 섰던 열차가 떠나면 탑승으로 본다.
+    private func watchPlatform(leg: RideLeg, trains: [PlacedTrain], boardIndex i0: Int) {
+        let hop = RouteFinder.hopMinutes(leg.line.id)
+        var best: (train: PlacedTrain, d: Double)?
+        var departed: PlacedTrain?
+        var seen: [String: Double] = [:]
+        for p in trains {
+            let d = distance(p, to: i0, leg: leg)
+            seen[p.id] = d
+            if d >= -0.05 && d < (best?.d ?? .infinity) { best = (p, d) }
+            if let before = lastSeen[p.id], before >= -0.1, before <= 0.65, d <= -0.25, d >= -1.5 {
+                departed = p
+            }
+        }
+        lastSeen = seen
+        if let best {
+            let stops = max(best.d, 0)
+            let dest = Arrival(train: best.train, stops: stops, minutes: 0).destinationText
+            incoming = Incoming(destination: dest, stops: stops, minutes: Int((stops * hop).rounded()))
+        } else {
+            incoming = nil
+        }
+        if let departed, userMayBeAtStation() {
+            board(departed.train)
+        }
+    }
+
+    /// GPS가 없거나 오래됐으면(지하) 역에 있다고 본다. 신선한 위치가 역에서 400m 넘게 떨어져 있으면 아직 오는 중이다.
+    private func userMayBeAtStation() -> Bool {
+        guard let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 120,
+              let c = current?.coordinate else { return true }
+        return fix.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 400
+    }
+
+    private func board(_ train: SubwayTrain) {
+        trainNumber = train.id
+        phase = .riding
+        source = .train
+        trainLostSince = nil
+        ridingSince = Date()
+        ridingFromMinute = stops[index].minute
+        incoming = nil
+        lastSeen = [:]
+        pushActivity()
+    }
+
+    /// 타고 있는 동안: 탄 열차의 위치로 지금 역을 정한다.
+    private func trackTrain(leg: RideLeg, trains: [PlacedTrain]) {
+        guard let number = trainNumber else { return }
+        guard let p = trains.first(where: { $0.id == number }) else {
+            let since = trainLostSince ?? Date()
+            trainLostSince = since
+            if Date().timeIntervalSince(since) > 90 {
+                // 열차 정보가 끊겼다: 지금 역부터 시간으로 이어 간다.
+                trainNumber = nil
+                source = .time
+                ridingSince = Date()
+                ridingFromMinute = stops[index].minute
+            }
+            return
+        }
+        trainLostSince = nil
+        var at = leg.firstStop
+        for (k, si) in leg.segIndex.enumerated() where distance(p, to: si, leg: leg) <= 0.05 {
+            at = leg.firstStop + k
+        }
+        at = min(at, leg.lastStop)
+        if at > index {
+            source = .train
+            move(to: at, confirmed: true)
+        }
+    }
+
+    /// 열차를 따라가지 못할 때: 역 사이 평균 시간으로 앞으로 나아간다. 환승역은 넘지 않는다.
+    private func timeStep() {
+        guard let leg = currentLeg else { return }
+        let estimate = elapsedMinute
         var byTime = index
-        for stop in stops where stop.id > index && stop.minute <= min(estimate, last.minute) {
+        for stop in stops where stop.id > index && stop.id <= leg.lastStop && stop.minute <= estimate {
             byTime = stop.id
         }
         if byTime > index {
             source = .time
             move(to: byTime, confirmed: false)
         }
-        objectWillChange.send()   // 남은 시간 갱신
     }
 
+    private func move(to id: Int, confirmed: Bool) {
+        let previous = index
+        index = id
+        if confirmed {
+            ridingSince = Date()
+            ridingFromMinute = stops[id].minute
+        }
+        let stop = stops[id]
+        switch stop.kind {
+        case .arrive:
+            phase = .finished
+            timer?.invalidate()
+            timer = nil
+            manager.stopUpdatingLocation()
+            notify(title: "\(stop.name) 도착", body: "목적지에 도착했어요. 안내를 마칠게요.")
+            pushActivity()
+            if let activity {
+                let last = activityState()
+                Task { await activity.end(ActivityContent(state: last, staleDate: nil), dismissalPolicy: .after(Date().addingTimeInterval(300))) }
+            }
+            self.activity = nil
+            return
+        case .transfer:
+            // 갈아타는 역: 다음 노선 승강장에서 다시 열차를 기다린다.
+            phase = .waiting
+            trainNumber = nil
+            lastSeen = [:]
+            incoming = nil
+            lastFetch = .distantPast
+            if let nextLine = stop.nextLine {
+                notify(title: "\(stop.name) · 환승", body: "내려서 \(nextLine.name)으로 갈아타세요.")
+            }
+        default:
+            if phase == .waiting { phase = .riding }
+            if id > previous, let upcoming = next, upcoming.kind == .transfer || upcoming.kind == .arrive {
+                let word = upcoming.kind == .arrive ? "도착역" : "환승역"
+                notify(title: "다음 역은 \(upcoming.name)", body: "\(word)이에요. 내릴 준비를 하세요.")
+            }
+        }
+        pushActivity()
+    }
+
+    private func notify(title: String, body: String) {
+        guard !quiet else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    // MARK: 위치
+
     private func handle(_ location: CLLocation) {
+        lastFix = location
         guard phase == .waiting || phase == .riding else { return }
-        guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 250 else { return }
+        guard location.horizontalAccuracy >= 0, location.horizontalAccuracy <= 200 else { return }
+
+        if phase == .waiting, let c = current?.coordinate {
+            farFromStation = location.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) > 500
+        } else {
+            farFromStation = false
+        }
+
         // 지금 역의 한 정거장 앞부터 네 정거장 뒤까지만 본다. 엉뚱한 역으로 튀지 않게 하기 위해서다.
         let low = max(0, index - 1)
         let high = min(stops.count - 1, index + 4)
         var best: Int?
-        var bestDistance = 450.0
+        var bestDistance = 350.0
         for i in low...high {
             guard let c = stops[i].coordinate else { continue }
             let d = location.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
@@ -193,55 +467,22 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             }
         }
         guard let found = best else { return }
-        if found == index {
-            if phase == .riding {
-                source = .gps
-                confirmedAt = Date()
-                confirmedMinute = stops[index].minute
-            }
-            return
-        }
-        source = .gps
-        if phase == .waiting { phase = .riding }
-        move(to: found, confirmed: true)
-    }
 
-    private func move(to id: Int, confirmed: Bool) {
-        let previous = index
-        index = id
-        if phase == .waiting && id > 0 { phase = .riding }
-        if confirmed {
-            confirmedAt = Date()
-            confirmedMinute = stops[id].minute
+        if found > index {
+            // 기다리던 중에는 걷는 속도로 다음 역 근처를 지나가는 것만으로는 탑승으로 치지 않는다.
+            if phase == .waiting && location.speed < 7 && found < index + 2 { return }
+            if phase == .waiting { phase = .riding }
+            source = .gps
+            move(to: found, confirmed: true)
+        } else if found == index, phase == .riding, source == .train, let leg = currentLeg,
+                  index == leg.firstStop, bestDistance < 150, Date().timeIntervalSince(ridingSince) > 150 {
+            // 탄 줄 알았던 열차는 떠났는데 아직 이 역에 있다: 못 탄 것으로 보고 다시 기다린다.
+            phase = .waiting
+            trainNumber = nil
+            lastSeen = [:]
+            pushActivity()
         }
-        let stop = stops[id]
-        if stop.kind == .arrive {
-            phase = .finished
-            timer?.invalidate()
-            timer = nil
-            manager.stopUpdatingLocation()
-            notify(title: "\(stop.name) 도착", body: "목적지에 도착했어요.")
-        } else if id > previous {
-            if stop.kind == .transfer, let nextLine = stop.nextLine {
-                notify(title: "\(stop.name) · 환승역이에요", body: "내려서 \(nextLine.name)으로 갈아타세요.")
-            } else if let upcoming = next, upcoming.kind == .transfer || upcoming.kind == .arrive {
-                let word = upcoming.kind == .arrive ? "도착역" : "환승역"
-                notify(title: "다음 역은 \(upcoming.name)", body: "\(word)이에요. 내릴 준비를 하세요.")
-            }
-        }
-        pushActivity()
     }
-
-    private func notify(title: String, body: String) {
-        let content = UNMutableNotificationContent()
-        content.title = title
-        content.body = body
-        content.sound = .default
-        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(request)
-    }
-
-    // MARK: 위치 권한
 
     private func startLocation() {
         switch manager.authorizationStatus {
@@ -260,7 +501,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
-            if self.isActive && self.phase != .finished { self.startLocation() }
+            if self.isActive && self.phase != .finished && !self.quiet { self.startLocation() }
         }
     }
 
@@ -273,20 +514,25 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // MARK: 잠금화면·다이내믹 아일랜드
 
+    var statusLabel: String {
+        switch phase {
+        case .waiting:
+            if farFromStation { return "역으로 가는 중" }
+            return current?.kind == .transfer ? "환승 열차 기다리는 중" : "열차 기다리는 중"
+        case .finished: return "도착"
+        default: return "이번 역"
+        }
+    }
+
     private func activityState() -> RideActivityAttributes.ContentState {
         let stop = current
         let goal = target
-        let label: String
-        switch phase {
-        case .waiting: label = "출발역"
-        case .finished: label = "도착"
-        default: label = "이번 역"
-        }
+        let line = phase == .waiting ? (currentLeg?.line ?? stop?.line) : stop?.line
         return RideActivityAttributes.ContentState(
-            label: label,
+            label: statusLabel,
             station: stop?.name ?? "",
-            lineShort: stop?.line.short ?? "",
-            colorHex: stop?.line.color ?? "#1A6DFF",
+            lineShort: line?.short ?? "",
+            colorHex: line?.color ?? "#1A6DFF",
             remaining: stopsToTarget,
             target: goal?.name ?? "",
             action: goal?.kind == .transfer ? "환승" : "도착"

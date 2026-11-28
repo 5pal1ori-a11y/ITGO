@@ -1,5 +1,20 @@
 import SwiftUI
 
+// 화면들이 함께 쓰는 부품. 크기와 간격은 여기서 정한 값을 따른다.
+// 제목 30·24·20, 본문 16·15, 보조 13·12 / 카드 모서리 22, 버튼 16 / 화면 좌우 여백 20
+
+/// 누르면 살짝 줄어드는 버튼 모양.
+struct PressStyle: ButtonStyle {
+    var scale: CGFloat = 0.97
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+    }
+}
+
 /// 노선 번호 배지. 숫자 노선은 원, 이름 노선은 둥근 사각형.
 struct LineBadge: View {
     let line: SubwayLine
@@ -11,6 +26,7 @@ struct LineBadge: View {
             .font(.pre(single ? size * 0.54 : size * 0.42, .bold))
             .foregroundStyle(Color.onColor(hex: line.color))
             .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, single ? 0 : size * 0.26)
             .frame(minWidth: size, minHeight: size)
             .frame(height: size)
@@ -24,12 +40,34 @@ struct KindBadge: View {
 
     var body: some View {
         Text(text ?? kind.rawValue)
-            .font(.pre(11.5, .bold))
+            .font(.pre(12, .bold))
             .foregroundStyle(.white)
             .lineLimit(1)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3.5)
-            .background(kind.color, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(kind.color, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+}
+
+/// 깜박이는 점. 실시간 데이터에만 쓴다.
+struct LiveDot: View {
+    var color: Color = Palette.live
+    @State private var pulse = false
+
+    var body: some View {
+        Circle()
+            .fill(color)
+            .frame(width: 7, height: 7)
+            .background(
+                Circle()
+                    .fill(color.opacity(0.35))
+                    .frame(width: 16, height: 16)
+                    .scaleEffect(pulse ? 1 : 0.4)
+                    .opacity(pulse ? 0 : 1)
+            )
+            .onAppear {
+                withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
+            }
     }
 }
 
@@ -38,69 +76,76 @@ struct SourcePill: View {
     let source: DataSource
     var liveLabel = "실시간"
 
-    private var label: String {
-        switch source {
-        case .live: return liveLabel
-        case .preview: return "미리보기"
-        case .failed: return "연결 실패 · 미리보기"
-        }
-    }
-
-    private var tint: Color {
-        switch source {
-        case .live: return Palette.live
-        case .preview: return Palette.sub
-        case .failed: return Palette.star
-        }
-    }
-
     var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(tint).frame(width: 6, height: 6)
-            Text(label)
-                .font(.pre(12, .semibold))
-                .foregroundStyle(tint)
+        HStack(spacing: 6) {
+            switch source {
+            case .live:
+                LiveDot()
+                Text(liveLabel).foregroundStyle(Palette.live)
+            case .preview:
+                Circle().fill(Palette.faint).frame(width: 6, height: 6)
+                Text("미리보기").foregroundStyle(Palette.sub)
+            case .failed:
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(Palette.star)
+                Text("연결 실패").foregroundStyle(Palette.sub)
+            }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(tint.opacity(0.12), in: Capsule())
+        .font(.pre(12.5, .semibold))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Palette.surface, in: Capsule())
     }
 }
 
-/// 구역 이름. 작고 흐리게 써서 내용의 숫자와 노선색이 먼저 보이게 한다.
+/// 구역 제목. 오른쪽에 보조 글이나 버튼을 둘 수 있다.
 struct SectionTitle: View {
     let title: String
     var trailing: String? = nil
+    var action: (() -> Void)? = nil
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.pre(13.5, .semibold))
-                .foregroundStyle(Palette.sub)
+                .font(.pre(20, .bold))
+                .foregroundStyle(Palette.ink)
             Spacer()
             if let trailing {
-                Text(trailing)
-                    .font(.pre(13.5, .semibold))
-                    .foregroundStyle(Palette.ink)
-                    .monospacedDigit()
+                if let action {
+                    Button(action: action) {
+                        HStack(spacing: 2) {
+                            Text(trailing)
+                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                        }
+                        .font(.pre(14, .semibold))
+                        .foregroundStyle(Palette.sub)
+                    }
+                    .buttonStyle(PressStyle())
+                } else {
+                    Text(trailing)
+                        .font(.pre(14, .semibold))
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
+                }
             }
         }
     }
 }
 
 struct Card<Content: View>: View {
-    var padding: CGFloat = 16
+    var padding: CGFloat = 20
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         content()
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 
-/// 화면 맨 위 제목 줄.
+/// 화면 맨 위 큰 제목 줄.
 struct ScreenHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: () -> Trailing
@@ -114,8 +159,8 @@ struct ScreenHeader<Trailing: View>: View {
             trailing()
         }
         .padding(.horizontal, 20)
-        .padding(.top, 10)
-        .padding(.bottom, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 16)
     }
 }
 
@@ -123,6 +168,7 @@ struct ScreenHeader<Trailing: View>: View {
 struct CircleButton: View {
     let icon: String
     var tint: Color = Palette.ink
+    var fill: Color = Palette.surface
     let label: String
     let action: () -> Void
 
@@ -131,11 +177,103 @@ struct CircleButton: View {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 40, height: 40)
-                .background(Palette.raised, in: Circle())
+                .frame(width: 42, height: 42)
+                .background(fill, in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel(label)
+    }
+}
+
+/// 화면에서 가장 중요한 동작 하나에만 쓰는 파란 버튼.
+struct PrimaryButton: View {
+    let title: String
+    var icon: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon {
+                    Image(systemName: icon).font(.system(size: 16, weight: .bold))
+                }
+                Text(title).font(.pre(17, .bold))
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(Palette.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+struct SecondaryButton: View {
+    let title: String
+    var icon: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if let icon {
+                    Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                }
+                Text(title).font(.pre(16, .semibold))
+            }
+            .foregroundStyle(Palette.ink)
+            .frame(maxWidth: .infinity)
+            .frame(height: 56)
+            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+        .buttonStyle(PressStyle())
+    }
+}
+
+/// 고르는 칩. 고르면 진하게 칠한다.
+struct Chip: View {
+    let title: String
+    var dot: Color? = nil
+    let selected: Bool
+    var selectedFill: Color = Palette.ink
+    var selectedText: Color = Palette.background
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let dot {
+                    Circle().fill(dot).frame(width: 7, height: 7)
+                }
+                Text(title)
+                    .font(.pre(14, selected ? .bold : .semibold))
+                    .foregroundStyle(selected ? selectedText : Palette.sub)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(selected ? selectedFill : Palette.surface, in: Capsule())
+        }
+        .buttonStyle(PressStyle(scale: 0.95))
+    }
+}
+
+struct ProgressBar: View {
+    let value: Double
+    let tint: Color
+    var track: Color = Palette.raised
+    var height: CGFloat = 6
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(track)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(height, geo.size.width * min(max(value, 0), 1)))
+            }
+        }
+        .frame(height: height)
     }
 }
 
@@ -146,14 +284,34 @@ struct DetailRow: View {
     var body: some View {
         HStack {
             Text(label)
-                .font(.pre(14))
+                .font(.pre(15, .medium))
                 .foregroundStyle(Palette.sub)
             Spacer()
             Text(value)
-                .font(.pre(14, .semibold))
+                .font(.pre(15, .semibold))
                 .foregroundStyle(Palette.ink)
                 .monospacedDigit()
         }
-        .padding(.vertical, 11)
+        .padding(.vertical, 13)
+    }
+}
+
+/// 시트 맨 위 제목과 닫기 버튼.
+struct SheetHeader: View {
+    let title: String
+    var close: (() -> Void)? = nil
+
+    var body: some View {
+        HStack {
+            Text(title)
+                .font(.pre(24, .bold))
+                .foregroundStyle(Palette.ink)
+            Spacer()
+            if let close {
+                CircleButton(icon: "xmark", tint: Palette.sub, fill: Palette.raised, label: "닫기", action: close)
+            }
+        }
+        .padding(.top, 24)
+        .padding(.bottom, 16)
     }
 }

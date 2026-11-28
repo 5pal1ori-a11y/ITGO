@@ -9,9 +9,12 @@ struct RailNowApp: App {
     @MainActor
     init() {
         let settings = AppSettings()
+        let store = TrainStore(settings: settings)
+        let guide = RideGuide()
+        guide.store = store
         _settings = StateObject(wrappedValue: settings)
-        _store = StateObject(wrappedValue: TrainStore(settings: settings))
-        _guide = StateObject(wrappedValue: RideGuide())
+        _store = StateObject(wrappedValue: store)
+        _guide = StateObject(wrappedValue: guide)
     }
 
     var body: some Scene {
@@ -32,8 +35,7 @@ struct RootView: View {
     var body: some View {
         TabView(selection: $store.tab) {
             HomeView()
-                .guidanceBar()
-                .tabItem { Label("홈", systemImage: "square.grid.2x2.fill") }
+                .tabItem { Label("홈", systemImage: "house.fill") }
                 .tag(AppTab.home)
             NetworkMapView()
                 .guidanceBar()
@@ -47,26 +49,25 @@ struct RootView: View {
                 .guidanceBar()
                 .tabItem { Label("기차", systemImage: "train.side.front.car") }
                 .tag(AppTab.rail)
-            SettingsView()
-                .guidanceBar()
-                .tabItem { Label("설정", systemImage: "gearshape.fill") }
-                .tag(AppTab.settings)
         }
         .sheet(isPresented: $store.showGuide) {
             GuidanceView()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: $store.showSettings) {
+            SettingsView()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         #if DEBUG
         .onAppear {
-            // 시뮬레이터 스크린샷용: -screenshotSheet guide | guidebar
-            let mode = UserDefaults.standard.string(forKey: "screenshotSheet")
-            if mode == "guide" || mode == "guidebar", let plan = RouteFinder.shared.plan(from: "서울", to: "판교") {
-                guide.start(plan, quiet: true)
-                guide.boarded()
-                guide.setCurrent(5)
-                store.showGuide = mode == "guide"
-            }
+            // 시뮬레이터 스크린샷용: -screenshotSheet guide | guidewait | guidebar
+            let mode = UserDefaults.standard.string(forKey: "screenshotSheet") ?? ""
+            guard mode.hasPrefix("guide"), let plan = RouteFinder.shared.plan(from: "서울", to: "판교") else { return }
+            guide.start(plan, quiet: true)
+            if mode != "guidewait" { guide.setCurrent(5) }
+            store.showGuide = mode != "guidebar"
         }
         #endif
     }
