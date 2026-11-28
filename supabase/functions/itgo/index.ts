@@ -4,6 +4,8 @@
 //       서울 열린데이터광장 실시간 열차 위치. 같은 노선은 15초 동안 캐시를 돌려준다.
 //   GET /itgo/tago?op=GetStrtpntAlocFndTrainInfo&depPlaceId=..&arrPlaceId=..&depPlandTime=20261128
 //       국토교통부 TAGO 열차정보(2026년 3월 바뀐 주소 1613000/TrainInfo). 시간표는 6시간, 도시·역 목록은 7일 캐시.
+//   GET /itgo/exit?station=강남
+//       국가철도공단 빠른하차 정보(B553766/inout/getFstExit). 잘 바뀌지 않아 7일 캐시. 필요한 칸만 추려 돌려준다.
 //   GET /itgo/health
 //
 // 필요한 시크릿: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (GitHub Actions가 넣는다)
@@ -23,6 +25,7 @@ const TAGO_OPS: Record<string, { params: string[]; ttl: number }> = {
 };
 
 const SUBWAY_TTL = 15;
+const EXIT_TTL = 7 * 24 * 3600;
 const MAX_ENTRIES = 600;
 
 type Entry = { at: number; status: number; body: string; ttl: number };
@@ -108,6 +111,61 @@ async function loadTago(op: string, params: URLSearchParams): Promise<Entry> {
   return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "TAGO", message: reason, detail }) };
 }
 
+/** 응답 어디에 있든 빠른하차 항목(qckgffVhclDoorNo가 있는 객체)을 모은다. */
+function exitItems(node: unknown, out: Record<string, unknown>[] = []): Record<string, unknown>[] {
+  if (Array.isArray(node)) node.forEach((n) => exitItems(n, out));
+  else if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if ("qckgffVhclDoorNo" in o) out.push(o);
+    else Object.values(o).forEach((v) => exitItems(v, out));
+  }
+  return out;
+}
+
+const str = (v: unknown) => (v == null ? "" : String(v)).trim();
+
+async function loadExitOnce(key: string, name: string): Promise<{ ok: boolean; items: Record<string, string>[]; raw: string; status: number }> {
+  const url = `https://apis.data.go.kr/B553766/inout/getFstExit?serviceKey=${key}&pageNo=1&numOfRows=1000&dataType=JSON&stnNm=${encodeURIComponent(name)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  const raw = await res.text();
+  let root: unknown;
+  try {
+    root = JSON.parse(raw);
+  } catch (_) {
+    return { ok: false, items: [], raw, status: res.status };
+  }
+  const items = exitItems(root).map((r) => ({
+    line: str(r.lineNm),
+    station: str(r.stnNm),
+    dir: str(r.upbdnbSe),
+    toward: str(r.drtnInfo),
+    door: str(r.qckgffVhclDoorNo),
+    facility: str(r.plfmCmgFac),
+    place: str(r.facPstnNm),
+    floor: str(r.fwkPstnNm),
+  })).filter((r) => r.door);
+  return { ok: res.status === 200, items, raw, status: res.status };
+}
+
+async function loadExit(station: string): Promise<Entry> {
+  let key = Deno.env.get("DATA_GO_KR_KEY") ?? "";
+  if (!key) return { at: Date.now(), status: 503, ttl: 0, body: JSON.stringify({ code: "NO_KEY", message: "서버에 공공데이터포털 인증키가 없어요" }) };
+  if (!key.includes("%")) key = encodeURIComponent(key);
+  // 역 이름이 "강남" 또는 "강남역"으로 들어 있을 수 있어 둘 다 해 본다.
+  let result = await loadExitOnce(key, station);
+  if (result.ok && result.items.length === 0 && !station.endsWith("역")) {
+    const again = await loadExitOnce(key, `${station}역`);
+    if (again.ok) result = again;
+  }
+  if (result.ok) {
+    return { at: Date.now(), status: 200, ttl: EXIT_TTL, body: JSON.stringify({ station, items: result.items }) };
+  }
+  const reason = result.raw.includes("SERVICE_KEY") || result.raw.includes("Unauthorized") ? "빠른하차 API 사용 승인이 아직 안 됐어요"
+    : result.raw.includes("LIMITED") ? "공공데이터포털 하루 호출 한도를 넘었어요" : "빠른하차 응답을 읽지 못했어요";
+  const detail = `${result.status} ${result.raw.replace(/\s+/g, " ").slice(0, 160)}`;
+  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "EXIT", message: reason, detail }) };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "GET") return new Response("method not allowed", { status: 405 });
   const url = new URL(req.url);
@@ -134,6 +192,13 @@ Deno.serve(async (req) => {
     const key = `tago:${op}:${spec.params.map((p) => url.searchParams.get(p)).join(",")}`;
     const entry = await cached(key, spec.ttl, () => loadTago(op, url.searchParams));
     return json(entry.body, entry.status, entry.status === 200 ? 600 : 0);
+  }
+
+  if (path === "exit") {
+    const station = (url.searchParams.get("station") ?? "").trim();
+    if (!/^[가-힣A-Za-z0-9·()\- ]{1,20}$/.test(station)) return json({ code: "BAD_PARAM", message: "역 이름이 올바르지 않아요" }, 400);
+    const entry = await cached(`exit:${station}`, EXIT_TTL, () => loadExit(station));
+    return json(entry.body, entry.status, entry.status === 200 ? 86400 : 0);
   }
 
   return json({ code: "NOT_FOUND", message: "없는 주소예요" }, 404);

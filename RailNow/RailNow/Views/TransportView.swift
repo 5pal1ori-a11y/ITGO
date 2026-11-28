@@ -657,10 +657,15 @@ struct RouteDetailSheet: View {
             ForEach(option.plan.legs) { leg in
                 let time = times[leg.id]
                 if leg.id > 0 {
+                    let before = option.plan.legs[leg.id - 1]
                     TimelineRow(marker: .walk, title: nil, trailing: nil) {
-                        Text("\(Int(RouteFinder.transferMinutes))분 걸어서 \(leg.line.name)으로 갈아타요")
-                            .font(.pre(14.5, .semibold))
-                            .foregroundStyle(Palette.sub)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("\(Int(RouteFinder.transferMinutes))분 걸어서 \(leg.line.name)으로 갈아타요")
+                                .font(.pre(14.5, .semibold))
+                                .foregroundStyle(Palette.sub)
+                            FastExitLine(station: before.to, line: before.line,
+                                         previous: before.stations.dropLast().last ?? "", nextLine: leg.line)
+                        }
                     }
                 }
                 TimelineRow(marker: .line(leg.line), title: "\(leg.from)역", subtitle: leg.line.name, trailing: KST.hm(time.0)) {
@@ -673,7 +678,10 @@ struct RouteDetailSheet: View {
                         .foregroundStyle(Color(hex: leg.line.color))
                 }
                 if leg.id == option.plan.legs.count - 1 {
-                    TimelineRow(marker: .end(leg.line), title: "\(leg.to)역", subtitle: "도착", trailing: KST.hm(time.1))
+                    TimelineRow(marker: .end(leg.line), title: "\(leg.to)역", subtitle: "도착", trailing: KST.hm(time.1)) {
+                        FastExitLine(station: leg.to, line: leg.line, previous: leg.stations.dropLast().last ?? "")
+                            .padding(.top, 6)
+                    }
                 }
             }
         }

@@ -94,4 +94,12 @@ jobs:
               echo "::notice::200 ${path%%\?*}: $(python3 -c "import json,sys;d=json.load(open('/tmp/body'));print(len(d['realtimePositionList']),'trains') if 'realtimePositionList' in d else print(str(d)[:120])" 2>/dev/null)"
             fi
           done
+          # 빠른하차는 API 사용 승인 전이면 실패할 수 있어 경고로만 남긴다.
+          code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/exit?station=%EA%B0%95%EB%82%A8")
+          echo "$code  $(wc -c < /tmp/body) bytes  exit"; head -c 400 /tmp/body; echo
+          if [ "$code" = "200" ]; then
+            echo "::notice::200 exit: $(python3 -c "import json;d=json.load(open('/tmp/body'));print(len(d['items']),'items',str(d['items'][:2])[:300])" 2>/dev/null)"
+          else
+            echo "::warning::$code exit: $(head -c 300 /tmp/body)"
+          fi
           exit $fail

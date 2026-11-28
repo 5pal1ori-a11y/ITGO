@@ -322,6 +322,11 @@ struct GuidanceView: View {
                 stat(value: guide.phase == .finished ? "도착" : KST.hm(guide.arrivalTime), unit: "", label: "도착")
             }
             ProgressBar(value: guide.progress, tint: Color(hex: guide.current?.line.color ?? "#1A6DFF"), height: 5)
+            if let target, guide.stops.indices.contains(target.id - 1), guide.phase != .finished {
+                FastExitLine(station: target.name, line: target.line,
+                             previous: guide.stops[target.id - 1].name, nextLine: target.nextLine)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             HStack(spacing: 6) {
                 Image(systemName: trackingIcon)
                     .font(.system(size: 12, weight: .bold))
