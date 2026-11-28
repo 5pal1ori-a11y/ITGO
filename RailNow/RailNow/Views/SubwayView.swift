@@ -397,8 +397,8 @@ private struct TrainChip: View {
         let tint = Color(hex: line.color)
         let ink = Color.onColor(hex: line.color)
         HStack(spacing: 4) {
-            Image(systemName: placed.towardStart ? "arrow.up" : "arrow.down")
-                .font(.system(size: 9, weight: .black))
+            Image(systemName: "tram.fill")
+                .font(.system(size: 11, weight: .semibold))
             Text(label)
                 .font(.pre(12.5, .bold))
                 .lineLimit(1)
@@ -410,6 +410,9 @@ private struct TrainChip: View {
                     .padding(.horizontal, 3)
                     .background(ink, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
             }
+            Image(systemName: placed.towardStart ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                .font(.system(size: 7))
+                .opacity(0.8)
         }
         .foregroundStyle(ink)
         .padding(.horizontal, 9)

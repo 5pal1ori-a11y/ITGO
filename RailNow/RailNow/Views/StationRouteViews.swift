@@ -699,7 +699,7 @@ struct StationStrip: View {
                             Capsule()
                                 .fill(tint)
                                 .frame(width: x(Double(last)) - x(Double(first)), height: 5)
-                                .position(x: (x(Double(first)) + x(Double(last))) / 2, y: 62)
+                                .position(x: (x(Double(first)) + x(Double(last))) / 2, y: 80)
                         }
                         ForEach(ks, id: \.self) { k in
                             let center = k == 0
@@ -707,18 +707,18 @@ struct StationStrip: View {
                                 .fill(center ? tint : Palette.surface)
                                 .frame(width: center ? 18 : 12, height: center ? 18 : 12)
                                 .overlay(Circle().stroke(center ? Palette.surface : tint, lineWidth: 3))
-                                .position(x: x(Double(k)), y: 62)
+                                .position(x: x(Double(k)), y: 80)
                             Text(name(k) ?? "")
                                 .font(.pre(center ? 13.5 : 12.5, center ? .bold : .medium))
                                 .foregroundStyle(center ? Palette.ink : Palette.sub)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
                                 .frame(width: step + 6)
-                                .position(x: x(Double(k)), y: 84)
+                                .position(x: x(Double(k)), y: 102)
                         }
                         ForEach(visible) { p in
-                            StripChip(placed: p, hex: spot.line.color)
-                                .position(x: x(offset(p)), y: p.towardStart ? 26 : 112)
+                            TrainMarker(placed: p, hex: spot.line.color, above: p.towardStart)
+                                .position(x: x(offset(p)), y: p.towardStart ? 36 : 146)
                                 .animation(.easeInOut(duration: 0.6), value: p.row)
                         }
                         if visible.isEmpty {
@@ -726,11 +726,11 @@ struct StationStrip: View {
                                 .font(.pre(13))
                                 .foregroundStyle(Palette.faint)
                                 .frame(width: w)
-                                .position(x: w / 2, y: 120)
+                                .position(x: w / 2, y: 140)
                         }
                     }
                 }
-                .frame(height: 134)
+                .frame(height: 180)
                 HStack {
                     Label(spot.upNext.map { "\($0) 쪽" } ?? "", systemImage: "arrow.left")
                     Spacer()
@@ -753,32 +753,58 @@ private struct TrailingIconLabel: LabelStyle {
     }
 }
 
-private struct StripChip: View {
+/// 열차 표시: 행선지 이름표와 열차 아이콘. 위 줄은 이름표가 위, 아래 줄은 아래에 온다.
+private struct TrainMarker: View {
     let placed: PlacedTrain
     let hex: String
+    let above: Bool
 
     var body: some View {
         let tint = Color(hex: hex)
-        let ink = Color.onColor(hex: hex)
         let dest = SubwayLine.normalize(placed.train.destination)
-        let label = dest.hasSuffix("순환") ? String(dest.prefix(2)) : dest
-        HStack(spacing: 3) {
-            if placed.towardStart {
-                Image(systemName: "arrow.left").font(.system(size: 8.5, weight: .black))
-            }
-            Text(label.isEmpty ? "열차" : label)
+        let label = dest.hasSuffix("순환") ? String(dest.prefix(2)) : (dest.isEmpty ? "열차" : dest)
+        let tag = VStack(spacing: 0) {
+            Text(label)
                 .font(.pre(11, .bold))
+                .foregroundStyle(Palette.ink)
                 .lineLimit(1)
-            if !placed.towardStart {
-                Image(systemName: "arrow.right").font(.system(size: 8.5, weight: .black))
+            if !placed.train.estimated && !placed.train.number.isEmpty {
+                Text(placed.train.number)
+                    .font(.pre(9.5, .semibold))
+                    .foregroundStyle(Palette.sub)
+                    .monospacedDigit()
+            } else if placed.train.express {
+                Text("급행").font(.pre(9.5, .bold)).foregroundStyle(tint)
             }
         }
-        .foregroundStyle(ink)
         .padding(.horizontal, 7)
-        .frame(height: 24)
-        .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
-        .shadow(color: tint.opacity(0.35), radius: 4, y: 1)
+        .padding(.vertical, 4)
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tint, lineWidth: 1.5))
         .fixedSize()
+
+        let icon = HStack(spacing: 2) {
+            if placed.towardStart {
+                Image(systemName: "arrowtriangle.left.fill").font(.system(size: 7))
+            }
+            Image(systemName: "tram.fill").font(.system(size: 14, weight: .semibold))
+            if !placed.towardStart {
+                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
+            }
+        }
+        .foregroundStyle(tint)
+
+        VStack(spacing: 3) {
+            if above {
+                tag
+                icon
+            } else {
+                icon
+                tag
+            }
+        }
+        .opacity(placed.train.estimated ? 0.85 : 1)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label)행 열차, \(placed.train.statusText)")
     }
 }

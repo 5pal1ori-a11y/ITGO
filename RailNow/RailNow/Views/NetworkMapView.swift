@@ -189,12 +189,25 @@ struct NetworkMapView: View {
                 }
                 ForEach(visibleDots) { dot in
                     Annotation("", coordinate: dot.coordinate, anchor: .center) {
-                        Circle()
-                            .fill(dot.color)
-                            .frame(width: 10, height: 10)
-                            .overlay(Circle().stroke(Color.white, lineWidth: 1.8))
-                            .background(Circle().fill(dot.color.opacity(0.28)).frame(width: 18, height: 18))
-                            .allowsHitTesting(false)
+                        Group {
+                            if span < 0.07 {
+                                // 가까이 보면 열차 아이콘으로
+                                Image(systemName: "tram.fill")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 22, height: 22)
+                                    .background(dot.color, in: Circle())
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                                    .shadow(color: dot.color.opacity(0.5), radius: 4)
+                            } else {
+                                Circle()
+                                    .fill(dot.color)
+                                    .frame(width: 10, height: 10)
+                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.8))
+                                    .background(Circle().fill(dot.color.opacity(0.28)).frame(width: 18, height: 18))
+                            }
+                        }
+                        .allowsHitTesting(false)
                     }
                     .annotationTitles(.hidden)
                 }
