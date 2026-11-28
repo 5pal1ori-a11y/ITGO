@@ -10,10 +10,10 @@ struct GuidanceListView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                CircleButton(icon: "chevron.down", tint: Palette.sub, fill: Palette.surface, label: "안내 화면 내리기") { dismiss() }
+                CircleButton(icon: "chevron.down", tint: Palette.sub, fill: .clear, label: "안내 화면 내리기") { dismiss() }
                 Spacer()
                 Text("\(guide.origin) → \(guide.destination)")
-                    .font(.pre(15, .semibold))
+                    .font(.pre(15, .medium))
                     .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                 Spacer()
@@ -28,22 +28,29 @@ struct GuidanceListView: View {
                 }
                 .buttonStyle(PressStyle())
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 12)
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
 
             if let current = guide.current {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            hero(current)
-                            stats
-                                .padding(.top, 12)
+                            // 지도 화면에 지금 역·남은 시간이 이미 있으므로 여기서는 역 목록만 보여 준다.
+                            HStack(alignment: .firstTextBaseline) {
+                                Text("\(current.name) · \(guide.statusLabel)")
+                                    .font(.titleM)
+                                    .foregroundStyle(Palette.ink)
+                                Spacer()
+                                Text("\(guide.minutesLeft)분 · \(KST.hm(guide.arrivalTime)) 도착")
+                                    .font(.num(14, .regular))
+                                    .foregroundStyle(Palette.sub)
+                            }
                             trackingNote
-                                .padding(.top, 14)
-                                .padding(.horizontal, 4)
+                                .padding(.top, 6)
+                            Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.top, 14)
 
-                            Card(padding: 18) {
+                            VStack(spacing: 0) {
                                 VStack(spacing: 0) {
                                     ForEach(guide.stops) { stop in
                                         Button {
@@ -61,10 +68,10 @@ struct GuidanceListView: View {
                                     }
                                 }
                             }
-                            .padding(.top, 20)
+                            .padding(.top, 8)
 
                             Text("역을 누르면 지금 위치로 바뀌어요")
-                                .font(.pre(12.5))
+                                .font(.caption13)
                                 .foregroundStyle(Palette.sub)
                                 .lineSpacing(3)
                                 .padding(.top, 16)
@@ -85,128 +92,7 @@ struct GuidanceListView: View {
                 Spacer()
             }
         }
-        .background(Palette.background.ignoresSafeArea())
-    }
-
-    /// 노선색 판 위에 지금 역 이름을 크게 쓴다. 기다리는 중이면 탈 노선 색을 쓴다.
-    private func hero(_ current: RideStop) -> some View {
-        let line = guide.phase == .waiting ? (guide.currentLeg?.line ?? current.line) : current.line
-        let tint = Color.line(line.color)
-        let ink = Color.onColor(hex: line.color)
-
-        return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
-                Text(line.name)
-                    .font(.pre(13, .semibold))
-                    .foregroundStyle(tint)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(ink, in: Capsule())
-                if guide.phase == .riding || guide.phase == .waiting {
-                    LiveDot(color: ink)
-                }
-                Text(guide.statusLabel)
-                    .font(.pre(14.5, .semibold))
-                    .foregroundStyle(ink.opacity(0.85))
-                Spacer()
-            }
-            Text(current.name)
-                .font(.pre(46, .bold))
-                .foregroundStyle(ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.top, 14)
-
-            heroDetail(current, ink: ink)
-                .font(.pre(16.5, .semibold))
-                .foregroundStyle(ink)
-                .padding(.top, 6)
-
-            VStack(alignment: .leading, spacing: 8) {
-                ProgressBar(value: guide.progress, tint: ink, track: ink.opacity(0.22), height: 5)
-                HStack {
-                    Text(guide.origin)
-                    Spacer()
-                    Text(guide.phase == .finished ? "도착 완료" : "\(KST.hm(guide.arrivalTime)) \(guide.destination) 도착")
-                        .monospacedDigit()
-                }
-                .font(.pre(12.5, .semibold))
-                .foregroundStyle(ink.opacity(0.75))
-            }
-            .padding(.top, 22)
-        }
-        .padding(22)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [tint, tint.opacity(0.82)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: 26, style: .continuous)
-        )
-        .animation(.easeInOut(duration: 0.3), value: guide.index)
-    }
-
-    @ViewBuilder
-    private func heroDetail(_ current: RideStop, ink: Color) -> some View {
-        if guide.phase == .finished {
-            Text("목적지에 도착했어요")
-        } else if guide.phase == .waiting, let walk = guide.walkMinutesLeft {
-            Text("\(current.name)역까지 걸어서 약 \(router.walk(to: current.name)?.minutes ?? walk)분 남았어요")
-        } else if guide.phase == .waiting {
-            if let incoming = guide.incoming {
-                let when = incoming.stops < 0.15 ? "지금 들어와 있어요" : (incoming.minutes <= 1 ? "곧 들어와요" : "약 \(incoming.minutes)분 뒤 도착")
-                Text("\(incoming.destination.isEmpty ? "다음 열차" : incoming.destination) · \(when)")
-            } else {
-                Text("들어오는 열차를 찾고 있어요")
-            }
-        } else if let next = guide.next {
-            HStack(spacing: 6) {
-                Text("다음 역")
-                    .foregroundStyle(ink.opacity(0.75))
-                Text(next.name)
-                Image(systemName: "arrow.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(ink.opacity(0.75))
-            }
-        }
-    }
-
-    private var stats: some View {
-        let target = guide.target
-        let word = target?.kind == .transfer ? "환승" : "도착"
-        return HStack(spacing: 10) {
-            tile(
-                label: "\(target?.name ?? "")에서 \(word == "환승" ? "갈아타기" : "내리기")까지",
-                value: "\(guide.stopsToTarget)",
-                unit: "정거장"
-            )
-            tile(
-                label: "도착까지 남은 시간",
-                value: "\(guide.minutesLeft)",
-                unit: "분"
-            )
-        }
-    }
-
-    private func tile(label: String, value: String, unit: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.pre(13, .semibold))
-                .foregroundStyle(Palette.sub)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(.pre(32, .bold))
-                    .foregroundStyle(Palette.ink)
-                    .monospacedDigit()
-                    .contentTransition(.numericText())
-                Text(unit)
-                    .font(.pre(15, .semibold))
-                    .foregroundStyle(Palette.sub)
-            }
-        }
-        .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(22)
+        .background(Palette.surface.ignoresSafeArea())
     }
 
     /// 지금 위치를 무엇으로 알아냈는지.
@@ -245,13 +131,13 @@ struct GuidanceListView: View {
                 tint = Palette.star
             }
         }
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(tint)
+                .font(.system(size: 11, weight: .regular))
+                .foregroundStyle(tint == Palette.star ? Palette.star : Palette.sub)
             Text(text)
-                .font(.pre(14, .semibold))
-                .foregroundStyle(Palette.ink)
+                .font(.caption13)
+                .foregroundStyle(Palette.sub)
         }
     }
 }
@@ -268,49 +154,45 @@ private struct StopLine: View {
 
     var body: some View {
         let tint = Color.line(stop.line.color)
-        let after = Color(hex: (stop.nextLine ?? stop.line).color)
+        let after = Color.line((stop.nextLine ?? stop.line).color)
         HStack(spacing: 14) {
             ZStack {
                 VStack(spacing: 0) {
-                    Rectangle().fill(first ? Color.clear : tint.opacity(mode == .ahead ? 1 : 0.3)).frame(width: 5)
-                    Rectangle().fill(last ? Color.clear : after.opacity(mode == .passed ? 0.3 : 1)).frame(width: 5)
+                    Rectangle().fill(first ? Color.clear : tint.opacity(mode == .ahead ? 1 : 0.3)).frame(width: 4)
+                    Rectangle().fill(last ? Color.clear : after.opacity(mode == .passed ? 0.3 : 1)).frame(width: 4)
                 }
                 if mode == .current {
                     Circle()
                         .fill(tint)
-                        .frame(width: 22, height: 22)
-                        .overlay(Circle().stroke(Palette.surface, lineWidth: 3.5))
-                        .shadow(color: tint.opacity(0.5), radius: 6)
+                        .frame(width: 16, height: 16)
+                        .overlay(Circle().stroke(Palette.surface, lineWidth: 3))
                 } else {
                     Circle()
                         .fill(Palette.surface)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(tint.opacity(mode == .passed ? 0.3 : 1), lineWidth: 3))
+                        .frame(width: 10, height: 10)
+                        .overlay(Circle().stroke(stop.kind == .pass ? tint.opacity(mode == .passed ? 0.3 : 1) : Palette.ink.opacity(mode == .passed ? 0.3 : 1), lineWidth: 2.5))
                 }
             }
             .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.name)
-                    .font(.pre(mode == .current ? 18 : 16, mode == .current ? .bold : .medium))
+                    .font(.pre(16, mode == .current ? .semibold : .regular))
                     .foregroundStyle(mode == .passed ? Palette.faint : Palette.ink)
                 if let caption {
                     Text(caption)
-                        .font(.pre(12.5, .semibold))
+                        .font(.caption13)
                         .foregroundStyle(mode == .passed ? Palette.faint : captionColor)
                 }
             }
             Spacer()
             if mode == .current {
                 Text("지금")
-                    .font(.pre(12, .semibold))
-                    .foregroundStyle(Color.onColor(hex: stop.line.color))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(tint, in: Capsule())
+                    .font(.caption13)
+                    .foregroundStyle(Palette.accent)
             }
         }
-        .frame(height: 52)
+        .frame(height: 48)
         .contentShape(Rectangle())
     }
 
@@ -357,14 +239,11 @@ struct GuidanceBar: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.6))
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 56)
-                .background(Palette.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                .shadow(color: .black.opacity(0.15), radius: 12, y: 4)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 6)
+                .padding(.horizontal, 16)
+                .frame(height: 54)
+                .background(Palette.night)
             }
-            .buttonStyle(PressStyle(scale: 0.98))
+            .buttonStyle(.plain)
         }
     }
 }

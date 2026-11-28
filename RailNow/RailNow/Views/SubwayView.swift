@@ -235,6 +235,7 @@ struct SubwayView: View {
                 } header: {
                     DiagramHeader(
                         tint: Color.line(line.color),
+                        loop: loopMain,
                         upTitle: loopMain ? "외선순환" : "\(stations.first ?? "") 방면",
                         downTitle: loopMain ? "내선순환" : "\(stations.last ?? "") 방면",
                         upCount: up,
@@ -282,6 +283,8 @@ private let rowHeight: CGFloat = 52
 /// 두 방향 머리: 왼쪽 줄(짙은 선로)은 위로, 오른쪽 줄(옅은 선로)은 아래로 가는 열차
 private struct DiagramHeader: View {
     let tint: Color
+    /// 순환선이면 화살표 대신 시계·반시계 방향 표시(외선=시계 방향, 내선=반시계 방향)
+    var loop = false
     let upTitle: String
     let downTitle: String
     let upCount: Int
@@ -289,9 +292,9 @@ private struct DiagramHeader: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            side(icon: "arrow.up", title: upTitle, count: upCount, strong: true)
+            side(icon: loop ? "arrow.clockwise" : "arrow.up", title: upTitle, count: upCount, strong: true)
             Spacer(minLength: 4)
-            side(icon: "arrow.down", title: downTitle, count: downCount, strong: false)
+            side(icon: loop ? "arrow.counterclockwise" : "arrow.down", title: downTitle, count: downCount, strong: false)
         }
         .padding(.horizontal, 16)
         .frame(height: 38)

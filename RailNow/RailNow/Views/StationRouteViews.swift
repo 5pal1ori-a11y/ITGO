@@ -443,10 +443,10 @@ struct StationStrip: View {
         let visible = trains.filter { abs(offset($0)) <= 2.45 }
         let ks = Array(-2...2).filter { name($0) != nil }
 
-        Card(padding: 16) {
+        Group {
             VStack(alignment: .leading, spacing: 10) {
                 Text("앞뒤 열차")
-                    .font(.pre(14.5, .semibold))
+                    .font(.section)
                     .foregroundStyle(Palette.sub)
                 GeometryReader { geo in
                     let w = geo.size.width
@@ -454,9 +454,9 @@ struct StationStrip: View {
                     let x: (Double) -> CGFloat = { k in 28 + CGFloat(k + 2) * step }
                     ZStack(alignment: .topLeading) {
                         if let first = ks.first, let last = ks.last {
-                            Capsule()
+                            Rectangle()
                                 .fill(tint)
-                                .frame(width: x(Double(last)) - x(Double(first)), height: 5)
+                                .frame(width: x(Double(last)) - x(Double(first)), height: 4)
                                 .position(x: (x(Double(first)) + x(Double(last))) / 2, y: 80)
                         }
                         ForEach(ks, id: \.self) { k in
@@ -467,7 +467,7 @@ struct StationStrip: View {
                                 .overlay(Circle().stroke(center ? Palette.surface : tint, lineWidth: 3))
                                 .position(x: x(Double(k)), y: 80)
                             Text(name(k) ?? "")
-                                .font(.pre(center ? 13.5 : 12.5, center ? .bold : .medium))
+                                .font(.pre(center ? 13.5 : 12.5, center ? .semibold : .regular))
                                 .foregroundStyle(center ? Palette.ink : Palette.sub)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.6)
@@ -518,7 +518,7 @@ private struct TrainMarker: View {
     let above: Bool
 
     var body: some View {
-        let tint = Color(hex: hex)
+        let tint = Color.line(hex)
         let dest = SubwayLine.normalize(placed.train.destination)
         let label = dest.hasSuffix("순환") ? String(dest.prefix(2)) : (dest.isEmpty ? "열차" : dest)
         let tag = VStack(spacing: 0) {
@@ -535,10 +535,7 @@ private struct TrainMarker: View {
                 Text("급행").font(.pre(9.5, .semibold)).foregroundStyle(tint)
             }
         }
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
-        .cardSurface(8)
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(tint, lineWidth: 1.5))
+        .padding(.horizontal, 2)
         .fixedSize()
 
         let icon = HStack(spacing: 2) {

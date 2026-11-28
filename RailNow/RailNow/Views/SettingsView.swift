@@ -39,11 +39,11 @@ struct SettingsView: View {
 
                 group("데이터 연결", footer: allLive ? nil : "미리보기는 실제 운행과 다를 수 있어요") {
                     statusRow(icon: "", title: "지하철 실시간 위치",
-                              detail: "서울 열린데이터광장 · \(routeText(settings.subwayRoute))",
+                              detail: connectionText(settings.subwayRoute, provider: "서울 열린데이터광장"),
                               connected: settings.subwayLive, onText: "실시간")
                     RowDivider(inset: 16)
                     statusRow(icon: "", title: "기차 시간표",
-                              detail: "국토교통부 열차정보 · \(routeText(settings.railRoute))",
+                              detail: connectionText(settings.railRoute, provider: "국토교통부 열차정보"),
                               connected: settings.railLive, onText: "연결됨")
                 }
 
@@ -89,12 +89,13 @@ struct SettingsView: View {
                 }
 
                 group("이용 안내") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        note("기차 위치와 경로 시간·요금은 예상값이에요. 지연은 반영되지 않아요.")
-                        note("위치는 기기 안에서만 쓰고, 저장하거나 서버로 보내지 않아요.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        note("기차 위치와 경로의 시간·요금은 예상값이에요.")
+                        note("위치는 기기 안에서만 써요.")
                         note("운영기관과 관계없는 비공식 앱이에요.")
                     }
-                    .padding(16)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
                 }
 
                 group("데이터 출처 및 라이선스") {
@@ -147,6 +148,15 @@ struct SettingsView: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: 46)
+    }
+
+    /// 제공처와 받는 경로. 상태(실시간/미리보기)는 오른쪽에만 쓴다.
+    private func connectionText(_ route: AppSettings.Route, provider: String) -> String {
+        switch route {
+        case .server: return "\(provider) · 잇고 서버 경유"
+        case .key: return "\(provider) · 내 인증키"
+        case .none: return provider
+        }
     }
 
     private func routeText(_ route: AppSettings.Route) -> String {

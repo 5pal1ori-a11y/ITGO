@@ -863,9 +863,10 @@ private struct ArrivalBox: View {
                         }
                     }
                 }
-                .padding(12)
+                .padding(.leading, 12)
+                .padding(.vertical, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(alignment: .leading) { Rectangle().fill(Palette.hairline).frame(width: 2) }
             }
         }
     }

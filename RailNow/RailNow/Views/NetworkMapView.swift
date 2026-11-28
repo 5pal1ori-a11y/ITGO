@@ -123,6 +123,12 @@ struct NetworkMapView: View {
             map(dots: trainDots(at: context.date))
         }
         .overlay(alignment: .top) {
+            // 상태 표시줄 뒤: 지도 글자와 겹치지 않게 바탕색을 옅게 깐다(검색창과 지도를 잇는 층)
+            Palette.background.opacity(0.86)
+                .frame(height: 0)
+                .ignoresSafeArea(edges: .top)
+        }
+        .overlay(alignment: .top) {
             VStack(alignment: .leading, spacing: 10) {
                 topBar
                 HStack(alignment: .top) {
