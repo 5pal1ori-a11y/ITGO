@@ -12,10 +12,10 @@ struct FastExit: Decodable, Hashable {
     let place: String
     let floor: String
 
-    /// "환승 계단" 처럼 짧은 설명
+    /// "엘리베이터" 처럼 짧은 설명. 위치 이름이 "역삼 방면8-1" 처럼 방면·문 번호만 되풀이하면 뺀다.
     var label: String {
-        let parts = [facility, place].filter { !$0.isEmpty }
-        return parts.isEmpty ? "" : parts.joined(separator: " · ")
+        let extra = place.contains("방면") || place.contains(door) ? "" : place
+        return [facility, extra].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 

@@ -1,7 +1,7 @@
 // ITGO 잇고 공공데이터 중계 서버 (Supabase Edge Function)
 //
 //   GET /itgo/subway?line=2호선
-//       서울 열린데이터광장 실시간 열차 위치. 같은 노선은 15초 동안 캐시를 돌려준다.
+//       서울 열린데이터광장 실시간 열차 위치. 같은 노선은 30초 동안(하루 호출 한도 1000건 때문) 캐시를 돌려준다.
 //   GET /itgo/tago?op=GetStrtpntAlocFndTrainInfo&depPlaceId=..&arrPlaceId=..&depPlandTime=20261128
 //       국토교통부 TAGO 열차정보(2026년 3월 바뀐 주소 1613000/TrainInfo). 시간표는 6시간, 도시·역 목록은 7일 캐시.
 //   GET /itgo/exit?station=강남
@@ -24,7 +24,7 @@ const TAGO_OPS: Record<string, { params: string[]; ttl: number }> = {
   GetStrtpntAlocFndTrainInfo: { params: ["depPlaceId", "arrPlaceId", "depPlandTime"], ttl: 6 * 3600 },
 };
 
-const SUBWAY_TTL = 15;
+const SUBWAY_TTL = 30;
 const EXIT_TTL = 7 * 24 * 3600;
 const MAX_ENTRIES = 600;
 
