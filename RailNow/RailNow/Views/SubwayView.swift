@@ -59,6 +59,7 @@ struct SubwayView: View {
             case "station": sheet = .station(segment: 0, index: 21)
             case "route": sheet = .route(from: "서울", to: "판교")
             case "lines": sheet = .lines
+            case "routehere": sheet = .route(from: "", to: "판교")
             default: break
             }
         }
