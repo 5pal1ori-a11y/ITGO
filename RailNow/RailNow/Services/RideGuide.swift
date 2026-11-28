@@ -89,6 +89,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var lastSeen: [String: Double] = [:]
     private var trainLostSince: Date?
     private var ridingSince = Date()
+    private var boardedAt = Date()
     private var ridingFromMinute = 0.0
     private var lastFetch = Date.distantPast
     private var quiet = false
@@ -338,19 +339,24 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         // 실제 수신한 열차 위치일 때만 "떠난 열차에 탔다"고 본다. 미리보기 열차는 실제 열차가 아니다.
         let live = store?.subwaySource[leg.line.id]?.isLive == true
-        if let departed, live, !departed.train.estimated, userMayBeAtStation() {
+        if let departed, live, !departed.train.estimated, boardingPlausible() {
             board(departed.train)
         }
     }
 
-    /// GPS가 없거나 오래됐으면(지하) 역에 있다고 본다. 신선한 위치가 역에서 400m 넘게 떨어져 있으면 아직 오는 중이다.
-    private func userMayBeAtStation() -> Bool {
-        guard let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 120,
+    /// 열차가 떠난 순간 "탔다"고 볼 수 있는지.
+    /// GPS가 없거나 45초 넘게 끊겼으면(지하 승강장에 들어감) 탔다고 본다.
+    /// GPS가 살아 있으면 역에서 400m 안이면서 실제로 움직이고 있을 때만 탔다고 본다.
+    /// (역 근처 길 위에 서 있는데 열차가 떠났다고 탄 것으로 치면 안 된다)
+    private func boardingPlausible() -> Bool {
+        guard let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 45,
               let c = current?.coordinate else { return true }
-        return fix.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 400
+        let meters = fix.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude))
+        return meters < 400 && fix.speed > 3
     }
 
     private func board(_ train: SubwayTrain) {
+        boardedAt = Date()
         trainNumber = train.id
         phase = .riding
         source = .train
@@ -474,6 +480,29 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             walkMeters = nil
         }
 
+        // 탄 것으로 판단한 뒤에도 GPS로 보니 지나온 역 옆에 멈춰 있으면 판단을 되돌린다.
+        if phase == .riding, source != .manual, let leg = currentLeg, location.speed >= 0, location.speed < 2,
+           Date().timeIntervalSince(boardedAt) > 45 {
+            for id in stride(from: index - 1, through: leg.firstStop, by: -1) {
+                guard let c = stops[id].coordinate else { continue }
+                if location.distance(from: CLLocation(latitude: c.latitude, longitude: c.longitude)) < 150 {
+                    source = .gps
+                    if id == leg.firstStop {
+                        index = id
+                        phase = .waiting
+                        trainNumber = nil
+                        lastSeen = [:]
+                    } else {
+                        index = id
+                        ridingSince = Date()
+                        ridingFromMinute = stops[id].minute
+                    }
+                    pushActivity()
+                    return
+                }
+            }
+        }
+
         // 지금 역의 한 정거장 앞부터 네 정거장 뒤까지만 본다. 엉뚱한 역으로 튀지 않게 하기 위해서다.
         let low = max(0, index - 1)
         let high = min(stops.count - 1, index + 4)
@@ -492,16 +521,12 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         if found > index {
             // 기다리던 중에는 걷는 속도로 다음 역 근처를 지나가는 것만으로는 탑승으로 치지 않는다.
             if phase == .waiting && location.speed < 7 && found < index + 2 { return }
-            if phase == .waiting { phase = .riding }
+            if phase == .waiting {
+                phase = .riding
+                boardedAt = Date()
+            }
             source = .gps
             move(to: found, confirmed: true)
-        } else if found == index, phase == .riding, source == .train, let leg = currentLeg,
-                  index == leg.firstStop, bestDistance < 150, Date().timeIntervalSince(ridingSince) > 150 {
-            // 탄 줄 알았던 열차는 떠났는데 아직 이 역에 있다: 못 탄 것으로 보고 다시 기다린다.
-            phase = .waiting
-            trainNumber = nil
-            lastSeen = [:]
-            pushActivity()
         }
     }
 
