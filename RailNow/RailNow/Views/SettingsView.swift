@@ -16,6 +16,27 @@ struct SettingsView: View {
     }
 
     private var allLive: Bool { settings.subwayLive && settings.railLive }
+
+    /// 가장 최근에 지하철 위치를 받은 시각
+    private var subwayUpdatedText: String {
+        guard let last = store.subwayUpdated.values.max() else { return "" }
+        return " · \(KST.hm(last)) 갱신"
+    }
+
+    /// 연결 상태 아래 안내: 오류가 있으면 이유, 미리보기면 그 뜻
+    private var dataFooter: String? {
+        let failures = store.subwaySource.values.compactMap { source -> String? in
+            if case .failed(let message) = source { return message }
+            return nil
+        }
+        if let message = failures.first {
+            return "지하철 정보를 받지 못했어요: \(message). 미리보기로 대신 보여 줘요."
+        }
+        if case .failed(let message) = store.railSource {
+            return "기차 시간표를 받지 못했어요: \(message)"
+        }
+        return allLive ? "지하철 위치는 20초마다, 기차 시간표는 하루 한 번 새로 받아요." : "미리보기는 운행 간격으로 만든 예시라 실제 위치와 달라요."
+    }
     private var usingKeys: Bool { !settings.seoulKey.isEmpty || !settings.railKey.isEmpty }
     @State private var showKeys = false
 
@@ -37,9 +58,9 @@ struct SettingsView: View {
                 .padding(.horizontal, 4)
                 .padding(.top, 10)
 
-                group("데이터 연결", footer: allLive ? nil : "미리보기는 실제 운행과 다를 수 있어요") {
+                group("데이터 연결", footer: dataFooter) {
                     statusRow(icon: "", title: "지하철 실시간 위치",
-                              detail: connectionText(settings.subwayRoute, provider: "서울 열린데이터광장"),
+                              detail: connectionText(settings.subwayRoute, provider: "서울 열린데이터광장") + subwayUpdatedText,
                               connected: settings.subwayLive, onText: "실시간")
                     RowDivider(inset: 16)
                     statusRow(icon: "", title: "기차 시간표",
@@ -47,7 +68,7 @@ struct SettingsView: View {
                               connected: settings.railLive, onText: "연결됨")
                 }
 
-                group("인증키", footer: "비워 두면 잇고 서버로 받아요") {
+                group("인증키", footer: "평소에는 비워 두세요. 잇고 서버가 대신 받아 와요. 서버가 바쁘거나 오류가 날 때 내 인증키를 넣으면 기기에서 바로 받아요.") {
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) { showKeys.toggle() }
                     } label: {

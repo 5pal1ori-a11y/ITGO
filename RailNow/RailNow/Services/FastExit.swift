@@ -110,12 +110,21 @@ struct FastExitLine: View {
     let previous: String
     var nextLine: SubwayLine? = nil
     var onDark = false
+    /// 앞에 붙일 짧은 제목(정보가 있을 때만 보인다)
+    var title: String? = nil
 
     var body: some View {
         let list = exits.best(at: station, line: line, previous: previous, nextLine: nextLine)
         Group {
             if !list.isEmpty {
                 HStack(spacing: 6) {
+                    if let title {
+                        Text(title)
+                            .font(.caption13)
+                            .foregroundStyle(onDark ? .white.opacity(0.7) : Palette.sub)
+                            .lineLimit(1)
+                            .frame(width: 104, alignment: .leading)
+                    }
                     Image(systemName: "door.left.hand.open")
                         .font(.system(size: 11, weight: .bold))
                     Text("빠른하차")

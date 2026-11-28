@@ -63,9 +63,13 @@ struct RailView: View {
                 // 종류 거르기
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 18) {
-                        Chip(title: "전체", selected: filter == nil) { filter = nil }
+                        let all = store.activeRail(at: now)
+                        Chip(title: "전체 \(all.count)", selected: filter == nil) { filter = nil }
                         ForEach(RailKind.allCases) { kind in
-                            Chip(title: kind.rawValue, dot: kind.color, selected: filter == kind) { filter = kind }
+                            let n = all.filter { $0.train.kind == kind }.count
+                            if n > 0 || filter == kind {
+                                Chip(title: "\(kind.rawValue) \(n)", dot: kind.color, selected: filter == kind) { filter = kind }
+                            }
                         }
                     }
                     .padding(.horizontal, 16)

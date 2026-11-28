@@ -96,6 +96,16 @@ struct StationSheet: View {
                 }
 
                 Rectangle().fill(Palette.hairline).frame(height: 0.5)
+                // 편의 정보: 이 역에서 내릴 때 빠른하차(방향별)
+                if current.live != nil {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let up = spot.upNext, let down = spot.downNext {
+                            exitRow(from: down, toward: up, line: current)
+                            exitRow(from: up, toward: down, line: current)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                }
                 StationStrip(spot: spot, trains: store.placed(current).filter { $0.segment == spot.segment })
                     .padding(.top, 12)
 
@@ -123,6 +133,12 @@ struct StationSheet: View {
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
             }
         }
+    }
+
+    /// "역삼 방면 하차 · 빠른하차 3-2" 한 줄(정보가 있을 때만 보임)
+    private func exitRow(from previous: String, toward: String, line: SubwayLine) -> some View {
+        FastExitLine(station: name, line: line, previous: previous, title: "\(toward) 방면 하차")
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 노선 탭: 배지와 이름, 고르면 진한 글자와 밑줄

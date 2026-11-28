@@ -61,6 +61,11 @@ struct HomeView: View {
                 for spot in favoriteSpots where done.insert(spot.line.id).inserted {
                     await store.refreshSubway(spot.line, minInterval: 25)
                 }
+                // 가장 가까운 역의 첫 노선도 받아 홈에서 바로 도착 정보를 보여 준다
+                if let near = location.nearestStations(limit: 1).first, let line = near.lines.first,
+                   done.insert(line.id).inserted {
+                    await store.refreshSubway(line, minInterval: 25)
+                }
                 try? await Task.sleep(nanoseconds: 30_000_000_000)
             }
         }
@@ -343,6 +348,20 @@ struct HomeView: View {
             .foregroundStyle(Palette.faint)
     }
 
+    /// 가까운 역의 첫 노선 양방향 다음 열차(받은 정보가 있을 때만)
+    private func nearbyArrivals(_ station: NearStation) -> String? {
+        guard let line = station.lines.first, store.subwaySource[line.id] != nil,
+              let spot = store.spot(lineID: line.id, name: station.name) else { return nil }
+        var parts: [String] = []
+        if let next = spot.upNext, let a = store.arrivals(at: spot, towardStart: true, limit: 1).first {
+            parts.append("\(next) \(a.whenText)")
+        }
+        if let next = spot.downNext, let a = store.arrivals(at: spot, towardStart: false, limit: 1).first {
+            parts.append("\(next) \(a.whenText)")
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
     private var subwayDetail: String {
         let live = store.subwaySource.values.filter(\.isLive).count
         return live > 0 ? "실시간 \(live)개 노선" : "노선별 열차 위치"
@@ -378,6 +397,14 @@ struct HomeView: View {
                                 HStack(spacing: 3) {
                                     ForEach(Array(station.lines.prefix(5))) { line in
                                         LineBadge(line: line, size: 17)
+                                    }
+                                    if let text = nearbyArrivals(station) {
+                                        Text(text)
+                                            .font(.caption13)
+                                            .foregroundStyle(Palette.sub)
+                                            .monospacedDigit()
+                                            .lineLimit(1)
+                                            .padding(.leading, 4)
                                     }
                                 }
                             }
