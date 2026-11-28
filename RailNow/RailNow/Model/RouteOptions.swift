@@ -22,16 +22,6 @@ struct RouteOption: Identifiable {
     var totalMinutes: Int { plan.totalMinutes + walkMinutes }
     var fareText: String { "\(fare.formatted())원" }
 
-    /// 왜 이 길을 골랐는지 한 줄로.
-    var reason: String {
-        var parts: [String] = []
-        if tags.contains(.fastest) { parts.append("지금 가장 빨리 도착해요") }
-        if tags.contains(.fewestTransfers) { parts.append(plan.transfers == 0 ? "한 번에 가요" : "\(plan.transfers)번만 갈아타요") }
-        if tags.contains(.cheapest) { parts.append("요금이 가장 적게 나와요") }
-        if tags.contains(.leastWalk) { parts.append("걷는 시간이 가장 짧아요") }
-        if parts.isEmpty { parts.append("다른 길과 비슷하게 걸려요") }
-        return parts.joined(separator: " · ")
-    }
 }
 
 /// 출발역 후보(내 위치 근처 역들)와 찾는 방식(빠르게·덜 갈아타게·비싼 노선 피하기)을 바꿔 가며 경로를 만들고,
