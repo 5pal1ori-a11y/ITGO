@@ -478,35 +478,9 @@ private struct FavoriteRow: View {
 
 /// 탑승 안내 중일 때 시트 맨 위에 붙는 한 줄
 private struct GuideRow: View {
-    @EnvironmentObject private var guide: RideGuide
     let action: () -> Void
 
     var body: some View {
-        if let current = guide.current {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    LineBadge(line: guide.currentLeg?.line ?? current.line, size: 28)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(guide.statusLabel) · \(current.name)")
-                            .font(.pre(15, .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text("\(guide.target?.name ?? "")까지 \(guide.stopsToTarget)정거장 · \(KST.hm(guide.arrivalTime)) 도착 예정")
-                            .font(.pre(12.5, .medium))
-                            .foregroundStyle(.white.opacity(0.85))
-                            .lineLimit(1)
-                            .monospacedDigit()
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.8))
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 58)
-                .background(Palette.night, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
-            }
-            .buttonStyle(PressStyle(scale: 0.98))
-        }
+        GuideProgressBar(rounded: true, action: action)
     }
 }

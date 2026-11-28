@@ -13,6 +13,7 @@ struct GuidanceView: View {
     @State private var showList = false
     /// 전체 경로 보기: 위·아래 띠를 줄여 지도를 넓게 쓴다
     @State private var overview = false
+    @State private var confirmStop = false
 
     private let geometry = NetworkGeometry.shared
 
@@ -218,18 +219,20 @@ struct GuidanceView: View {
 
     // MARK: 위쪽 안내 띠
 
-    /// 화면 위에 붙은 내비게이션 띠: 지금 역(크게) / 할 일 / 다음 역과 남은 정거장. 둥근 카드로 띄우지 않는다.
+    /// 화면 위에 붙은 내비게이션 띠.
+    /// ① 경로 요약(출발→도착, 종료) ② 단계(기호·글자·진행률) ③ 지금 할 일(크게)과 남은 정거장/열차 도착 ④ 다음 역
     @ViewBuilder
     private var topCard: some View {
         if let current = guide.current {
             let line = guide.phase == .waiting ? (guide.currentLeg?.line ?? current.line) : current.line
             VStack(alignment: .leading, spacing: 0) {
+                // ① 경로 요약
                 HStack(spacing: 4) {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.down")
                             .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white.opacity(0.85))
-                            .frame(width: 40, height: 40)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -240,54 +243,64 @@ struct GuidanceView: View {
                         .lineLimit(1)
                     Spacer()
                     Button {
-                        guide.stop()
-                        dismiss()
+                        if guide.phase == .finished { guide.stop(); dismiss() } else { confirmStop = true }
                     } label: {
                         Text(guide.phase == .finished ? "완료" : "종료")
                             .font(.pre(15, .medium))
                             .foregroundStyle(.white.opacity(0.9))
                             .padding(.horizontal, 8)
-                            .frame(height: 40)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
-                .padding(.leading, -8)
+                .padding(.leading, -10)
 
-                HStack(alignment: .top, spacing: 12) {
+                // ② 단계: 기호 + 글자 + 진행률(색에 기대지 않음)
+                HStack(spacing: 6) {
+                    Image(systemName: guide.stepIcon)
+                        .font(.system(size: 12, weight: .semibold))
+                    Text(guide.stepTitle)
+                        .font(.pre(13, .semibold))
+                    Text("·").opacity(0.5)
+                    Text(guide.stopProgressText)
+                        .font(.num(13, .regular))
+                        .opacity(0.7)
+                    Spacer()
+                }
+                .foregroundStyle(.white.opacity(0.85))
+                .padding(.top, 2)
+
+                // ③ 지금 할 일 + 오른쪽 큰 숫자
+                HStack(alignment: .center, spacing: 12) {
                     LineBadge(line: line, size: 30)
-                        .padding(.top, 22)
                     VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            if guide.phase != .finished { LiveDot(color: Color.line(line.color)) }
-                            Text(guide.statusLabel)
-                                .font(.pre(13, .regular))
-                                .foregroundStyle(.white.opacity(0.6))
-                        }
-                        Text(current.name)
-                            .font(.pre(28, .bold))
+                        Text(guide.headline)
+                            .font(.pre(21, .bold))
                             .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.75)
                             .contentTransition(.opacity)
                         if !overview {
                             Text(detail(current))
-                                .font(.pre(15, .regular))
-                                .foregroundStyle(.white.opacity(0.85))
-                                .lineLimit(2)
+                                .font(.pre(14, .regular))
+                                .foregroundStyle(.white.opacity(0.75))
+                                .lineLimit(1)
                         }
                     }
-                    Spacer(minLength: 0)
+                    Spacer(minLength: 8)
+                    bigCount
                 }
-                .padding(.top, 4)
+                .padding(.top, 8)
 
+                // ④ 다음 역(진행 방향)
                 if !overview, guide.phase == .riding || guide.phase == .waiting, let next = guide.next, guide.walkMinutesLeft == nil {
-                    Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.top, 14)
+                    Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.top, 12)
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.right")
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Color.line(line.color))
-                        Text("다음")
+                        Text(guide.phase == .waiting ? "타면 다음" : "다음")
                             .font(.pre(13, .regular))
                             .foregroundStyle(.white.opacity(0.55))
                         Text(next.name)
@@ -295,52 +308,87 @@ struct GuidanceView: View {
                             .foregroundStyle(.white)
                             .lineLimit(1)
                         Spacer(minLength: 8)
-                        if let target = guide.target {
-                            Text("\(target.name) \(target.kind == .transfer ? "환승" : "하차")까지 \(guide.stopsToTarget)정거장")
-                                .font(.pre(13, .regular))
-                                .foregroundStyle(.white.opacity(0.6))
-                                .monospacedDigit()
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                        }
+                        Text("현재 \(current.name)")
+                            .font(.pre(13, .regular))
+                            .foregroundStyle(.white.opacity(0.55))
+                            .lineLimit(1)
                     }
                     .padding(.top, 10)
                 }
+
+                // 진행률 막대
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.white.opacity(0.15))
+                        Capsule().fill(.white.opacity(0.9))
+                            .frame(width: max(3, geo.size.width * min(max(guide.progress, 0), 1)))
+                    }
+                }
+                .frame(height: 3)
+                .padding(.top, 12)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 14)
+            .padding(.bottom, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.night.ignoresSafeArea(edges: .top))
             .animation(.easeOut(duration: 0.25), value: guide.index)
+            .animation(.easeOut(duration: 0.25), value: guide.step)
+            .sensoryFeedback(.impact(weight: .medium), trigger: guide.step)
+            .confirmationDialog("안내를 끝낼까요?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("안내 끝내기", role: .destructive) { guide.stop(); dismiss() }
+                Button("계속 안내", role: .cancel) {}
+            }
         }
     }
 
-    private func detail(_ current: RideStop) -> String {
-        switch guide.phase {
-        case .finished:
-            return "도착했어요"
-        case .waiting:
+    /// 오른쪽 큰 숫자: 기다릴 때는 열차 도착까지 분, 타고 있을 때는 내릴 역까지 정거장
+    @ViewBuilder
+    private var bigCount: some View {
+        switch guide.step {
+        case .riding, .alightSoon:
+            countView(value: "\(guide.stopsToTarget)", unit: "정거장")
+        case .waiting, .transfer:
+            if let incoming = guide.incoming {
+                countView(value: incoming.stops < 0.15 ? "도착" : "\(max(incoming.minutes, 0))", unit: incoming.stops < 0.15 ? "열차" : "분 후")
+            }
+        case .walking:
             if let walk = guide.walkMinutesLeft {
-                return "역까지 \(router.walk(to: current.name)?.minutes ?? walk)분 걸어가요"
+                countView(value: "\(router.walk(to: guide.current?.name ?? "")?.minutes ?? walk)", unit: "분 걷기")
             }
-            if current.kind == .transfer, let line = guide.currentLeg?.line {
-                if let incoming = guide.incoming {
-                    return "\(line.name)으로 갈아타요 · \(whenText(incoming))"
-                }
-                return "\(line.name)으로 갈아타요"
-            }
+        case .finished:
+            EmptyView()
+        }
+    }
+
+    private func countView(value: String, unit: String) -> some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            Text(value)
+                .font(.num(28, .semibold))
+                .foregroundStyle(.white)
+                .contentTransition(.numericText())
+            Text(unit)
+                .font(.pre(12, .regular))
+                .foregroundStyle(.white.opacity(0.6))
+        }
+    }
+
+    /// 지금 할 일 아래 보조 한 줄
+    private func detail(_ current: RideStop) -> String {
+        switch guide.step {
+        case .finished:
+            return "\(KST.hm(Date())) 도착"
+        case .walking:
+            return "\(router.walk(to: current.name)?.distanceText ?? "") 남았어요"
+        case .waiting, .transfer:
             if let incoming = guide.incoming {
                 return "\(incoming.destination.isEmpty ? "다음 열차" : incoming.destination) · \(whenText(incoming))"
             }
-            return "열차를 찾고 있어요"
-        default:
-            if let target = guide.target {
-                if target.kind == .transfer, let next = target.nextLine {
-                    return "\(target.name)에서 \(next.name)으로 갈아타요"
-                }
-                return "\(target.name)에서 내려요"
+            return "들어오는 열차를 찾고 있어요"
+        case .riding, .alightSoon:
+            if let target = guide.target, target.kind == .transfer, let next = target.nextLine {
+                return "\(next.name)으로 환승 · \(guide.minutesLeft)분 남음"
             }
-            return ""
+            return "\(guide.minutesLeft)분 남음 · \(KST.hm(guide.arrivalTime)) 도착"
         }
     }
 
@@ -394,15 +442,12 @@ struct GuidanceView: View {
             HStack(spacing: 0) {
                 stat(value: "\(guide.minutesLeft)", unit: "분", label: "남은 시간")
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 34)
-                stat(value: "\(guide.stopsToTarget)", unit: "정거장", label: "\(target?.name ?? "") \(target?.kind == .transfer ? "환승" : "하차")")
+                stat(value: guide.transfersLeft == 0 ? "없음" : "\(guide.transfersLeft)", unit: guide.transfersLeft == 0 ? "" : "회", label: "남은 환승")
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 34)
                 stat(value: guide.phase == .finished ? "도착" : KST.hm(guide.arrivalTime), unit: "", label: "도착 예정")
             }
             .padding(.top, 14)
 
-            ProgressBar(value: guide.progress, tint: Color.line(guide.current?.line.color ?? "#1F5FE0"), height: 3)
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
 
             if !overview {
             VStack(alignment: .leading, spacing: 8) {
@@ -418,6 +463,33 @@ struct GuidanceView: View {
                         .lineLimit(2)
                 }
                 .foregroundStyle(Palette.sub)
+                // 예외: 위치 권한이 꺼짐 → 설정으로 바로 가기
+                if guide.locationDenied {
+                    HStack(spacing: 6) {
+                        Image(systemName: "location.slash")
+                            .font(.system(size: 11, weight: .regular))
+                        Text("위치 권한이 꺼져 있어 시간으로 어림해요")
+                            .font(.caption13)
+                        Spacer(minLength: 4)
+                        Button("설정 열기") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                        }
+                        .font(.pre(13, .semibold))
+                        .foregroundStyle(Palette.accent)
+                        .frame(minHeight: 32)
+                    }
+                    .foregroundStyle(Palette.star)
+                }
+                // 예외: 지금 노선의 실시간 정보가 끊김
+                if let lineID = guide.currentLeg?.line.id, case .failed = store.subwaySource[lineID] ?? .preview {
+                    HStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.system(size: 11, weight: .regular))
+                        Text("실시간 열차 정보가 늦어요. 시간표로 어림하고 있어요")
+                            .font(.caption13)
+                    }
+                    .foregroundStyle(Palette.star)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 16)

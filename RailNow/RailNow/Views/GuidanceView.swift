@@ -215,37 +215,151 @@ private struct StopLine: View {
 }
 
 /// 안내 중일 때 화면 위에 붙는 작은 줄. 누르면 안내 화면이 다시 열린다.
-struct GuidanceBar: View {
-    @EnvironmentObject private var guide: RideGuide
-    let action: () -> Void
+// MARK: - 안내 단계(색이 아니라 글자·기호·진행률로 구분)
 
-    var body: some View {
-        if let current = guide.current {
-            Button(action: action) {
-                HStack(spacing: 10) {
-                    LineBadge(line: guide.currentLeg?.line ?? current.line, size: 26)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("\(guide.statusLabel) · \(current.name)")
-                            .font(.pre(14.5, .semibold))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Text("\(guide.target?.name ?? "")까지 \(guide.stopsToTarget)정거장 · \(guide.minutesLeft)분 남음")
-                            .font(.pre(12.5, .medium))
-                            .foregroundStyle(.white.opacity(0.7))
-                            .lineLimit(1)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.up")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 54)
-                .background(Palette.night)
-            }
-            .buttonStyle(.plain)
+extension RideGuide {
+    enum Step: Equatable {
+        case walking, waiting, transfer, riding, alightSoon, finished
+    }
+
+    /// 지금 해야 할 일의 단계
+    var step: Step {
+        switch phase {
+        case .finished, .idle: return .finished
+        case .waiting:
+            if walkMinutesLeft != nil { return .walking }
+            return current?.kind == .transfer ? .transfer : .waiting
+        case .riding:
+            return stopsToTarget <= 1 ? .alightSoon : .riding
         }
     }
+
+    var stepIcon: String {
+        switch step {
+        case .walking: return "figure.walk"
+        case .waiting: return "clock"
+        case .transfer: return "arrow.triangle.swap"
+        case .riding: return "tram.fill"
+        case .alightSoon: return "arrow.down.to.line"
+        case .finished: return "flag.checkered"
+        }
+    }
+
+    var stepTitle: String {
+        switch step {
+        case .walking: return "역으로 이동"
+        case .waiting: return "열차 대기"
+        case .transfer: return "환승"
+        case .riding: return "이동 중"
+        case .alightSoon: return target?.kind == .transfer ? "곧 환승" : "곧 하차"
+        case .finished: return "도착"
+        }
+    }
+
+    /// 지금 해야 할 행동 한 문장(탑승·하차·환승)
+    var headline: String {
+        let line = currentLeg?.line ?? current?.line
+        switch step {
+        case .walking: return "\(current?.name ?? "")역까지 걸어가세요"
+        case .waiting: return "\(current?.name ?? "")에서 \(line?.name ?? "열차") 타세요"
+        case .transfer: return "\(line?.name ?? "")으로 갈아타세요"
+        case .riding:
+            guard let target else { return "" }
+            return target.kind == .transfer ? "\(target.name)에서 갈아타요" : "\(target.name)에서 내려요"
+        case .alightSoon:
+            guard let target else { return "" }
+            return stopsToTarget == 0 ? "\(target.name)에서 내리세요" : "다음 역 \(target.name)에서 내리세요"
+        case .finished: return "\(destination)에 도착했어요"
+        }
+    }
+
+    /// 지나온 정거장 / 전체 정거장
+    var stopProgressText: String {
+        "\(min(index, max(stops.count - 1, 0)))/\(max(stops.count - 1, 0)) 정거장"
+    }
+
+    /// 아직 남은 환승 횟수
+    var transfersLeft: Int {
+        stops.filter { $0.id > index && $0.kind == .transfer }.count + (step == .transfer ? 1 : 0)
+    }
+}
+
+/// 안내 중 진행 바: 홈 시트 맨 위와 다른 탭 화면 위에 같은 모양으로 붙는다.
+/// 누르면 안내 화면으로 돌아가고, 오른쪽 ×는 확인을 거쳐 안내를 끝낸다.
+struct GuideProgressBar: View {
+    @EnvironmentObject private var guide: RideGuide
+    var rounded = false
+    let action: () -> Void
+    @State private var confirmStop = false
+
+    var body: some View {
+        if guide.current != nil {
+            HStack(spacing: 0) {
+                Button(action: action) {
+                    HStack(spacing: 12) {
+                        Image(systemName: guide.stepIcon)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 30, height: 30)
+                            .background(Color.line((guide.currentLeg?.line ?? guide.current!.line).color),
+                                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(guide.headline)
+                                .font(.pre(15, .semibold))
+                                .foregroundStyle(.white)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Text("\(guide.stepTitle) · \(guide.minutesLeft)분 남음 · \(KST.hm(guide.arrivalTime)) 도착")
+                                .font(.pre(12.5, .regular))
+                                .foregroundStyle(.white.opacity(0.7))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 4)
+                    }
+                    .padding(.leading, 14)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("안내 화면 열기, \(guide.headline)")
+
+                Button {
+                    confirmStop = true
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(width: 48, height: 48)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("안내 끝내기")
+            }
+            .frame(height: 58)
+            .overlay(alignment: .bottom) {
+                GeometryReader { geo in
+                    Rectangle()
+                        .fill(Color.white.opacity(0.85))
+                        .frame(width: geo.size.width * min(max(guide.progress, 0), 1), height: 2)
+                }
+                .frame(height: 2)
+            }
+            .background(Palette.night)
+            .clipShape(RoundedRectangle(cornerRadius: rounded ? Radius.medium : 0, style: .continuous))
+            .confirmationDialog("안내를 끝낼까요?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("안내 끝내기", role: .destructive) { guide.stop() }
+                Button("계속 안내", role: .cancel) {}
+            }
+            .animation(.easeOut(duration: 0.2), value: guide.step)
+        }
+    }
+}
+
+/// 예전 이름 유지
+struct GuidanceBar: View {
+    let action: () -> Void
+    var body: some View { GuideProgressBar(action: action) }
 }
 
 /// 탭 화면마다 붙인다. 안내 중이면 화면 위쪽에 표시줄을 끼워 넣어 내용을 아래로 민다.
