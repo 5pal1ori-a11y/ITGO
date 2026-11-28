@@ -189,16 +189,16 @@ struct NetworkMapView: View {
                 // 어두운 노선도: 안내 중이면 내 경로 노선만 또렷하게, 나머지는 흐리게
                 ForEach(geometry.tracks) { track in
                     MapPolyline(coordinates: track.coordinates)
-                        .stroke(Color(hex: track.line.color).opacity(dimmed(track.line.id) ? 0.28 : 1),
+                        .stroke(Color.line(track.line.color).opacity(dimmed(track.line.id) ? 0.28 : 1),
                                 style: StrokeStyle(lineWidth: dimmed(track.line.id) ? width * 0.7 : width, lineCap: .round, lineJoin: .round))
                 }
                 ForEach(stations) { station in
                     Annotation(station.name, coordinate: station.coordinate, anchor: .center) {
                         let transfer = (RouteFinder.shared.stationLines[station.name]?.count ?? 1) > 1
                         Circle()
-                            .fill(Color.white)
-                            .frame(width: transfer ? 15 : 10, height: transfer ? 15 : 10)
-                            .overlay(Circle().stroke(transfer ? Color(hex: "#2B2F36") : Color(hex: station.color), lineWidth: transfer ? 2.5 : 2.5))
+                            .fill(Palette.surface)
+                            .frame(width: transfer ? 13 : 9, height: transfer ? 13 : 9)
+                            .overlay(Circle().stroke(transfer ? Palette.ink : Color.line(station.color), lineWidth: 2))
                             .allowsHitTesting(false)
                     }
                     .annotationTitles(showNames ? .visible : .hidden)
@@ -209,18 +209,16 @@ struct NetworkMapView: View {
                             if span < 0.07 {
                                 // 가까이 보면 열차 아이콘으로
                                 Image(systemName: "tram.fill")
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.system(size: 9, weight: .semibold))
                                     .foregroundStyle(.white)
-                                    .frame(width: 22, height: 22)
-                                    .background(dot.color, in: Circle())
-                                    .overlay(Circle().stroke(Color.white, lineWidth: 2))
-                                    .shadow(color: dot.color.opacity(0.5), radius: 4)
+                                    .frame(width: 20, height: 20)
+                                    .background(dot.color, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
                             } else {
                                 Circle()
                                     .fill(dot.color)
-                                    .frame(width: 10, height: 10)
-                                    .overlay(Circle().stroke(Color.white, lineWidth: 1.8))
-                                    .background(Circle().fill(dot.color.opacity(0.28)).frame(width: 18, height: 18))
+                                    .frame(width: 8, height: 8)
+                                    .overlay(Circle().stroke(Palette.surface, lineWidth: 1.5))
                             }
                         }
                         .allowsHitTesting(false)
@@ -240,11 +238,11 @@ struct NetworkMapView: View {
                             .stroke(Palette.accent, style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round, dash: walk.real ? [] : [0.5, 10]))
                         Annotation("", coordinate: walk.middle, anchor: .center) {
                             Label("걸어서 \(walk.minutes)분", systemImage: "figure.walk")
-                                .font(.pre(12.5, .bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Palette.accent, in: Capsule())
+                                .font(.pre(12.5, .medium))
+                                .foregroundStyle(Palette.ink)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                                 .allowsHitTesting(false)
                         }
                         .annotationTitles(.hidden)
@@ -261,8 +259,8 @@ struct NetworkMapView: View {
                 }
                 UserAnnotation()
             }
+            // 지도도 기기 화면 모드를 따른다(라이트는 옅은 회색 지도, 다크는 짙은 지도). 노선색만 또렷하게.
             .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-            .environment(\.colorScheme, .dark)
             .onMapCameraChange(frequency: .onEnd) { context in
                 region = context.region
             }
@@ -286,7 +284,7 @@ struct NetworkMapView: View {
             } else {
                 trains = []
             }
-            let color = Color(hex: line.color)
+            let color = Color.line(line.color)
             for train in trains {
                 guard let placed = line.place(train),
                       let c = geometry.coordinate(lineID: line.id, segment: placed.segment, row: placed.row) else { continue }
@@ -389,8 +387,8 @@ struct NetworkMapView: View {
                         .frame(width: 22)
                         .foregroundStyle(Palette.accent)
                     Text("어디로 갈까요?")
-                        .font(.pre(16.5, .semibold))
-                        .foregroundStyle(Palette.ink.opacity(0.62))
+                        .font(.pre(16.5, .regular))
+                        .foregroundStyle(Palette.sub)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 16)
@@ -404,28 +402,28 @@ struct NetworkMapView: View {
                 sheet = .search
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 16, weight: .regular))
                     .foregroundStyle(Palette.ink)
-                    .frame(width: 36, height: 36)
-                    .background(Palette.raised, in: Circle())
-                    .contentShape(Circle())
+                    .frame(width: 40, height: 40)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.9))
             .padding(.trailing, 8)
             .accessibilityLabel("역 찾기")
         }
         .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
-        .shadow(color: Color.black.opacity(0.12), radius: 14, y: 4)
+        .overlay(RoundedRectangle(cornerRadius: Radius.large, style: .continuous).stroke(Palette.hairline.opacity(0.6), lineWidth: 0.5))
+        .shadow(color: Color.black.opacity(0.10), radius: 10, y: 2)
     }
 
     private var locationButton: some View {
         Button(action: showMe) {
             Image(systemName: location.location == nil ? "location" : "location.fill")
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 16, weight: .regular))
                 .foregroundStyle(Palette.accent)
                 .frame(width: 44, height: 44)
-                .background(Palette.surface, in: Circle())
-                .shadow(color: Color.black.opacity(0.12), radius: 10, y: 3)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                .shadow(color: Color.black.opacity(0.10), radius: 8, y: 2)
         }
         .buttonStyle(PressStyle(scale: 0.92))
         .accessibilityLabel("내 위치로 지도 옮기기")
@@ -448,10 +446,9 @@ struct NetworkMapView: View {
         }
         .font(.micro)
         .foregroundStyle(Palette.ink)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(Palette.surface, in: Capsule())
-        .shadow(color: Color.black.opacity(0.10), radius: 8, y: 2)
+        .padding(.horizontal, 8)
+        .frame(height: 24)
+        .background(Palette.surface.opacity(0.92), in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
     }
 }
 

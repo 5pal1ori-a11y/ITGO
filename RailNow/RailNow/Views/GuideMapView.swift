@@ -73,7 +73,7 @@ struct GuidanceView: View {
                 out.append(Piece(id: "p\(k)", coordinates: passed, color: Color.gray.opacity(0.55)))
             }
             if ahead.count >= 2 {
-                out.append(Piece(id: "a\(k)", coordinates: ahead, color: Color(hex: leg.line.color)))
+                out.append(Piece(id: "a\(k)", coordinates: ahead, color: Color.line(leg.line.color)))
             }
         }
         return out
@@ -91,7 +91,7 @@ struct GuidanceView: View {
     private var trains: [TrainPin] {
         guard let leg = guide.currentLeg, let seg = leg.segment,
               let low = leg.segIndex.min(), let high = leg.segIndex.max() else { return [] }
-        let color = Color(hex: leg.line.color)
+        let color = Color.line(leg.line.color)
         var out: [TrainPin] = []
         for p in store.placed(leg.line) where p.segment == seg && p.towardStart == leg.towardStart {
             guard p.row >= Double(low) - 3, p.row <= Double(high) + 1,
@@ -251,7 +251,7 @@ struct GuidanceView: View {
                     LineBadge(line: line, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            if guide.phase != .finished { LiveDot(color: Color(hex: line.color)) }
+                            if guide.phase != .finished { LiveDot(color: Color.line(line.color)) }
                             Text(guide.statusLabel)
                                 .font(.pre(13.5, .semibold))
                                 .foregroundStyle(.white.opacity(0.75))
@@ -321,7 +321,7 @@ struct GuidanceView: View {
                 Rectangle().fill(Palette.hairline).frame(width: 1, height: 38)
                 stat(value: guide.phase == .finished ? "도착" : KST.hm(guide.arrivalTime), unit: "", label: "도착")
             }
-            ProgressBar(value: guide.progress, tint: Color(hex: guide.current?.line.color ?? "#1A6DFF"), height: 5)
+            ProgressBar(value: guide.progress, tint: Color.line(guide.current?.line.color ?? "#1A6DFF"), height: 5)
             if let target, guide.stops.indices.contains(target.id - 1), guide.phase != .finished {
                 FastExitLine(station: target.name, line: target.line,
                              previous: guide.stops[target.id - 1].name, nextLine: target.nextLine)

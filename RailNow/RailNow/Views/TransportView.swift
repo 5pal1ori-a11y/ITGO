@@ -463,7 +463,7 @@ private struct TimeBar: View {
     var body: some View {
         let parts: [(color: Color, minutes: Int)] =
             (option.walkMinutes > 0 ? [(Palette.faint.opacity(0.6), option.walkMinutes)] : [])
-            + option.plan.legs.map { (Color(hex: $0.line.color), max($0.minutes, 1)) }
+            + option.plan.legs.map { (Color.line($0.line.color), max($0.minutes, 1)) }
         let sum = CGFloat(max(parts.reduce(0) { $0 + $1.minutes }, 1))
         GeometryReader { geo in
             let usable = max(geo.size.width - CGFloat(parts.count - 1) * 3, 10)
@@ -562,7 +562,7 @@ struct RouteDetailSheet: View {
                 MapPolyline(coordinates: item.points)
                     .stroke(Color.white, style: StrokeStyle(lineWidth: 10, lineCap: .round, lineJoin: .round))
                 MapPolyline(coordinates: item.points)
-                    .stroke(Color(hex: item.leg.line.color), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.line(item.leg.line.color), style: StrokeStyle(lineWidth: 6, lineCap: .round, lineJoin: .round))
             }
             // 갈아타는 곳: [이전 노선] ▸ [다음 노선]
             ForEach(Array(legCoordinates.dropFirst().enumerated()), id: \.offset) { k, item in
@@ -669,7 +669,7 @@ struct RouteDetailSheet: View {
                 TimelineRow(marker: .bar(leg.line), title: nil, trailing: nil) {
                     Text("\(leg.hops)개 역을 지나요 · \(leg.minutes)분")
                         .font(.pre(14, .semibold))
-                        .foregroundStyle(Color(hex: leg.line.color))
+                        .foregroundStyle(Color.line(leg.line.color))
                 }
                 if leg.id == option.plan.legs.count - 1 {
                     TimelineRow(marker: .end(leg.line), title: "\(leg.to)역", subtitle: "도착", trailing: KST.hm(time.1)) {
@@ -748,9 +748,9 @@ private struct SegmentBar: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                     }
-                    .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor(hex: part.line?.color ?? "#000000"))
+                    .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor.line(part.line?.color ?? "#000000"))
                     .frame(width: width, height: 24)
-                    .background(part.line.map { Color(hex: $0.color) } ?? Palette.raised, in: Capsule())
+                    .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: Capsule())
                 }
             }
         }
@@ -816,10 +816,10 @@ private struct TimelineRow<Extra: View>: View {
         case .line(let line):
             LineBadge(line: line, size: 26).padding(.top, 4)
         case .bar(let line):
-            Rectangle().fill(Color(hex: line.color)).frame(width: 5).frame(minHeight: 40)
+            Rectangle().fill(Color.line(line.color)).frame(width: 5).frame(minHeight: 40)
         case .end(let line):
             Circle().fill(Color.white).frame(width: 16, height: 16)
-                .overlay(Circle().stroke(Color(hex: line.color), lineWidth: 4)).padding(.top, 8)
+                .overlay(Circle().stroke(Color.line(line.color), lineWidth: 4)).padding(.top, 8)
         }
     }
 }

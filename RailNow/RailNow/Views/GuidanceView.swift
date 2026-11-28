@@ -91,8 +91,8 @@ struct GuidanceListView: View {
     /// 노선색 판 위에 지금 역 이름을 크게 쓴다. 기다리는 중이면 탈 노선 색을 쓴다.
     private func hero(_ current: RideStop) -> some View {
         let line = guide.phase == .waiting ? (guide.currentLeg?.line ?? current.line) : current.line
-        let tint = Color(hex: line.color)
-        let ink = Color.onColor(hex: line.color)
+        let tint = Color.line(line.color)
+        let ink = Color.onColor.line(line.color)
 
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
@@ -267,7 +267,7 @@ private struct StopLine: View {
     let last: Bool
 
     var body: some View {
-        let tint = Color(hex: stop.line.color)
+        let tint = Color.line(stop.line.color)
         let after = Color(hex: (stop.nextLine ?? stop.line).color)
         HStack(spacing: 14) {
             ZStack {
@@ -304,7 +304,7 @@ private struct StopLine: View {
             if mode == .current {
                 Text("지금")
                     .font(.pre(12, .bold))
-                    .foregroundStyle(Color.onColor(hex: stop.line.color))
+                    .foregroundStyle(Color.onColor.line(stop.line.color))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(tint, in: Capsule())
@@ -316,7 +316,7 @@ private struct StopLine: View {
 
     private var captionColor: Color {
         switch stop.kind {
-        case .transfer: return Color(hex: stop.nextLine?.color ?? stop.line.color)
+        case .transfer: return Color.line(stop.nextLine?.color ?? stop.line.color)
         case .arrive: return Palette.accent
         default: return Palette.sub
         }

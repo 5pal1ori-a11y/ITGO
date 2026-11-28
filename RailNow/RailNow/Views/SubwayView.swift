@@ -180,7 +180,7 @@ struct SubwayView: View {
                     HStack(spacing: 6) {
                         ForEach(0..<line.segments.count, id: \.self) { i in
                             Chip(title: line.segmentTitle(i), selected: i == min(segment, line.segments.count - 1),
-                                 selectedFill: Color(hex: line.color), selectedText: Color.onColor(hex: line.color)) {
+                                 selectedFill: Color.line(line.color), selectedText: Color.onColor.line(line.color)) {
                                 segment = i
                             }
                         }
@@ -205,13 +205,13 @@ struct SubwayView: View {
                 if on {
                     Text(item.name)
                         .font(.pre(14, .bold))
-                        .foregroundStyle(Color.onColor(hex: item.color))
+                        .foregroundStyle(Color.onColor.line(item.color))
                 }
             }
             .padding(.leading, 6)
             .padding(.trailing, on ? 12 : 6)
             .frame(height: 36)
-            .background(on ? Color(hex: item.color) : Palette.raised, in: Capsule())
+            .background(on ? Color.line(item.color) : Palette.raised, in: Capsule())
         }
         .buttonStyle(PressStyle(scale: 0.95))
         .accessibilityLabel(item.name)
@@ -236,7 +236,7 @@ struct SubwayView: View {
                     footer(line)
                 } header: {
                     DiagramHeader(
-                        tint: Color(hex: line.color),
+                        tint: Color.line(line.color),
                         upTitle: loopMain ? "외선순환" : "\(stations.first ?? "") 방면",
                         downTitle: loopMain ? "내선순환" : "\(stations.last ?? "") 방면",
                         upCount: up,
@@ -331,7 +331,7 @@ private struct LineDiagram: View {
     let onSelect: (SubwayTrain) -> Void
 
     var body: some View {
-        let tint = Color(hex: line.color)
+        let tint = Color.line(line.color)
         VStack(spacing: 0) {
             ForEach(Array(stations.enumerated()), id: \.offset) { index, name in
                 StationRow(
@@ -460,8 +460,8 @@ private struct TrainChip: View {
     }
 
     var body: some View {
-        let tint = Color(hex: line.color)
-        let ink = Color.onColor(hex: line.color)
+        let tint = Color.line(line.color)
+        let ink = Color.onColor.line(line.color)
         HStack(spacing: 4) {
             Image(systemName: "tram.fill")
                 .font(.system(size: 11, weight: .semibold))
@@ -529,7 +529,7 @@ struct LinePickerSheet: View {
                             .cardSurface(18)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .stroke(on ? Color(hex: line.color) : Color.clear, lineWidth: 2.5)
+                                    .stroke(on ? Color.line(line.color) : Color.clear, lineWidth: 2.5)
                             )
                         }
                         .buttonStyle(PressStyle(scale: 0.96))
@@ -556,8 +556,8 @@ struct SubwayTrainSheet: View {
     let train: SubwayTrain
 
     var body: some View {
-        let tint = Color(hex: line.color)
-        let ink = Color.onColor(hex: line.color)
+        let tint = Color.line(line.color)
+        let ink = Color.onColor.line(line.color)
         let dest = SubwayLine.normalize(train.destination)
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {

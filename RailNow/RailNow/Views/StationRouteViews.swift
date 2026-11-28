@@ -105,13 +105,13 @@ struct StationSheet: View {
                 LineBadge(line: item, size: 22)
                 Text(item.name)
                     .font(.pre(13.5, .bold))
-                    .foregroundStyle(on ? Color.onColor(hex: item.color) : Palette.ink)
+                    .foregroundStyle(on ? Color.onColor.line(item.color) : Palette.ink)
                     .lineLimit(1)
             }
             .padding(.leading, 5)
             .padding(.trailing, 12)
             .frame(height: 34)
-            .background(on ? Color(hex: item.color) : Palette.surface, in: Capsule())
+            .background(on ? Color.line(item.color) : Palette.surface, in: Capsule())
             .overlay(Capsule().stroke(on ? Color.white.opacity(0.6) : Color.clear, lineWidth: 1))
         }
         .buttonStyle(PressStyle(scale: 0.95))
@@ -188,8 +188,8 @@ struct StationSign: View {
     let after: String?
 
     var body: some View {
-        let tint = Color(hex: line.color)
-        let ink = Color.onColor(hex: line.color)
+        let tint = Color.line(line.color)
+        let ink = Color.onColor.line(line.color)
         ZStack {
             HStack(spacing: 4) {
                 if let before {
@@ -262,7 +262,7 @@ struct LegView: View {
     @State private var expanded = false
 
     var body: some View {
-        let tint = Color(hex: leg.line.color)
+        let tint = Color.line(leg.line.color)
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 0) {
                 LineBadge(line: leg.line, size: 28)
@@ -440,7 +440,7 @@ struct StationStrip: View {
     }
 
     var body: some View {
-        let tint = Color(hex: spot.line.color)
+        let tint = Color.line(spot.line.color)
         let visible = trains.filter { abs(offset($0)) <= 2.45 }
         let ks = Array(-2...2).filter { name($0) != nil }
 

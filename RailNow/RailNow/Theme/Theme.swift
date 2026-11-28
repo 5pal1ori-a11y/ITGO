@@ -38,21 +38,38 @@ extension Color {
     }
 }
 
+extension Color {
+    /// 노선 구분용 색. 다크 모드에서 어두운 노선색(1호선 남색 등)은 바탕과 구분되게 밝힌다.
+    static func line(_ hex: String) -> Color {
+        let base = UIColor(Color(hex: hex))
+        return Color(UIColor { traits in
+            guard traits.userInterfaceStyle == .dark else { return base }
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            base.getRed(&r, green: &g, blue: &b, alpha: &a)
+            let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            guard lum < 0.42 else { return base }
+            let k = min(0.45, (0.42 - lum) * 1.4)
+            return UIColor(red: r + (1 - r) * k, green: g + (1 - g) * k, blue: b + (1 - b) * k, alpha: a)
+        })
+    }
+}
+
 /// 색 체계. 강조색은 Primary 하나만 쓰고, 그 밖의 채도 높은 색은 노선색·열차 종류색·상태색뿐이다.
 enum Palette {
-    static let background = Color(light: "#F5F7FA", dark: "#0E1014")   // 아주 밝은 쿨 그레이
-    static let surface = Color(light: "#FFFFFF", dark: "#181A1F")
-    static let raised = Color(light: "#EEF1F5", dark: "#23262D")        // 입력칸·보조 버튼 바탕
-    static let hairline = Color(light: "#E6E9EE", dark: "#2A2E36")
-    static let ink = Color(light: "#1C2128", dark: "#F1F3F6")           // 짙은 차콜
-    static let sub = Color(light: "#6B7280", dark: "#9AA1AC")           // 중간 톤 그레이
-    static let faint = Color(light: "#949CA8", dark: "#6B717C")
-    static let accent = Color(light: "#2563EB", dark: "#5B8DEF")        // Primary
-    static let accentSoft = Color(light: "#EAF1FD", dark: "#1B2740")
-    static let live = Color(light: "#1E9E5A", dark: "#34C77B")          // Success
-    static let star = Color(light: "#F59E0B", dark: "#FBBF24")          // Warning(앰버)·즐겨찾기
-    static let error = Color(light: "#E5484D", dark: "#F2555A")
-    static let track = Color(light: "#E9ECF1", dark: "#2A2E36")
+    // 라이트: 쿨 화이트 바탕에 흰 면, 차콜 글자. 다크: 반전이 아니라 따로 고른 짙은 회청색 단계.
+    static let background = Color(light: "#FAFBFC", dark: "#0F1114")   // 화면 바탕
+    static let surface = Color(light: "#FFFFFF", dark: "#17191D")      // 시트·지도 위 조작부·설정 묶음
+    static let raised = Color(light: "#F1F3F5", dark: "#22252A")        // 입력칸·눌린 상태
+    static let hairline = Color(light: "#E4E7EB", dark: "#2A2D33")      // 구분선
+    static let ink = Color(light: "#16191D", dark: "#ECEEF1")           // 본문
+    static let sub = Color(light: "#646B75", dark: "#9DA3AC")           // 보조
+    static let faint = Color(light: "#99A0AA", dark: "#676D77")         // 아주 옅은 보조(장식 아님)
+    static let accent = Color(light: "#1F5FE0", dark: "#6B9BFF")        // 주요 동작에만
+    static let accentSoft = Color(light: "#EDF2FD", dark: "#1C2638")
+    static let live = Color(light: "#18935A", dark: "#3CC383")          // 실시간 점에만
+    static let star = Color(light: "#E8A100", dark: "#F5C04A")
+    static let error = Color(light: "#D93A3F", dark: "#F0595D")
+    static let track = Color(light: "#EEF0F3", dark: "#22252A")
     static let night = Color(hex: "#1C2128")
 
     // 예전 화면에서 쓰던 이름. 새 색 체계로 이어 둔다.
@@ -75,9 +92,9 @@ enum Palette {
 /// 모서리 규칙: 작은 배지·칩 10, 버튼·입력칸 14, 묶음(섹션)·시트 20
 /// 모서리 규칙: 배지·입력칸·아이콘 칸 small, 버튼·조작부 medium, 카드·목록 묶음 large
 enum Radius {
-    static let small: CGFloat = 10
-    static let medium: CGFloat = 14
-    static let large: CGFloat = 18
+    static let small: CGFloat = 6
+    static let medium: CGFloat = 10
+    static let large: CGFloat = 12
 }
 
 /// 간격 규칙(4의 배수). 화면 좌우 여백은 gutter.
@@ -94,13 +111,13 @@ enum Space {
 /// 글자 위계: 화면 제목 > 시트 제목 > 구역 제목 > 줄 제목 > 본문 > 보조 > 아주 작은 표시.
 /// 운행 시간·분·번호 같은 숫자는 num()으로 쓴다(SF 숫자, 자리 고정).
 extension Font {
-    static var titleL: Font { .pre(26, .bold) }      // 화면 제목
-    static var titleM: Font { .pre(20, .bold) }      // 큰 숫자·시트 제목
-    static var section: Font { .pre(17, .bold) }     // 구역 제목
-    static var rowTitle: Font { .pre(16, .semibold) }
-    static var body15: Font { .pre(15, .medium) }
-    static var caption13: Font { .pre(13, .medium) }
-    static var micro: Font { .pre(11.5, .semibold) }
+    static var titleL: Font { .pre(24, .bold) }      // 화면 제목
+    static var titleM: Font { .pre(19, .semibold) }  // 시트 제목
+    static var section: Font { .pre(13, .semibold) } // 구역 머리(작고 차분하게)
+    static var rowTitle: Font { .pre(16, .medium) }
+    static var body15: Font { .pre(15, .regular) }
+    static var caption13: Font { .pre(13, .regular) }
+    static var micro: Font { .pre(11.5, .medium) }
 
     /// 숫자 전용: 자리 폭이 같아 시간이 바뀌어도 흔들리지 않는다.
     static func num(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
