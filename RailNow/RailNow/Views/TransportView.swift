@@ -27,6 +27,7 @@ struct TransportView: View {
             }
         }
         .background(Palette.background.ignoresSafeArea())
+        .ignoresSafeArea(.keyboard)
     }
 
     private func mode(_ title: String, icon: String, _ value: TransportMode) -> some View {
@@ -74,20 +75,21 @@ struct RoutesPane: View {
     private var fromLabel: String { from.isEmpty ? RouteSheet.here : from }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                BrandHeader {
-                    VStack(alignment: .leading, spacing: 16) {
-                        Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지")
-                            .font(.pre(28, .bold))
-                            .foregroundStyle(.white)
-                        fields
-                    }
-                    .padding(.horizontal, 20)
-                    .padding(.top, 4)
-                    .padding(.bottom, 22)
+        VStack(spacing: 0) {
+            // 남색 입력 영역은 스크롤 밖에 고정한다(스크롤·키보드에 밀려 빈칸이 생기지 않게).
+            BrandHeader {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지")
+                        .font(.pre(28, .bold))
+                        .foregroundStyle(.white)
+                    fields
                 }
+                .padding(.horizontal, 20)
+                .padding(.top, 4)
+                .padding(.bottom, 22)
+            }
 
+            ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if to.isEmpty {
                         suggestions
@@ -100,6 +102,7 @@ struct RoutesPane: View {
             }
         }
         .background(Palette.background)
+        .ignoresSafeArea(.keyboard)
         .onAppear {
             location.start()
             consumeRequest()
