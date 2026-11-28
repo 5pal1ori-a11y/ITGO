@@ -18,11 +18,8 @@ jobs:
           KEY: ${{ secrets.DATA_GO_KR_KEY }}
         run: |
           enc=$(python3 -c "import urllib.parse,os;k=os.environ['KEY'];print(k if '%' in k else urllib.parse.quote(k,safe=''))")
-          for svc in TrainInfoService TrainInfoService_v2 TrainInfoService1 TrainInfo; do
-            for host in apis.data.go.kr; do
-              for scheme in https http; do
-                body=$(curl -sS -m 15 "$scheme://$host/1613000/$svc/getCtyCodeList?serviceKey=$enc&_type=json&numOfRows=5&pageNo=1" 2>&1 | tr -s ' \n' ' ' | head -c 220)
-                echo "::notice::$scheme $svc -> $body"
-              done
-            done
+          d=$(TZ=Asia/Seoul date +%Y%m%d)
+          for path in "TrainInfo/GetCtyCodeList?" "TrainInfo/GetCtyAcctoTrainSttnList?cityCode=11&" "TrainInfo/GetStrtpntAlocFndTrainInfo?depPlaceId=NAT010000&arrPlaceId=NAT014445&depPlandTime=$d&" "TrainInfo/getCtyCodeList?"; do
+            body=$(curl -sS -m 15 "https://apis.data.go.kr/1613000/${path}serviceKey=$enc&_type=json&numOfRows=3&pageNo=1" 2>&1 | tr -s ' \n' ' ' | head -c 260)
+            echo "::notice::${path%%\?*} -> $body"
           done
