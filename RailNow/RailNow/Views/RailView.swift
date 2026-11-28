@@ -57,54 +57,72 @@ struct RailView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    Spacer()
-                    SourcePill(source: store.railSource, liveLabel: "오늘 시간표")
-                }
-                .padding(.top, 14)
-                .padding(.bottom, 10)
-
+                // 지도: 위치 표시만. 열차 정보는 아래 목록에서 비교한다.
                 map(active: active, routes: routes)
 
+                // 종류 거르기
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         Chip(title: "전체", selected: filter == nil) { filter = nil }
                         ForEach(RailKind.allCases) { kind in
                             Chip(title: kind.rawValue, dot: kind.color, selected: filter == kind) { filter = kind }
                         }
                     }
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 16)
                 }
-                .padding(.horizontal, -20)
-                .padding(.top, 16)
+                .padding(.top, 14)
 
-                SectionTitle(title: "운행 중", trailing: "\(active.count)대")
-                    .padding(.top, 26)
-                    .padding(.bottom, 12)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("운행 중")
+                        .font(.section)
+                        .foregroundStyle(Palette.ink)
+                    Text("\(active.count)대")
+                        .font(.pre(15, .bold))
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
+                    Spacer()
+                    SourcePill(source: store.railSource, liveLabel: "오늘 시간표")
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 22)
+                .padding(.bottom, 8)
 
-                if active.isEmpty {
-                    Card {
-                        Text("운행 중인 기차가 없어요")
-                            .font(.pre(15))
+                // 목록 머리: 열차 / 구간 / 다음 역
+                HStack(spacing: 0) {
+                    Text("열차").frame(width: 92, alignment: .leading)
+                    Text("구간 · 지금 위치")
+                    Spacer()
+                    Text("다음 역")
+                }
+                .font(.micro)
+                .foregroundStyle(Palette.faint)
+                .padding(.horizontal, 32)
+                .padding(.bottom, 6)
+
+                VStack(spacing: 0) {
+                    if active.isEmpty {
+                        Text("지금 운행 중인 기차가 없어요")
+                            .font(.body15)
                             .foregroundStyle(Palette.sub)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 20)
+                            .padding(.vertical, 28)
                     }
-                }
-                LazyVStack(spacing: 10) {
-                    ForEach(active) { item in
-                        Button {
-                            selected = item.train
-                        } label: {
-                            RailRow(item: item, now: now)
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(active.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 { RowDivider(inset: 108) }
+                            Button {
+                                selected = item.train
+                            } label: {
+                                RailRow(item: item, now: now)
+                            }
+                            .buttonStyle(PressStyle(scale: 0.99))
                         }
-                        .buttonStyle(PressStyle(scale: 0.98))
                     }
                 }
-
+                .groupSurface()
+                .padding(.horizontal, 16)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 36)
+            .padding(.bottom, 28)
         }
     }
 
@@ -112,7 +130,7 @@ struct RailView: View {
         Map(position: $camera) {
             ForEach(routes) { route in
                 MapPolyline(coordinates: route.coordinates)
-                    .stroke(route.kind.color.opacity(0.8), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
+                    .stroke(route.kind.color.opacity(0.7), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             ForEach(active) { item in
                 Annotation(item.train.title, coordinate: item.position.coordinate, anchor: .center) {
@@ -121,10 +139,9 @@ struct RailView: View {
                     } label: {
                         Circle()
                             .fill(item.train.kind.color)
-                            .frame(width: 13, height: 13)
-                            .overlay(Circle().stroke(Color.white, lineWidth: 2.5))
-                            .shadow(color: item.train.kind.color.opacity(0.6), radius: 5)
-                            .padding(8)
+                            .frame(width: 11, height: 11)
+                            .overlay(Circle().stroke(Color.white, lineWidth: 2))
+                            .padding(9)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -133,21 +150,23 @@ struct RailView: View {
             }
         }
         .mapStyle(.standard(elevation: .flat, emphasis: .muted, pointsOfInterest: .excludingAll))
-        .frame(height: 320)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(height: 260)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
         .overlay(alignment: .bottomLeading) {
             Text("시간표로 어림한 위치예요")
-                .font(.pre(12, .semibold))
-                .foregroundStyle(Palette.ink)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(.regularMaterial, in: Capsule())
-                .padding(12)
+                .font(.micro)
+                .foregroundStyle(Palette.sub)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5)
+                .background(Palette.surface, in: Capsule())
+                .padding(10)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
     }
 }
 
-/// 달리는 열차 카드.
+/// 달리는 열차 한 줄: 종류·번호 | 출발→도착과 지금 구간 | 다음 역까지 남은 시간
 struct RailRow: View {
     let item: ActiveRail
     let now: Date
@@ -155,53 +174,62 @@ struct RailRow: View {
     var body: some View {
         let train = item.train
         let pos = item.position
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 8) {
-                    KindBadge(kind: train.kind, text: train.kindName)
-                    if !train.number.isEmpty {
-                        Text(train.number)
-                            .font(.pre(13.5, .semibold))
-                            .foregroundStyle(Palette.sub)
-                            .monospacedDigit()
-                    }
-                    Spacer()
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(pos.next)까지")
-                            .font(.pre(13, .semibold))
-                            .foregroundStyle(Palette.sub)
-                            .lineLimit(1)
-                        Text(pos.nextTime.timeIntervalSince(now) < 60 ? "곧 도착" : minutesText(pos.nextTime.timeIntervalSince(now)))
-                            .font(.pre(16, .bold))
-                            .foregroundStyle(Palette.accent)
-                            .monospacedDigit()
-                    }
-                }
-                HStack(spacing: 8) {
-                    Text(train.origin)
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 13, weight: .heavy))
-                        .foregroundStyle(Palette.faint)
-                    Text(train.destination)
-                    Spacer()
-                }
-                .font(.pre(19, .bold))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
+        let left = pos.nextTime.timeIntervalSince(now)
 
-                VStack(spacing: 6) {
-                    ProgressBar(value: pos.progress, tint: train.kind.color)
-                    HStack {
-                        Text("\(pos.previous) → \(pos.next)")
-                        Spacer()
-                        Text("\(KST.hm(train.arrive)) 종착")
-                            .monospacedDigit()
-                    }
-                    .font(.pre(12.5, .medium))
-                    .foregroundStyle(Palette.sub)
+        HStack(alignment: .center, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                KindBadge(kind: train.kind, text: train.kindName)
+                if !train.number.isEmpty {
+                    Text(train.number)
+                        .font(.caption13)
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
                 }
             }
+            .frame(width: 92, alignment: .leading)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Text(train.origin)
+                    Image(systemName: "arrow.right")
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(Palette.faint)
+                    Text(train.destination)
+                }
+                .font(.rowTitle)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+
+                ProgressBar(value: pos.progress, tint: train.kind.color, height: 3)
+                    .frame(maxWidth: 140)
+
+                Text("\(pos.previous) → \(pos.next)")
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(left < 60 ? "곧" : minutesText(left))
+                    .font(.pre(16, .bold))
+                    .foregroundStyle(Palette.accent)
+                    .monospacedDigit()
+                Text(pos.next)
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .lineLimit(1)
+                Text("\(KST.hm(train.arrive)) 종착")
+                    .font(.micro)
+                    .foregroundStyle(Palette.faint)
+                    .monospacedDigit()
+            }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
     }
 }
 
@@ -224,33 +252,30 @@ struct RailTrainSheet: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(spacing: 8) {
-                        Text(train.kindName)
-                            .font(.pre(13, .bold))
-                            .foregroundStyle(train.kind.color)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(.white, in: Capsule())
+                        KindBadge(kind: train.kind, text: train.kindName)
                         if !train.number.isEmpty {
                             Text("\(train.number) 열차")
                                 .font(.pre(14, .semibold))
-                                .foregroundStyle(.white.opacity(0.8))
+                                .foregroundStyle(Palette.sub)
                                 .monospacedDigit()
                         }
                         Spacer()
                         Text(train.route.name)
-                            .font(.pre(13, .semibold))
-                            .foregroundStyle(.white.opacity(0.8))
+                            .font(.caption13)
+                            .foregroundStyle(Palette.sub)
                     }
                     HStack(spacing: 10) {
                         Text(train.origin)
-                        Image(systemName: "arrow.right").font(.system(size: 18, weight: .heavy))
+                        Image(systemName: "arrow.right")
+                            .font(.system(size: 16, weight: .heavy))
+                            .foregroundStyle(Palette.faint)
                         Text(train.destination)
                     }
-                    .font(.pre(30, .bold))
-                    .foregroundStyle(.white)
+                    .font(.titleL)
+                    .foregroundStyle(Palette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .padding(.top, 16)
+                    .padding(.top, 14)
 
                     Group {
                         if let position {
@@ -261,17 +286,17 @@ struct RailTrainSheet: View {
                             Text("\(KST.hm(train.arrive)) 운행 종료")
                         }
                     }
-                    .font(.pre(15.5, .semibold))
-                    .foregroundStyle(.white.opacity(0.9))
+                    .font(.pre(15, .semibold))
+                    .foregroundStyle(Palette.accent)
                     .monospacedDigit()
-                    .padding(.top, 8)
+                    .padding(.top, 6)
 
-                    ProgressBar(value: position?.progress ?? (now < train.depart ? 0 : 1), tint: .white, track: .white.opacity(0.25), height: 5)
-                        .padding(.top, 18)
+                    ProgressBar(value: position?.progress ?? (now < train.depart ? 0 : 1), tint: train.kind.color, height: 4)
+                        .padding(.top, 14)
                 }
-                .padding(22)
-                .background(train.kind.color, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                .padding(.top, 28)
+                .padding(18)
+                .groupSurface()
+                .padding(.top, 24)
 
                 Card(padding: 18) {
                     VStack(spacing: 0) {

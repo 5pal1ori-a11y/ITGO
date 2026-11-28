@@ -8,17 +8,17 @@ struct TransportView: View {
     var body: some View {
         VStack(spacing: 0) {
             // 남색 머리: 길찾기 화면은 아래 입력칸까지 이어지고, 기차는 여기서 둥글게 끝난다.
-            BrandHeader(bottomRadius: store.transportMode == .rail ? 28 : 0) {
+            BrandHeader {
                 HStack(spacing: 4) {
                     mode("길찾기", icon: "arrow.triangle.turn.up.right.diamond.fill", .routes)
                     mode("지하철", icon: "tram.fill", .subway)
                     mode("기차", icon: "train.side.front.car", .rail)
                 }
-                .padding(4)
-                .background(Palette.track, in: Capsule())
-                .padding(.horizontal, 20)
+                .padding(3)
+                .background(Palette.track, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                .padding(.horizontal, 16)
                 .padding(.top, 8)
-                .padding(.bottom, store.transportMode == .rail ? 18 : 12)
+                .padding(.bottom, 10)
             }
 
             switch store.transportMode {
@@ -42,8 +42,12 @@ struct TransportView: View {
             }
             .foregroundStyle(on ? Palette.ink : Palette.sub)
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(on ? Palette.surface : Color.clear, in: Capsule())
+            .frame(height: 34)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(on ? Palette.surface : Color.clear)
+                    .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
+            )
         }
         .buttonStyle(PressStyle(scale: 0.96))
     }
@@ -80,14 +84,11 @@ struct RoutesPane: View {
             // 남색 입력 영역은 스크롤 밖에 고정한다(스크롤·키보드에 밀려 빈칸이 생기지 않게).
             BrandHeader {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(to.isEmpty ? "어디로 가세요?" : "\(to)까지 가는 길이에요")
-                        .font(.pre(26, .bold))
-                        .foregroundStyle(Palette.ink)
                     fields
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .padding(.bottom, 22)
+                .padding(.horizontal, 16)
+                .padding(.top, 2)
+                .padding(.bottom, 12)
             }
 
             ScrollView {
@@ -98,8 +99,8 @@ struct RoutesPane: View {
                         results
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.bottom, 40)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 28)
             }
         }
         .background(Palette.background)
@@ -194,7 +195,8 @@ struct RoutesPane: View {
             }
             .padding(.trailing, 12)
         }
-        .background(Palette.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.medium, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
     }
 
     private func fieldRow(dot: Color, label: String, value: String, isHere: Bool, empty: Bool = false, action: @escaping () -> Void) -> some View {
@@ -214,13 +216,13 @@ struct RoutesPane: View {
                     .foregroundStyle(Palette.sub)
                     .frame(width: 34, alignment: .leading)
                 Text(value)
-                    .font(.pre(17, .bold))
+                    .font(.rowTitle)
                     .foregroundStyle(empty ? Palette.faint : Palette.ink)
                     .lineLimit(1)
                 Spacer()
             }
             .padding(.horizontal, 14)
-            .frame(height: 58)
+            .frame(height: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -231,64 +233,81 @@ struct RoutesPane: View {
     @ViewBuilder
     private var suggestions: some View {
         let places = [
-            Place(icon: "house.fill", label: "집", tint: Color(hex: "#F59E0B"), station: settings.homeStation),
-            Place(icon: "briefcase.fill", label: "회사", tint: Color(hex: "#8B5CF6"), station: settings.workStation),
+            Place(icon: "house.fill", label: "집", tint: Palette.accent, station: settings.homeStation),
+            Place(icon: "briefcase.fill", label: "회사", tint: Palette.accent, station: settings.workStation),
         ].filter { !$0.station.isEmpty }
-        let favorites = settings.favoriteStations.compactMap { $0.split(separator: "|").last.map(String.init) }
+        let favorites = Array(Set(settings.favoriteStations.compactMap { $0.split(separator: "|").last.map(String.init) })).sorted()
+        let recents: [[String]] = settings.recentRoutes.prefix(5)
+            .map { $0.split(separator: ">", maxSplits: 1).map(String.init) }
+            .filter { $0.count == 2 }
 
-        if !places.isEmpty || !favorites.isEmpty || !settings.recentRoutes.isEmpty {
-            SectionTitle(title: "바로 가기")
-                .padding(.top, 30)
-                .padding(.bottom, 12)
+        if places.isEmpty && favorites.isEmpty && recents.isEmpty {
+            Text("집·회사나 즐겨찾는 역을 정해 두면 여기서 바로 고를 수 있어요")
+                .font(.body15)
+                .foregroundStyle(Palette.sub)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .groupSurface()
+                .padding(.top, 16)
+        }
+
+        if !places.isEmpty || !favorites.isEmpty {
+            sectionLabel("즐겨찾는 목적지")
             VStack(spacing: 0) {
-                ForEach(places, id: \.label) { place in
-                    suggestionRow(icon: place.icon, tint: place.tint, title: "\(place.label) · \(place.station)역") { to = place.station }
+                ForEach(Array(places.enumerated()), id: \.element.label) { index, place in
+                    if index > 0 { RowDivider() }
+                    suggestionRow(icon: place.icon, tint: place.tint, title: place.label, subtitle: "\(place.station)역") { to = place.station }
                 }
-                ForEach(settings.recentRoutes.prefix(4), id: \.self) { key in
-                    let parts = key.split(separator: ">", maxSplits: 1).map(String.init)
-                    if parts.count == 2 {
-                        suggestionRow(icon: "clock.arrow.circlepath", tint: Palette.sub, title: "\(parts[0])에서 \(parts[1])까지") {
-                            from = parts[0] == RouteSheet.here ? "" : parts[0]
-                            to = parts[1]
-                        }
+                ForEach(Array(favorites.enumerated()), id: \.element) { index, name in
+                    if index > 0 || !places.isEmpty { RowDivider() }
+                    suggestionRow(icon: "star.fill", tint: Palette.star, title: "\(name)역", subtitle: nil) { to = name }
+                }
+            }
+            .groupSurface()
+        }
+
+        if !recents.isEmpty {
+            HStack {
+                sectionLabel("최근 검색")
+                Spacer()
+                Button("지우기") { settings.recentRoutes = [] }
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .padding(.top, 20)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(recents.enumerated()), id: \.offset) { index, parts in
+                    if index > 0 { RowDivider() }
+                    suggestionRow(icon: "clock.arrow.circlepath", tint: Palette.sub, title: "\(parts[0]) → \(parts[1])", subtitle: nil) {
+                        from = parts[0] == RouteSheet.here ? "" : parts[0]
+                        to = parts[1]
                     }
                 }
-                ForEach(Array(Set(favorites)).sorted(), id: \.self) { name in
-                    suggestionRow(icon: "star.fill", tint: Palette.star, title: "\(name)역") { to = name }
-                }
             }
-            .cardSurface(20)
-        } else {
-            Card {
-                Text("홈에서 집·회사를 정해 두세요")
-                    .font(.pre(14))
-                    .foregroundStyle(Palette.sub)
-            }
-            .padding(.top, 24)
+            .groupSurface()
         }
     }
 
-    private func suggestionRow(icon: String, tint: Color, title: String, action: @escaping () -> Void) -> some View {
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.section)
+            .foregroundStyle(Palette.ink)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
+            .padding(.leading, 2)
+    }
+
+    private func suggestionRow(icon: String, tint: Color, title: String, subtitle: String?, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: icon)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(tint, in: Circle())
-                Text(title)
-                    .font(.pre(16, .semibold))
-                    .foregroundStyle(Palette.ink)
-                Spacer()
+            ListRow(title: title, subtitle: subtitle) {
+                IconTile(icon: icon, tint: tint)
+            } trailing: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(Palette.faint)
             }
-            .padding(.horizontal, 16)
-            .frame(height: 56)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.98))
+        .buttonStyle(PressStyle(scale: 0.99))
     }
 
     // MARK: 추천 경로
@@ -304,108 +323,112 @@ struct RoutesPane: View {
     private var results: some View {
         let list = RoutePlanner.options(starts: starts, to: to)
         if from.isEmpty && location.location == nil {
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(location.denied ? "위치를 쓸 수 없어요" : "위치를 찾고 있어요")
-                        .font(.pre(16, .bold))
-                        .foregroundStyle(Palette.ink)
-                    Text("타는 역을 직접 골라도 돼요")
-                        .font(.pre(14))
-                        .foregroundStyle(Palette.sub)
-                }
-            }
-            .padding(.top, 20)
+            notice(location.denied ? "위치를 쓸 수 없어요" : "위치를 찾고 있어요", detail: "타는 역을 직접 골라도 돼요")
         } else if list.isEmpty {
-            Card {
-                Text("길을 찾지 못했어요")
-                    .font(.pre(15))
-                    .foregroundStyle(Palette.sub)
-            }
-            .padding(.top, 20)
+            notice("길을 찾지 못했어요", detail: "다른 역을 골라 보세요")
         } else {
-            SectionTitle(title: "추천 경로")
-                .padding(.top, 28)
-                .padding(.bottom, 12)
-            VStack(spacing: 12) {
-                ForEach(list) { option in
-                    RouteOptionCard(option: option) { detail = option } onStart: { start(option) }
+            HStack(alignment: .firstTextBaseline) {
+                sectionLabel("\(to)까지 \(list.count)개 경로")
+                Spacer()
+                Text("시간·요금은 예상값이에요")
+                    .font(.micro)
+                    .foregroundStyle(Palette.faint)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(list.enumerated()), id: \.element.id) { index, option in
+                    if index > 0 { RowDivider(inset: 16) }
+                    RouteOptionCard(option: option, best: index == 0) { detail = option } onStart: { start(option) }
                 }
             }
-            Text("시간·요금은 예상값이에요")
-                .font(.pre(12.5))
-                .foregroundStyle(Palette.sub)
-                .lineSpacing(3)
-                .padding(.top, 16)
+            .groupSurface()
         }
+    }
+
+    private func notice(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.rowTitle)
+                .foregroundStyle(Palette.ink)
+            Text(detail)
+                .font(.caption13)
+                .foregroundStyle(Palette.sub)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .groupSurface()
+        .padding(.top, 16)
     }
 }
 
-/// 추천 경로 카드.
+/// 추천 경로 한 줄: 걸리는 시간·도착 시각 | 노선 순서와 시간 막대 | 환승·도보·요금. 줄을 누르면 자세히.
 private struct RouteOptionCard: View {
     let option: RouteOption
+    var best = false
     let onDetail: () -> Void
     let onStart: () -> Void
 
     var body: some View {
         let arrive = Date().addingTimeInterval(Double(option.totalMinutes) * 60)
-        Card(padding: 18) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 6) {
-                    ForEach(option.tags, id: \.rawValue) { tag in
-                        Text(tag.rawValue)
-                            .font(.pre(12, .bold))
-                            .foregroundStyle(Palette.accent)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(Palette.accentSoft, in: Capsule())
-                    }
-                    Spacer()
-                }
-                HStack(alignment: .firstTextBaseline, spacing: 3) {
-                    Text("\(option.totalMinutes)")
-                        .font(.pre(34, .bold))
-                        .foregroundStyle(Palette.ink)
-                        .monospacedDigit()
-                    Text("분")
-                        .font(.pre(17, .bold))
-                        .foregroundStyle(Palette.ink)
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("\(KST.hm(arrive)) 도착")
-                            .font(.pre(15, .bold))
-                            .foregroundStyle(Palette.accent)
+        HStack(alignment: .top, spacing: 12) {
+            Button(action: onDetail) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline, spacing: 2) {
+                        Text("\(option.totalMinutes)")
+                            .font(.pre(26, .bold))
+                            .foregroundStyle(best ? Palette.accent : Palette.ink)
                             .monospacedDigit()
-                        Text("\(option.fareText) · 환승 \(option.plan.transfers)")
-                            .font(.pre(12.5, .semibold))
-                            .foregroundStyle(Palette.sub)
-                    }
-                }
-                TimeBar(option: option)
-                steps
-                HStack(spacing: 10) {
-                    Button(action: onDetail) {
-                        Text("자세히")
+                        Text("분")
                             .font(.pre(15, .bold))
-                            .foregroundStyle(Palette.ink)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 46)
-                            .background(Palette.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(PressStyle())
-                    Button(action: onStart) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "location.north.line.fill").font(.system(size: 13, weight: .bold))
-                            Text("안내 시작").font(.pre(15, .bold))
+                            .foregroundStyle(best ? Palette.accent : Palette.ink)
+                        Text("\(KST.hm(arrive)) 도착")
+                            .font(.caption13)
+                            .foregroundStyle(Palette.sub)
+                            .monospacedDigit()
+                            .padding(.leading, 8)
+                        Spacer(minLength: 4)
+                        if let tag = option.tags.first {
+                            Text(tag.rawValue)
+                                .font(.micro)
+                                .foregroundStyle(Palette.accent)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(Palette.accentSoft, in: Capsule())
                         }
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 46)
-                        .background(Palette.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    .buttonStyle(PressStyle())
+                    TimeBar(option: option)
+                    steps
+                    HStack(spacing: 10) {
+                        fact("arrow.triangle.swap", option.plan.transfers == 0 ? "환승 없음" : "환승 \(option.plan.transfers)회")
+                        fact("figure.walk", "도보 \(option.walkMinutes)분")
+                        fact("wonsign.circle", option.fareText)
+                    }
                 }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+
+            Button(action: onStart) {
+                Image(systemName: "location.north.line.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(best ? .white : Palette.accent)
+                    .frame(width: 44, height: 44)
+                    .background(best ? Palette.accent : Palette.accentSoft, in: Circle())
+            }
+            .buttonStyle(PressStyle(scale: 0.92))
+            .accessibilityLabel("이 경로로 안내 시작")
+            .padding(.top, 2)
         }
+        .padding(16)
+    }
+
+    private func fact(_ icon: String, _ text: String) -> some View {
+        HStack(spacing: 3) {
+            Image(systemName: icon).font(.system(size: 10.5, weight: .semibold))
+            Text(text).monospacedDigit()
+        }
+        .font(.caption13)
+        .foregroundStyle(Palette.sub)
+        .lineLimit(1)
     }
 
     /// 걷기 → 1호선 → 2호선 처럼 순서대로.
@@ -424,9 +447,10 @@ private struct RouteOptionCard: View {
                     if leg.id > 0 { arrow }
                     HStack(spacing: 5) {
                         LineBadge(line: leg.line, size: 20)
-                        Text("\(leg.hops)역")
+                        Text("\(leg.stations.first ?? "") · \(leg.hops)역")
                             .font(.pre(12.5, .semibold))
                             .foregroundStyle(Palette.ink)
+                            .lineLimit(1)
                     }
                 }
             }
@@ -459,7 +483,7 @@ private struct TimeBar: View {
                 }
             }
         }
-        .frame(height: 8)
+        .frame(height: 6)
     }
 }
 
