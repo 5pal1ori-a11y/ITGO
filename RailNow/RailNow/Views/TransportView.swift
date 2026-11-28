@@ -128,6 +128,11 @@ struct RoutesPane: View {
             if UserDefaults.standard.string(forKey: "screenshotTab") == "routes" && to.isEmpty {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { to = "판교" }
             }
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "routedetail" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+                    detail = RoutePlanner.options(starts: starts, to: to).first
+                }
+            }
         }
         #endif
     }
