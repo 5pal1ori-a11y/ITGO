@@ -61,7 +61,7 @@ jobs:
           [ -n "$SEOUL_SUBWAY_API_KEY" ] && args="$args SEOUL_SUBWAY_API_KEY=$SEOUL_SUBWAY_API_KEY"
           [ -n "$DATA_GO_KR_KEY" ] && args="$args DATA_GO_KR_KEY=$DATA_GO_KR_KEY"
           if [ -n "$args" ]; then
-            if ! supabase secrets set --project-ref "$PROJECT_REF" $args > /tmp/secrets.txt 2>&1; then
+            if ! supabase secrets set --project-ref "$PROJECT_REF" --yes $args > /tmp/secrets.txt 2>&1; then
               echo "::error::서버에 인증키를 넣지 못했어요: $(tail -3 /tmp/secrets.txt | tr '\n' ' ')"
               exit 1
             fi
@@ -72,7 +72,7 @@ jobs:
 
       - name: Deploy function
         run: |
-          if ! supabase functions deploy itgo --project-ref "$PROJECT_REF" --no-verify-jwt --use-api > /tmp/deploy.txt 2>&1; then
+          if ! supabase functions deploy itgo --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes > /tmp/deploy.txt 2>&1; then
             echo "::error::함수를 배포하지 못했어요: $(tail -4 /tmp/deploy.txt | tr '\n' ' ')"
             exit 1
           fi
