@@ -125,6 +125,10 @@ struct GuidanceListView: View {
                 icon = "hand.tap.fill"
                 text = "직접 고른 위치에서 이어 가요"
                 tint = Palette.accent
+            case .motion:
+                icon = "waveform.path"
+                text = "열차 정차를 감지해 역을 세고 있어요"
+                tint = Palette.live
             case .time:
                 icon = "clock.fill"
                 text = guide.locationDenied ? "위치 권한이 없어 시간으로 추정해요" : "신호가 약해 시간으로 추정하고 있어요"

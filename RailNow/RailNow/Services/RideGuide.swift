@@ -52,7 +52,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     enum Source {
-        case train, gps, time, manual
+        case train, gps, time, manual, motion
     }
 
     struct Incoming: Equatable {
@@ -188,6 +188,88 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// 같은 움직임 상태가 몇 초째인지
     private var motionSeconds: TimeInterval { Date().timeIntervalSince(motionSince) }
 
+    // MARK: 정차 감지(가속도로 역 세기)
+    // 지하에서 GPS도 실시간 열차도 없을 때, 큰 지도 앱들처럼 휴대폰 가속도로 "달리는 열차의 흔들림"과
+    // "정차 중의 고요함"을 구분해 정차할 때마다 한 역씩 넘긴다. 시간표의 도착 예정 시각으로 걸러
+    // 역이 아닌 곳에서 잠깐 서는 경우(신호 대기)를 막는다. 걷거나 휴대폰을 만지는 큰 흔들림은 무시한다.
+
+    private enum Shake { case quiet, ride, busy }
+
+    private let accel = CMMotionManager()
+    private var accelRunning = false
+    private var accelWindow: [Double] = []
+    /// 열차가 달리는 흔들림이 이어진 시간(초)
+    private(set) var rideSeconds: Double = 0
+    /// 고요함이 이어진 시간(초)
+    private var quietSeconds: Double = 0
+    private var dwellCounted = false
+    private var lastStopEvent = Date.distantPast
+
+    private func startStopDetector() {
+        guard accel.isDeviceMotionAvailable, !accelRunning else { return }
+        accelRunning = true
+        accel.deviceMotionUpdateInterval = 0.1
+        accel.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
+            guard let self, let a = data?.userAcceleration else { return }
+            let magnitude = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
+            Task { @MainActor in self.sample(magnitude) }
+        }
+    }
+
+    private func stopStopDetector() {
+        guard accelRunning else { return }
+        accel.stopDeviceMotionUpdates()
+        accelRunning = false
+        accelWindow = []
+        rideSeconds = 0
+        quietSeconds = 0
+    }
+
+    /// 0.1초마다: 최근 3초 흔들림(제곱평균)으로 고요/주행/큰 움직임을 나눈다.
+    private func sample(_ g: Double) {
+        accelWindow.append(g)
+        if accelWindow.count > 30 { accelWindow.removeFirst(accelWindow.count - 30) }
+        guard accelWindow.count >= 20 else { return }
+        let rms = (accelWindow.reduce(0) { $0 + $1 * $1 } / Double(accelWindow.count)).squareRoot()
+        let shake: Shake = rms < 0.011 ? .quiet : (rms < 0.09 ? .ride : .busy)
+        switch shake {
+        case .ride:
+            rideSeconds += 0.1
+            quietSeconds = 0
+            if rideSeconds > 8 { dwellCounted = false }
+        case .quiet:
+            quietSeconds += 0.1
+            // 15초 넘게 달린 뒤 6초 넘게 고요하면 정차 한 번
+            if quietSeconds >= 6, rideSeconds >= 15, !dwellCounted {
+                dwellCounted = true
+                stationStopDetected()
+                rideSeconds = 0
+            }
+            if quietSeconds > 120 { rideSeconds = 0 }
+        case .busy:
+            // 걷거나 휴대폰을 만지는 중: 주행 누적을 천천히 깎는다
+            rideSeconds = max(0, rideSeconds - 0.3)
+            quietSeconds = 0
+        }
+    }
+
+    /// 열차가 역에 섰다고 볼 때: 시간표상 다음 역에 닿을 때가 되었으면 한 역 넘긴다.
+    private func stationStopDetected() {
+        guard phase == .riding, source != .manual, trainNumber == nil else { return }
+        // GPS가 살아 있으면(지상) GPS 판단을 우선한다
+        if let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 20, fix.horizontalAccuracy <= 65 { return }
+        let nextId = index + 1
+        guard stops.indices.contains(nextId), Date().timeIntervalSince(lastStopEvent) > 35 else { return }
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        let expected = stops[nextId].minute
+        let hop = max(expected - stops[index].minute, 1)
+        // 다음 역 도착 예정보다 너무 이르면(역 사이 시간의 45% 전) 신호 대기로 본다
+        guard raw >= stops[index].minute + hop * 0.45 else { return }
+        lastStopEvent = Date()
+        source = .motion
+        move(to: nextId, confirmed: true)
+    }
+
     // MARK: 시작과 끝
 
     /// `quiet`는 스크린샷용: 권한 요청·위치·잠금화면 표시 없이 화면 상태만 만든다.
@@ -251,6 +333,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             manager.requestWhenInUseAuthorization()
             startLocation()
             startMotion()
+            startStopDetector()
             startActivity()
         }
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in
@@ -269,6 +352,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             motionRunning = false
         }
         backgroundSession = nil
+        stopStopDetector()
         motion = .unknown
         if let activity {
             let last = activityState()
@@ -474,7 +558,9 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             ridingFromMinute = stops[index].minute
             return
         }
-        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        // 정차 감지가 돌고 있으면 시간만으로는 더 늦게(1.5배) 넘긴다. 정차 감지가 먼저 맞춘다.
+        let slow = accelRunning ? 1.5 : 1.0
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60 / slow
         var byTime = index
         for stop in stops where stop.id > index && stop.id < leg.lastStop && stop.minute <= raw {
             byTime = stop.id
@@ -495,7 +581,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             let station = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let near = lastFix.map { $0.distance(from: station) < 300 } ?? true
             let underground = !fixFresh
-            let riding = motion == .vehicle && motionSeconds >= 20
+            let riding = (motion == .vehicle && motionSeconds >= 20) || rideSeconds >= 25
             let fast = fixFresh && (lastFix?.speed ?? 0) > 8 && (lastFix.map { $0.distance(from: station) < 1500 } ?? false)
             if (riding && (near || underground)) || fast {
                 boardBySensor()

@@ -562,6 +562,7 @@ struct GuidanceView: View {
             case .gps: return "location.fill"
             case .manual: return "hand.tap.fill"
             case .time: return "clock.fill"
+            case .motion: return "waveform.path"
             }
         }
     }
@@ -580,6 +581,7 @@ struct GuidanceView: View {
             case .gps: return "GPS로 위치를 확인했어요"
             case .manual: return "직접 고른 역부터 안내해요"
             case .time: return "시간으로 어림하고 있어요"
+            case .motion: return "열차 정차를 감지해 역을 세고 있어요"
             }
         }
     }
