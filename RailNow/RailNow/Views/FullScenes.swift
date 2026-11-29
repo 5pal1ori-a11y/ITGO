@@ -1165,7 +1165,7 @@ private enum TrainArt {
     static let lip = 0.622
     static let kick = 0.652
     static let end = 0.87
-    static let rail = 0.352
+    static let rail = 0.366
     static let vanish = 0.47
 
     /// 바닥·천장의 선이 소실점으로 모이게: (x, yRef)를 지나는 선이 높이 y에서 갖는 x
@@ -1187,8 +1187,9 @@ private enum TrainArt {
     /// 천장 가운데 안내 표시기 자리
     static func monitorRect(_ size: CGSize) -> CGRect {
         let u = Double(size.width) / 390
-        let y = (Double(size.height) * 0.305).rounded() + 7 * u
-        return CGRect(x: 80 * u, y: y, width: 230 * u, height: 31 * u)
+        // 위 안내 띠가 두 줄로 길어져도 가리지 않게 조금 아래에 둔다
+        let y = (Double(size.height) * 0.326).rounded()
+        return CGRect(x: 80 * u, y: y, width: 230 * u, height: 28 * u)
     }
 
     private struct Glass {
