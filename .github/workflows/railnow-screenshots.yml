@@ -30,7 +30,6 @@ jobs:
             -project RailNow/RailNow.xcodeproj \
             -scheme RailNow \
             -configuration Debug \
-            -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO | tail -5
@@ -92,6 +91,7 @@ jobs:
               shoot 10-guidebar -screenshotTab subway -screenshotLine 2 -screenshotSheet guidebar
               shoot 11-guidewait -screenshotSheet guidewait
               shoot 6-railalarm -screenshotTab rail -screenshotSheet railalarm
+              shoot 22-widgets -screenshotSheet widgets
               shoot 12-home-guide -screenshotSheet guidebar
               shoot 14-walk -screenshotSheet guidewalk
               shoot 17-guidedone -screenshotSheet guidedone
@@ -140,6 +140,31 @@ jobs:
             shoot 8-settings -screenshotTab settings
             shoot 9-guide -screenshotSheet guide
           fi
+          fi
+          # 애플워치 앱 화면(보기 자료). SHOTS에 watch가 있거나 전체를 찍을 때.
+          if [ -z "$ONLY" ] || echo " $ONLY " | grep -q " watch "; then
+            WAPP=$(find build/Build/Products -maxdepth 2 -name 'RailNowWatch.app' -path '*watchsimulator*' | head -1)
+            WUDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          c = [x for k, v in d.items() if 'watchOS' in k for x in v]
+          print(c[-1]['udid'] if c else '')")
+            echo "Watch app: $WAPP / simulator: $WUDID"
+            if [ -n "$WAPP" ] && [ -n "$WUDID" ]; then
+              (
+                xcrun simctl boot "$WUDID"
+                xcrun simctl bootstatus "$WUDID" -b
+                xcrun simctl install "$WUDID" "$WAPP"
+                WBID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$WAPP/Info.plist")
+                limit 90 xcrun simctl launch "$WUDID" "$WBID" -watchDemo 1
+                sleep 12
+                limit 40 xcrun simctl io "$WUDID" screenshot shots/watch-1-home.png
+                xcrun simctl terminate "$WUDID" "$WBID" || true
+                limit 90 xcrun simctl launch "$WUDID" "$WBID" -watchDemo 1 -watchDemoBoard 1
+                sleep 12
+                limit 40 xcrun simctl io "$WUDID" screenshot shots/watch-2-board.png
+              ) || echo "워치 화면 촬영 실패"
+            fi
           fi
           ls -la shots
 

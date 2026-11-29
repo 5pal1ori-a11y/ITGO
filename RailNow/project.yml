@@ -11,6 +11,7 @@ targets:
     sources: [RailNow, Shared]
     dependencies:
       - target: RailNowWidget
+      - target: RailNowWatch
     scheme: {}
     info:
       path: RailNow/Info.plist
@@ -85,3 +86,36 @@ targets:
         RAILNOW_WIDGET_PROFILE: ""
         SUPABASE_PROJECT_REF: ""   # 위젯도 잇고 서버에서 열차 위치를 받는다
         PROVISIONING_PROFILE_SPECIFIER: $(RAILNOW_WIDGET_PROFILE)    # CI에서 주입
+
+  # 애플워치 앱: 즐겨찾는 역의 다음 열차, 아이폰에서 진행 중인 탑승 안내·하차 알림
+  RailNowWatch:
+    type: application
+    platform: watchOS
+    scheme: {}
+    deploymentTarget: "10.0"
+    sources:
+      - Watch
+      - Shared
+      - path: RailNow/Resources/subway.json
+    info:
+      path: Watch/Info.plist
+      properties:
+        CFBundleDisplayName: ITGO 잇고
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.metro.itgo
+        ItgoProjectRef: $(SUPABASE_PROJECT_REF)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.metro.itgo.watchkitapp
+        PRODUCT_NAME: RailNowWatch
+        MARKETING_VERSION: "4.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "4"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SKIP_INSTALL: YES
+        SUPABASE_PROJECT_REF: ""
+        RAILNOW_WATCH_PROFILE: ""
+        PROVISIONING_PROFILE_SPECIFIER: $(RAILNOW_WATCH_PROFILE)     # CI에서 주입

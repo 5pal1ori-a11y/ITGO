@@ -18,7 +18,8 @@ permissions:
 env:
   TEAM_ID: F5XL8B63NU
   BUNDLE_ID: com.metro.itgo
-  WIDGET_BUNDLE_ID: com.metro.itgo.widget   # 탑승 안내 Live Activity
+  WIDGET_BUNDLE_ID: com.metro.itgo.widget   # 탑승 안내 Live Activity, 홈 화면 위젯
+  WATCH_BUNDLE_ID: com.metro.itgo.watchkitapp   # 애플워치 앱
   CAPABILITIES: ""   # 추가 기능 없음
 
 jobs:
@@ -61,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           export ASC_KEY_PATH="$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
-          BUNDLE_IDS="$BUNDLE_ID,$WIDGET_BUNDLE_ID" "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/ci/apple_signing.py" setup "$RUNNER_TEMP/signing"
+          BUNDLE_IDS="$BUNDLE_ID,$WIDGET_BUNDLE_ID,$WATCH_BUNDLE_ID" "$RUNNER_TEMP/venv/bin/python" "$GITHUB_WORKSPACE/ci/apple_signing.py" setup "$RUNNER_TEMP/signing"
 
       - name: Install signing assets into a temporary keychain
         run: |
@@ -103,6 +104,7 @@ jobs:
           with open(os.environ["GITHUB_ENV"], "a") as f:
               f.write(f"APP_PROFILE={state['profiles'][0]['name']}\n")
               f.write(f"WIDGET_PROFILE={state['profiles'][1]['name']}\n")
+              f.write(f"WATCH_PROFILE={state['profiles'][2]['name']}\n")
           PY
 
           {
@@ -131,6 +133,7 @@ jobs:
             CODE_SIGN_IDENTITY="$IDENTITY" \
             RAILNOW_APP_PROFILE="$APP_PROFILE" \
             RAILNOW_WIDGET_PROFILE="$WIDGET_PROFILE" \
+            RAILNOW_WATCH_PROFILE="$WATCH_PROFILE" \
             OTHER_CODE_SIGN_FLAGS="--keychain $KC" \
             SUPABASE_PROJECT_REF="$SUPABASE_PROJECT_REF" \
             SEOUL_SUBWAY_API_KEY="$SEOUL_SUBWAY_API_KEY" \
@@ -157,6 +160,7 @@ jobs:
             <dict>
               <key>${BUNDLE_ID}</key><string>${APP_PROFILE}</string>
               <key>${WIDGET_BUNDLE_ID}</key><string>${WIDGET_PROFILE}</string>
+              <key>${WATCH_BUNDLE_ID}</key><string>${WATCH_PROFILE}</string>
             </dict>
             <key>uploadSymbols</key><true/>
           </dict>

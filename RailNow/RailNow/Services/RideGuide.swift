@@ -845,6 +845,20 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         )
     }
 
+    /// 워치로 보낼 지금 상태. 안내 중이 아니면 nil.
+    var watchGuide: WatchState.Guide? {
+        guard isActive else { return nil }
+        let state = activityState()
+        // 도착 예정은 분 단위로 맞춰, 초마다 달라져 계속 다시 보내는 일이 없게 한다.
+        let arrival = state.arrival.map { Date(timeIntervalSince1970: ($0.timeIntervalSince1970 / 60).rounded() * 60) }
+        return WatchState.Guide(
+            label: state.label, station: state.station, next: state.next,
+            lineShort: state.lineShort, colorHex: state.colorHex,
+            remaining: state.remaining, target: state.target, action: state.action,
+            arrival: arrival, finished: phase == .finished
+        )
+    }
+
     private func startActivity() {
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = RideActivityAttributes(destination: destination)

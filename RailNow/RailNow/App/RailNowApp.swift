@@ -7,7 +7,8 @@ struct RailNowApp: App {
     @StateObject private var guide: RideGuide
     @StateObject private var location = LocationService()
     @StateObject private var router = WalkRouter()
-    @StateObject private var railAlarm = RailAlarm()
+    @StateObject private var railAlarm: RailAlarm
+    @StateObject private var watch: WatchLink
 
     @MainActor
     init() {
@@ -18,6 +19,9 @@ struct RailNowApp: App {
         _settings = StateObject(wrappedValue: settings)
         _store = StateObject(wrappedValue: store)
         _guide = StateObject(wrappedValue: guide)
+        let alarm = RailAlarm()
+        _railAlarm = StateObject(wrappedValue: alarm)
+        _watch = StateObject(wrappedValue: WatchLink(settings: settings, guide: guide, alarm: alarm))
     }
 
     var body: some Scene {
