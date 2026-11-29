@@ -394,8 +394,8 @@ struct AppTabBar: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            item(.home, title: "홈", icon: "house")
-            item(.transport, title: "교통수단", icon: "tram")
+            item(.home, title: "홈", icon: "map")
+            item(.transport, title: "교통수단", icon: "point.topleft.down.to.point.bottomright.curvepath")
             item(.settings, title: "설정", icon: "gearshape")
         }
         .padding(.top, 1)
@@ -412,10 +412,12 @@ struct AppTabBar: View {
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: on ? icon + ".fill" : icon)
-                    .font(.system(size: 21, weight: on ? .semibold : .regular))
-                    .frame(width: 30, height: 26)
+                    .font(.system(size: 20, weight: .regular))
+                    .symbolRenderingMode(.monochrome)
+                    .frame(width: 30, height: 25)
+                    .contentTransition(.symbolEffect(.replace))
                 Text(title)
-                    .font(.pre(10.5, on ? .bold : .medium))
+                    .font(.pre(10.5, on ? .semibold : .regular))
             }
             .foregroundStyle(on ? Palette.accent : Palette.sub)
             .frame(maxWidth: .infinity)

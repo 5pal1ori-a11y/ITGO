@@ -103,6 +103,12 @@ struct HomeView: View {
         }
     }
 
+    private func sheetDrag(full: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 6, coordinateSpace: .global)
+            .updating($drag) { value, state, _ in state = value.translation.height }
+            .onEnded { settle($0, full: full) }
+    }
+
     /// 손을 뗀 위치에서 가장 가까운 높이로 붙인다. 빠르게 튕기면 그 방향으로 한 칸 간다.
     private func settle(_ value: DragGesture.Value, full: CGFloat) {
         let current = panelHeight(stop, full: full) - value.translation.height
@@ -125,23 +131,36 @@ struct HomeView: View {
             }
             .padding(.bottom, 10)
             .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 4)
-                    .updating($drag) { value, state, _ in state = value.translation.height }
-                    .onEnded { settle($0, full: full) }
-            )
+            .gesture(sheetDrag(full: full))
 
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
 
+            // 시트 규칙(Apple 지도와 같음)
+            // · 접힘·중간: 목록은 스크롤하지 않고, 시트 어디를 끌어도 높이가 바뀐다.
+            // · 펼침: 목록을 스크롤한다. 목록 맨 위에서 아래로 더 당기면 중간 높이로 접힌다.
             TimelineView(.periodic(from: .now, by: 15)) { context in
                 ScrollView {
-                    sheetContent(now: context.date)
-                        .padding(.top, 8)
-                        .padding(.bottom, 40)
+                    VStack(spacing: 0) {
+                        GeometryReader { geo in
+                            Color.clear.preference(key: SheetPullKey.self, value: geo.frame(in: .named("sheetScroll")).minY)
+                        }
+                        .frame(height: 0)
+                        sheetContent(now: context.date)
+                            .padding(.top, 8)
+                            .padding(.bottom, 40)
+                    }
                 }
-                .scrollDisabled(stop == .low)
+                .coordinateSpace(name: "sheetScroll")
+                .scrollDisabled(stop != .high)
+                .onPreferenceChange(SheetPullKey.self) { pulled in
+                    if stop == .high, pulled > 70 {
+                        withAnimation(.spring(response: 0.35, dampingFraction: 0.86)) { stop = .middle }
+                    }
+                }
             }
             .background(Palette.surface)
+            .contentShape(Rectangle())
+            .gesture(sheetDrag(full: full), including: stop == .high ? .subviews : .all)
         }
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
@@ -158,11 +177,6 @@ struct HomeView: View {
             HStack(spacing: 22) {
                 placeChip(work: false)
                 placeChip(work: true)
-                ForEach(recentDestinations, id: \.self) { name in
-                    QuickChip(icon: "clock", title: name) {
-                        store.request(from: "", to: name)
-                    }
-                }
                 ForEach(favoriteNames, id: \.self) { name in
                     QuickChip(icon: "star", title: name) {
                         store.request(from: "", to: name)
@@ -176,7 +190,7 @@ struct HomeView: View {
     /// 즐겨찾는 역 이름(바로가기 줄에 최근 목적지와 겹치지 않게)
     private var favoriteNames: [String] {
         var out: [String] = []
-        for spot in favoriteSpots where !out.contains(spot.name) && !recentDestinations.contains(spot.name) {
+        for spot in favoriteSpots where !out.contains(spot.name) {
             out.append(spot.name)
         }
         return Array(out.prefix(4))
@@ -510,4 +524,10 @@ private struct GuideRow: View {
     var body: some View {
         GuideProgressBar(rounded: true, action: action)
     }
+}
+
+/// 펼친 시트에서 목록 맨 위를 아래로 당긴 거리
+private struct SheetPullKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }

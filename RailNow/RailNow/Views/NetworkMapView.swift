@@ -126,7 +126,7 @@ struct NetworkMapView: View {
             VStack(alignment: .leading, spacing: 10) {
                 topBar
                 HStack(alignment: .top) {
-                    legend
+                    // 실시간 상태는 아래 시트의 지하철 칸에 있으므로 지도 위에는 두지 않는다
                     Spacer()
                     locationButton
                 }
