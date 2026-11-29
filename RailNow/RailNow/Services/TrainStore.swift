@@ -242,7 +242,12 @@ final class TrainStore: ObservableObject {
         if let line = args.string(forKey: "screenshotLine") { selectedLineID = line }
         if ["rail", "railalarm"].contains(args.string(forKey: "screenshotSheet") ?? "") {
             let now = Date()
-            focusedRailID = rail.first { $0.kind == .ktx && ($0.position(at: now)?.progress ?? 0) > 0.4 }?.id
+            // 하차 알림 화면은 아직 갈 길이 남은 열차로 찍는다.
+            let alarmShot = args.string(forKey: "screenshotSheet") == "railalarm"
+            focusedRailID = rail.first {
+                let progress = $0.position(at: now)?.progress ?? 0
+                return $0.kind == .ktx && progress > 0.4 && (!alarmShot || progress < 0.6)
+            }?.id
         }
         #endif
     }
