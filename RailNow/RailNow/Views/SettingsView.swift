@@ -137,29 +137,6 @@ struct SettingsView: View {
                     .buttonStyle(RowPressStyle())
                 }
 
-                group("위젯 · 애플워치") {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("홈 화면 위젯").font(.body15).foregroundStyle(Palette.ink)
-                        note("홈 화면 빈 곳을 길게 누르고 편집 > 위젯 추가에서 잇고를 골라요. 추가한 위젯을 길게 눌러 역을 바꿀 수 있어요.")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    RowDivider(inset: 16)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("잠금화면 위젯").font(.body15).foregroundStyle(Palette.ink)
-                        note("잠금화면을 길게 누르고 사용자화 > 위젯 추가에서 잇고를 골라요.")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                    RowDivider(inset: 16)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("애플워치").font(.body15).foregroundStyle(Palette.ink)
-                        note("아이폰의 Watch 앱 > 사용 가능한 앱에서 잇고를 설치해요. 별표한 역과 가까운 역의 다음 열차, 진행 중인 안내를 손목에서 볼 수 있어요.")
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 12)
-                }
-
                 group("데이터 출처 및 라이선스") {
                     valueRow("지하철 실시간 위치", "서울특별시")
                     RowDivider(inset: 16)
