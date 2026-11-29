@@ -255,7 +255,14 @@ final class TrainStore: ObservableObject {
 
         let route = settings.subwayRoute
         let now = Date()
-        if let liveName = line.live, settings.subwayLive {
+        // 시뮬레이터 화면 촬영(자동 검사)은 실시간 API를 부르지 않는다.
+        // 서울시 실시간 지하철 API는 하루 1000건 한도라, 검사가 한도를 다 써 버리면 실제 사용자가 미리보기를 보게 된다.
+        #if DEBUG && targetEnvironment(simulator)
+        let allowLive = UserDefaults.standard.bool(forKey: "liveInSimulator")
+        #else
+        let allowLive = true
+        #endif
+        if allowLive, let liveName = line.live, settings.subwayLive {
             do {
                 let list: [SubwayTrain]
                 if case .key(let key) = route {
