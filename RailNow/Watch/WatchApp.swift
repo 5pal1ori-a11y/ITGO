@@ -114,13 +114,12 @@ struct StationRow: View {
     let board: StationBoard?
     let distance: String?
 
-    /// 둘째 줄: 가장 먼저 오는 열차의 방향(없으면 노선 이름), 가까운 역이면 거리도
+    /// 둘째 줄: 가장 먼저 오는 열차의 방향(없으면 노선 이름)
     private func detail(_ line: SubwayLine) -> String {
         var text = line.name
         if let board {
             if let toward = board.soonestToward { text = "\(toward) 방면" } else if let message = board.message { text = message }
         }
-        if let distance { text += " · \(distance)" }
         return text
     }
 
@@ -130,10 +129,19 @@ struct StationRow: View {
                 HStack(spacing: 8) {
                     BoardLineTag(short: line.short, colorHex: line.color, size: 22)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(parts.station)
-                            .font(.system(size: 16, weight: .semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
+                        HStack(alignment: .firstTextBaseline, spacing: 4) {
+                            Text(parts.station)
+                                .font(.system(size: 16, weight: .semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            if let distance {
+                                Text(distance)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                            }
+                        }
                         Text(detail(line))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
