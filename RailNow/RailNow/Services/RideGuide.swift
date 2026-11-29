@@ -259,24 +259,24 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func sample(_ g: Double, mag: Double?) {
         detector.waiting = phase == .waiting
         switch detector.feed(accel: g, mag: mag, pressureActive: Date() < pressureActiveUntil) {
-        case .stop: stationStopDetected()
+        case .stop(let run): stationStopDetected(run: run)
         case .departure: departureSeen = true
         case nil: break
         }
     }
 
     /// 열차가 역에 섰다고 볼 때: 시간표상 다음 역에 닿을 때가 되었으면 한 역 넘긴다.
-    private func stationStopDetected() {
+    private func stationStopDetected(run: Double) {
         guard phase == .riding, source != .manual, trainNumber == nil else { return }
         // GPS가 살아 있으면(지상) GPS 판단을 우선한다
         if let fix = lastFix, Date().timeIntervalSince(fix.timestamp) < 20, fix.horizontalAccuracy <= 65 { return }
         let nextId = index + 1
         guard stops.indices.contains(nextId) else { return }
         let hop = stops[nextId].minute - stops[index].minute
-        let sinceStation = Date().timeIntervalSince(ridingSince) / 60 + (ridingFromMinute - stops[index].minute)
-        // 다음 역 도착 예정보다 너무 이르면(역 사이 시간의 45% 전) 신호 대기로 본다
-        guard StopGate.accept(sinceStation: sinceStation, hop: hop, sinceEvent: Date().timeIntervalSince(lastStopEvent)) else { return }
+        let sinceEvent = Date().timeIntervalSince(lastStopEvent)
         lastStopEvent = Date()
+        // 역 사이를 45%도 못 달리고 선 것은 신호 대기로 본다
+        guard StopGate.accept(runMinutes: run / 60, hop: hop, sinceEvent: sinceEvent) else { return }
         source = .motion
         move(to: nextId, confirmed: true)
     }

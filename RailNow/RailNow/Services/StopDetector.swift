@@ -7,7 +7,8 @@ import Foundation
 /// - 자기장: 모터가 가속·제동할 때 2초 표준편차가 2µT를 넘는다.
 /// - 기압: 터널 주행 중 압력 변화(바깥에서 판단해 pressureActive로 넘긴다).
 struct StopDetector {
-    enum Event: Equatable { case stop, departure }
+    /// stop(run:): 정차 한 번, run은 앞 정차를 떠난 뒤 실제로 달린 초
+    enum Event: Equatable { case stop(run: Double), departure }
     enum Shake { case quiet, ride, busy }
 
     /// 기다리는 중(승강장)이면 true. 출발 감지는 이때만 한다.
@@ -17,6 +18,8 @@ struct StopDetector {
     /// 가속도만으로 본 주행 시간. 탑승 판단은 이것만 쓴다(옆 선로 열차의 자기장·기압으로 오판하지 않게).
     private(set) var accelRideSeconds: Double = 0
     private(set) var quietSeconds: Double = 0
+    /// 앞 정차를 떠난 뒤 달린 시간(초). 역에 서 있던 시간은 넣지 않는다.
+    private(set) var runSeconds: Double = 0
     private(set) var lastShake: Shake = .quiet
     private var dwellCounted = false
     private var platformQuiet: Double = 0
@@ -72,6 +75,9 @@ struct StopDetector {
         var event: Event?
         switch shake {
         case .ride:
+            // 정차(5초 넘는 조용함)를 끝내고 다시 달리기 시작하면 달린 시간을 새로 잰다
+            if quietSeconds >= Self.stopQuiet { runSeconds = 0 }
+            runSeconds += dt
             rideSeconds += dt
             if quietSeconds >= Self.platformQuietMin, waiting { platformQuiet = quietSeconds }
             quietSeconds = 0
@@ -85,10 +91,11 @@ struct StopDetector {
             if quietSeconds >= Self.stopQuiet, rideSeconds >= Self.stopRide, !dwellCounted {
                 dwellCounted = true
                 rideSeconds = 0
-                if !waiting { event = .stop }
+                if !waiting { event = .stop(run: runSeconds) }
             }
             if quietSeconds > 120 { rideSeconds = 0 }
         case .busy:
+            runSeconds += dt
             rideSeconds = max(0, rideSeconds - dt)
             quietSeconds = 0
             platformQuiet = 0
@@ -100,8 +107,9 @@ struct StopDetector {
 
 /// 정차 한 번을 "역 도착"으로 받아들일지: 시간표로 신호 대기를 거른다.
 enum StopGate {
-    /// sinceStation: 지난 역을 떠난(확인한) 뒤 지난 분, hop: 다음 역까지 예상 분, sinceEvent: 지난 정차 감지 뒤 초
-    static func accept(sinceStation: Double, hop: Double, sinceEvent: TimeInterval) -> Bool {
-        sinceEvent > 35 && sinceStation >= max(hop, 1) * 0.45
+    /// runMinutes: 앞 정차를 떠난 뒤 실제로 달린 분, hop: 다음 역까지 시간표상 분(정차 시간 포함), sinceEvent: 지난 정차 감지 뒤 초
+    /// 역 사이를 45%도 못 달리고 선 것은 신호 대기로 본다.
+    static func accept(runMinutes: Double, hop: Double, sinceEvent: TimeInterval) -> Bool {
+        sinceEvent > 35 && runMinutes >= max(hop, 1) * 0.45
     }
 }

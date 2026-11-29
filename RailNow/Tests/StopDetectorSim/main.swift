@@ -68,9 +68,9 @@ func run(_ trip: [Phase], seed: UInt64, waitingUntil: Double = 0, hopMinutes: Do
                 case .departure:
                     r.departures.append(t)
                     if !boarded { boarded = true; lastAccepted = t; lastEvent = t }
-                case .stop:
+                case .stop(let run):
                     r.stops.append(t)
-                    if StopGate.accept(sinceStation: (t - lastAccepted) / 60, hop: hopMinutes, sinceEvent: t - lastEvent) {
+                    if StopGate.accept(runMinutes: run / 60, hop: hopMinutes, sinceEvent: t - lastEvent) {
                         r.accepted.append(t)
                         lastAccepted = t
                     }
