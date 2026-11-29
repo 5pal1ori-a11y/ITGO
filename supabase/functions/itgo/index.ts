@@ -6,6 +6,8 @@
 //       국토교통부 TAGO 열차정보(2026년 3월 바뀐 주소 1613000/TrainInfo). 시간표는 6시간, 도시·역 목록은 7일 캐시.
 //   GET /itgo/exit?station=강남
 //       국가철도공단 빠른하차 정보(B553766/inout/getFstExit). 잘 바뀌지 않아 7일 캐시. 필요한 칸만 추려 돌려준다.
+//   GET /itgo/busantime?scode=95&day=1&updown=0
+//       부산교통공사 열차시각표(B551542/trainTime/getTrainTime). 하루 전체(00~24시)를 받아 하루 동안 캐시한다.
 //   GET /itgo/health
 //
 // 필요한 시크릿: SEOUL_SUBWAY_API_KEY, DATA_GO_KR_KEY (GitHub Actions가 넣는다)
@@ -26,6 +28,7 @@ const TAGO_OPS: Record<string, { params: string[]; ttl: number }> = {
 
 const SUBWAY_TTL = 30;
 const EXIT_TTL = 7 * 24 * 3600;
+const TIMETABLE_TTL = 24 * 3600;
 const MAX_ENTRIES = 600;
 
 type Entry = { at: number; status: number; body: string; ttl: number };
@@ -166,6 +169,28 @@ async function loadExit(station: string): Promise<Entry> {
   return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "EXIT", message: reason, detail }) };
 }
 
+async function loadBusanTime(scode: string, day: string, updown: string): Promise<Entry> {
+  let key = Deno.env.get("DATA_GO_KR_KEY") ?? "";
+  if (!key) return { at: Date.now(), status: 503, ttl: 0, body: JSON.stringify({ code: "NO_KEY", message: "서버에 공공데이터포털 인증키가 없어요" }) };
+  if (!key.includes("%")) key = encodeURIComponent(key);
+  const url = `https://apis.data.go.kr/B551542/trainTime/getTrainTime?serviceKey=${key}&pageNo=1&numOfRows=500` +
+    `&day=${day}&updown=${updown}&stime=0000&etime=2400&act=json&scode=${scode}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  const text = await res.text();
+  let ok = false;
+  try {
+    const root = JSON.parse(text);
+    ok = res.status === 200 && root != null && typeof root === "object";
+  } catch (_) {
+    ok = false;
+  }
+  if (ok) return { at: Date.now(), status: 200, ttl: TIMETABLE_TTL, body: text };
+  const reason = text.includes("SERVICE_KEY") || text.includes("Unauthorized") ? "부산 시각표 API 사용 승인이 아직 안 됐어요"
+    : text.includes("LIMITED") ? "공공데이터포털 하루 호출 한도를 넘었어요" : "부산 시각표 응답을 읽지 못했어요";
+  const detail = `${res.status} ${text.replace(/\s+/g, " ").slice(0, 200)}`;
+  return { at: Date.now(), status: 502, ttl: 0, body: JSON.stringify({ code: "BUSAN", message: reason, detail }) };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "GET") return new Response("method not allowed", { status: 405 });
   const url = new URL(req.url);
@@ -192,6 +217,17 @@ Deno.serve(async (req) => {
     const key = `tago:${op}:${spec.params.map((p) => url.searchParams.get(p)).join(",")}`;
     const entry = await cached(key, spec.ttl, () => loadTago(op, url.searchParams));
     return json(entry.body, entry.status, entry.status === 200 ? 600 : 0);
+  }
+
+  if (path === "busantime") {
+    const scode = url.searchParams.get("scode") ?? "";
+    const day = url.searchParams.get("day") ?? "1";
+    const updown = url.searchParams.get("updown") ?? "0";
+    if (!/^\d{2,3}$/.test(scode) || !/^[0-9]$/.test(day) || !/^[0-9]$/.test(updown)) {
+      return json({ code: "BAD_PARAM", message: "역 번호·요일·방향이 올바르지 않아요" }, 400);
+    }
+    const entry = await cached(`busan:${scode}:${day}:${updown}`, TIMETABLE_TTL, () => loadBusanTime(scode, day, updown));
+    return json(entry.body, entry.status, entry.status === 200 ? 3600 : 0);
   }
 
   if (path === "exit") {

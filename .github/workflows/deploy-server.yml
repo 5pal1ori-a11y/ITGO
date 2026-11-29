@@ -102,4 +102,14 @@ jobs:
           else
             echo "::warning::$code exit: $(head -c 300 /tmp/body)"
           fi
+          # 부산 시각표: 다대포해수욕장(95)·노포(134)에서 두 방향, 평일. 응답 모양을 남긴다(경고로만).
+          for q in "scode=95&day=1&updown=0" "scode=95&day=1&updown=1" "scode=134&day=1&updown=0" "scode=101&day=2&updown=0"; do
+            code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/busantime?$q")
+            echo "$code busantime $q $(wc -c < /tmp/body) bytes"; head -c 600 /tmp/body; echo
+            if [ "$code" = "200" ]; then
+              echo "::notice::200 busantime $q: $(head -c 700 /tmp/body | tr '\n' ' ')"
+            else
+              echo "::warning::$code busantime $q: $(head -c 300 /tmp/body)"
+            fi
+          done
           exit $fail
