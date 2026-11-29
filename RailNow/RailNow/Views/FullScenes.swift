@@ -1344,8 +1344,10 @@ private enum TrainArt {
         let tile = 13 * u
         let off = scroll.truncatingRemainder(dividingBy: tile)
         let grout = rgb(120, 100, 70, 0.22)
-        for x in stride(from: -off, to: w, by: tile) { b.rect(x, y0, 1, h, grout) }
-        for y in stride(from: y0 + 4 * u, to: y1, by: tile) { b.rect(0, y, w, 1, grout) }
+        var lines = Path()
+        for x in stride(from: -off, to: w, by: tile) { lines.addRect(b.box(x, y0, 1, h)) }
+        for y in stride(from: y0 + 4 * u, to: y1, by: tile) { lines.addRect(b.box(0, y, w, 1)) }
+        b.fill(lines, grout)
         b.rect(0, y0 + h * 0.62, w, 7 * u, tint.color())
         let span = 260 * u
         let s0 = Int((scroll / span).rounded(.down))
@@ -1404,24 +1406,31 @@ private enum TrainArt {
         b.dot(sx, sy, (night ? 7 : 9) * u, hx(night ? "#F4F1DC" : (dusk ? "#FFD98A" : "#FFFBE6")))
         if night {
             b.dot(sx + 3.4 * u, sy - 2 * u, 6 * u, hx("#121C46"))
+            var starsA = Path()
+            var starsB = Path()
             for k in 0..<40 {
-                let twinkle = 0.5 + 0.5 * sin(t * 2 + Double(k) * 1.9)
-                b.rect(Double((k * 53) % 390) * u, y0 + Double((k * 29) % 70) * u, 1.3, 1.3, .white.opacity(0.35 + 0.5 * twinkle))
+                let star = b.box(Double((k * 53) % 390) * u, y0 + Double((k * 29) % 70) * u, 1.3, 1.3)
+                if k % 2 == 0 { starsA.addRect(star) } else { starsB.addRect(star) }
             }
+            // 두 무리가 번갈아 반짝인다
+            let twinkle = 0.5 + 0.5 * sin(t * 1.6)
+            b.fill(starsA, .white.opacity(0.4 + 0.45 * twinkle))
+            b.fill(starsB, .white.opacity(0.85 - 0.45 * twinkle))
         }
         // 구름
         let cloud = night ? rgb(120, 135, 180, 0.35) : (dusk ? rgb(255, 225, 205, 0.8) : Color.white.opacity(0.9))
         let puffs: [(Double, Double, Double)] = [(0, 2, 8), (11, 0, 11), (24, 2, 8), (12, 5, 8), (36, 4, 6)]
+        var clouds = Path()
         each(b, gap: 150 * u, factor: 0.02, offset: 0, scroll: scroll) { x, k in
             let lift = 10 + hash(k, 1) * 26
             let y = y0 + lift * u
             let s = 0.8 + hash(k, 2) * 0.6
             for puff in puffs {
-                let px = x + puff.0 * u * s
-                let py = y + puff.1 * u * s
-                b.dot(px, py, puff.2 * u * s, cloud)
+                let r = puff.2 * u * s
+                clouds.addEllipse(in: b.box(x + puff.0 * u * s - r, y + puff.1 * u * s - r, r * 2, r * 2))
             }
         }
+        b.fill(clouds, cloud)
         // 먼 산
         var hills = Path()
         hills.move(to: CGPoint(x: 0, y: y1))
@@ -1438,38 +1447,47 @@ private enum TrainArt {
         // 탑이 있는 먼 도시
         let far = hx(day ? "#9CB2C8" : (dusk ? "#6C5A86" : "#182247"))
         let lit = rgb(255, 214, 140, 0.85)
+        var farShapes = Path()
+        var farLit = Path()
+        var beacons = Path()
         each(b, gap: 30 * u, factor: 0.06, offset: 0, scroll: scroll) { x, k in
             let bh = (18 + hash(k, 3) * 30) * u
             let top = y1 - h * 0.16 - bh
-            b.rect(x, top, 26 * u, bh + h * 0.16, far)
+            farShapes.addRect(b.box(x, top, 26 * u, bh + h * 0.16))
             if !day {
                 var row = 0
                 for yy in stride(from: top + 3 * u, to: y1 - 6 * u, by: 5 * u) {
                     var col = 0
                     for xx in stride(from: x + 3 * u, to: x + 23 * u, by: 5 * u) {
                         let pick = (k * 7 + row * 3 + col) % 4
-                        if pick == 0 || pick == -4 { b.rect(xx, yy, 2 * u, 2.4 * u, lit) }
+                        if pick == 0 { farLit.addRect(b.box(xx, yy, 2 * u, 2.4 * u)) }
                         col += 1
                     }
                     row += 1
                 }
             }
-            if ((k % 11) + 11) % 11 == 4 {
-                b.rect(x + 11 * u, top - 22 * u, 3 * u, 22 * u, far)
-                b.oval(x + 12.5 * u, top - 16 * u, 6 * u, 3 * u, far)
-                if night { b.dot(x + 12.5 * u, top - 23 * u, 1.2 * u, hx("#FF6B5E")) }
+            let slot = ((k % 11) + 11) % 11
+            if slot == 4 {
+                farShapes.addRect(b.box(x + 11 * u, top - 22 * u, 3 * u, 22 * u))
+                farShapes.addEllipse(in: b.box(x + 6.5 * u, top - 19 * u, 12 * u, 6 * u))
+                beacons.addEllipse(in: b.box(x + 11.3 * u, top - 24.2 * u, 2.4 * u, 2.4 * u))
             }
         }
+        b.fill(farShapes, far)
+        b.fill(farLit, lit)
+        if night { b.fill(beacons, hx("#FF6B5E")) }
         // 강과 물비늘, 이따금 지나가는 다리
         let ry = y1 - h * 0.2
         b.vgrad(0, ry, w, y1 - ry, [st(0, hx(day ? "#7FB8DE" : (dusk ? "#C98A86" : "#16214A"))), st(1, hx(day ? "#4F8FC0" : (dusk ? "#7B5C8C" : "#0C1330")))])
         let shimmer = night ? rgb(255, 214, 140, 0.35) : Color.white.opacity(0.55)
+        var glints = Path()
         each(b, gap: 22 * u, factor: 0.12, offset: 0, scroll: scroll) { x, k in
             let dx = hash(k, 5) * 12 * u
             let dy = 3 + hash(k, 6) * h * 0.14
             let len = (6 + hash(k, 7) * 10) * u
-            b.rect(x + dx, ry + dy, len, 1, shimmer)
+            glints.addRect(b.box(x + dx, ry + dy, len, 1))
         }
+        b.fill(glints, shimmer)
         let bridge = hx(day ? "#E9EDF1" : (dusk ? "#F3D9C8" : "#3A4670"))
         each(b, gap: 520 * u, factor: 0.14, offset: 120 * u, scroll: scroll) { x, _ in
             b.rect(x, ry - 5 * u, 240 * u, 3 * u, bridge)
@@ -1489,36 +1507,53 @@ private enum TrainArt {
         let roof = hx(day ? "#AEB9C4" : (dusk ? "#705A78" : "#0A1028"))
         let paneLit = day ? Color.white.opacity(0.75) : rgb(255, 214, 140, 0.95)
         let paneDark = day ? rgb(120, 150, 180, 0.55) : rgb(20, 28, 60, 0.8)
+        var blocks = Path()
+        var roofs = Path()
+        var blockShade = Path()
+        var panesOn = Path()
+        var panesOff = Path()
         each(b, gap: 64 * u, factor: 0.3, offset: 0, scroll: scroll) { x, k in
             if hash(k, 8) < 0.35 { return }
             let bh = (38 + hash(k, 9) * 36) * u
             let bw = 48 * u
             let top = y1 - bh
-            b.rect(x, top, bw, bh, near)
-            b.rect(x, top, bw, 2 * u, roof)
-            b.rect(x + bw - 5 * u, top, 5 * u, bh, .black.opacity(0.10))
+            blocks.addRect(b.box(x, top, bw, bh))
+            roofs.addRect(b.box(x, top, bw, 2 * u))
+            blockShade.addRect(b.box(x + bw - 5 * u, top, 5 * u, bh))
             var row = 0
             for yy in stride(from: top + 6 * u, to: y1 - 4 * u, by: 6.5 * u) {
                 var col = 0
                 for xx in stride(from: x + 4 * u, to: x + bw - 8 * u, by: 6.5 * u) {
                     let pick = (k * 5 + row * 2 + col) % 3
-                    let on = pick == 0
-                    b.rect(xx, yy, 4 * u, 3.4 * u, on ? paneLit : paneDark)
+                    let pane = b.box(xx, yy, 4 * u, 3.4 * u)
+                    if pick == 0 { panesOn.addRect(pane) } else { panesOff.addRect(pane) }
                     col += 1
                 }
                 row += 1
             }
         }
+        b.fill(blocks, near)
+        b.fill(roofs, roof)
+        b.fill(blockShade, .black.opacity(0.10))
+        b.fill(panesOff, paneDark)
+        b.fill(panesOn, paneLit)
         // 선로 옆 나무
         let leaf = hx(day ? "#4E9A5B" : (dusk ? "#5B5A6A" : "#0B1A22"))
         let leafLight = hx(day ? "#6DB56F" : (dusk ? "#7A6A72" : "#10242C"))
         let trunk = hx(day ? "#6B4A2E" : "#141414")
+        var trunks = Path()
+        var crowns = Path()
+        var crownLights = Path()
         each(b, gap: 26 * u, factor: 0.55, offset: 0, scroll: scroll) { x, k in
             let r = (7 + hash(k, 10) * 5) * u
-            b.rect(x + r - 1 * u, y1 - r * 1.3, 2 * u, r * 1.3, trunk)
-            b.dot(x + r, y1 - r * 1.5, r, leaf)
-            b.dot(x + r - r * 0.3, y1 - r * 1.7, r * 0.6, leafLight)
+            trunks.addRect(b.box(x + r - 1 * u, y1 - r * 1.3, 2 * u, r * 1.3))
+            crowns.addEllipse(in: b.box(x, y1 - r * 2.5, r * 2, r * 2))
+            let small = r * 0.6
+            crownLights.addEllipse(in: b.box(x + r - r * 0.3 - small, y1 - r * 1.7 - small, small * 2, small * 2))
         }
+        b.fill(trunks, trunk)
+        b.fill(crowns, leaf)
+        b.fill(crownLights, leafLight)
         // 선로 바로 옆 전주와 전차선
         let pole = hx(day ? "#4A4F57" : (dusk ? "#3B2F45" : "#05070F"))
         each(b, gap: 190 * u, factor: 1, offset: 0, scroll: scroll) { x, _ in
