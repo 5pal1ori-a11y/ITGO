@@ -106,6 +106,11 @@ extension StationBoard {
     var soonest: StationBoard.Train? {
         sides.compactMap { $0.trains.first }.min { $0.minutes < $1.minutes }
     }
+
+    /// 가장 먼저 오는 열차가 가는 쪽(다음 역 이름)
+    var soonestToward: String? {
+        sides.filter { !$0.trains.isEmpty }.min { ($0.trains.first?.minutes ?? 0) < ($1.trains.first?.minutes ?? 0) }?.toward
+    }
 }
 
 #if os(iOS)

@@ -63,7 +63,8 @@ jobs:
             local name="$1"; shift
             if [ -n "$ONLY" ] && ! echo " $ONLY " | grep -q " $name "; then return 0; fi
             limit 20 xcrun simctl terminate "$UDID" "$BID" || true
-            limit 40 xcrun simctl launch "$UDID" "$BID" "$@" || { echo "launch 실패 $name"; return 0; }
+            # 설치 뒤 첫 실행은 오래 걸려 제한 시간을 넘길 때가 있어 한 번 더 해 본다
+            limit 40 xcrun simctl launch "$UDID" "$BID" "$@" || limit 80 xcrun simctl launch "$UDID" "$BID" "$@" || { echo "launch 실패 $name"; return 0; }
             sleep 12
             limit 40 xcrun simctl io "$UDID" screenshot "shots/${MODE}-${name}.png" || echo "screenshot 실패 $name"
           }

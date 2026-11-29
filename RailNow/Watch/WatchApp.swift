@@ -114,28 +114,31 @@ struct StationRow: View {
     let board: StationBoard?
     let distance: String?
 
+    /// 둘째 줄: 가장 먼저 오는 열차의 방향(없으면 노선 이름), 가까운 역이면 거리도
+    private func detail(_ line: SubwayLine) -> String {
+        var text = line.name
+        if let board {
+            if let toward = board.soonestToward { text = "\(toward) 방면" } else if let message = board.message { text = message }
+        }
+        if let distance { text += " · \(distance)" }
+        return text
+    }
+
     var body: some View {
         if let parts = NextTrains.split(key), let line = NextTrains.line(parts.lineID) {
             NavigationLink(value: WatchRoute.board(key)) {
                 HStack(spacing: 8) {
                     BoardLineTag(short: line.short, colorHex: line.color, size: 22)
                     VStack(alignment: .leading, spacing: 1) {
-                        HStack(spacing: 4) {
-                            Text(parts.station)
-                                .font(.system(size: 16, weight: .semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.75)
-                            if let distance {
-                                Text(distance)
-                                    .font(.system(size: 11, weight: .medium))
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        Text(board?.summary ?? line.name)
+                        Text(parts.station)
+                            .font(.system(size: 16, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text(detail(line))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
-                            .minimumScaleFactor(0.8)
+                            .minimumScaleFactor(0.75)
                     }
                     Spacer(minLength: 2)
                     if let train = board?.soonest {
