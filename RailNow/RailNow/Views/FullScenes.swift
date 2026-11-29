@@ -1273,7 +1273,9 @@ private enum TrainArt {
 
     /// 순번마다 늘 같은 0~1 값
     private static func hash(_ k: Int, _ m: Int) -> Double {
-        Double((((k * 37 + m * 101) % 97) + 97) % 97) / 97
+        let raw = (k * 37 + m * 101) % 97
+        let wrapped = (raw + 97) % 97
+        return Double(wrapped) / 97.0
     }
 
     /// 터널: 판을 댄 벽과 전선, 불 켜진 광고판, 초록 비상구 표지, 작은 파란 표시등, 빠를수록 길게 늘어지는 등불
@@ -1298,7 +1300,8 @@ private enum TrainArt {
         // 안에서 불이 켜진 광고판(가끔)
         let adColors: [(String, String)] = [("#FFB65C", "#FFE7B8"), ("#6FC7E8", "#D5F1FB"), ("#F58FB4", "#FCD9E6")]
         each(b, gap: 640 * u, factor: 1, offset: 260 * u, scroll: scroll) { x, k in
-            let pick = adColors[((k % 3) + 3) % 3]
+            let index = ((k % 3) + 3) % 3
+            let pick = adColors[index]
             let y = y0 + h * 0.5, ah = h * 0.36, aw = 110 * u
             b.glow(x + aw / 2, y + ah / 2, from: 4, to: aw * 0.9, [st(0, rgb(255, 236, 200, 0.30)), st(1, rgb(255, 236, 200, 0))],
                    in: b.box(x - aw * 0.4, y - ah, aw * 1.8, ah * 3))
@@ -1410,10 +1413,13 @@ private enum TrainArt {
         let cloud = night ? rgb(120, 135, 180, 0.35) : (dusk ? rgb(255, 225, 205, 0.8) : Color.white.opacity(0.9))
         let puffs: [(Double, Double, Double)] = [(0, 2, 8), (11, 0, 11), (24, 2, 8), (12, 5, 8), (36, 4, 6)]
         each(b, gap: 150 * u, factor: 0.02, offset: 0, scroll: scroll) { x, k in
-            let y = y0 + (10 + hash(k, 1) * 26) * u
+            let lift = 10 + hash(k, 1) * 26
+            let y = y0 + lift * u
             let s = 0.8 + hash(k, 2) * 0.6
             for puff in puffs {
-                b.dot(x + puff.0 * u * s, y + puff.1 * u * s, puff.2 * u * s, cloud)
+                let px = x + puff.0 * u * s
+                let py = y + puff.1 * u * s
+                b.dot(px, py, puff.2 * u * s, cloud)
             }
         }
         // 먼 산
@@ -1421,7 +1427,9 @@ private enum TrainArt {
         hills.move(to: CGPoint(x: 0, y: y1))
         for x in stride(from: -20 * u, through: w + 20 * u, by: 10 * u) {
             let xs = x + scroll * 0.015
-            let rise = 0.30 + 0.10 * sin(xs / (46 * u)) + 0.05 * sin(xs / (19 * u) + 1.3)
+            let slow = sin(xs / (46 * u)) * 0.10
+            let quick = sin(xs / (19 * u) + 1.3) * 0.05
+            let rise = 0.30 + slow + quick
             hills.addLine(to: CGPoint(x: x, y: y1 - h * rise))
         }
         hills.addLine(to: CGPoint(x: w, y: y1))
@@ -1439,7 +1447,8 @@ private enum TrainArt {
                 for yy in stride(from: top + 3 * u, to: y1 - 6 * u, by: 5 * u) {
                     var col = 0
                     for xx in stride(from: x + 3 * u, to: x + 23 * u, by: 5 * u) {
-                        if (((k * 7 + row * 3 + col) % 4) + 4) % 4 == 0 { b.rect(xx, yy, 2 * u, 2.4 * u, lit) }
+                        let pick = (k * 7 + row * 3 + col) % 4
+                        if pick == 0 || pick == -4 { b.rect(xx, yy, 2 * u, 2.4 * u, lit) }
                         col += 1
                     }
                     row += 1
@@ -1456,7 +1465,10 @@ private enum TrainArt {
         b.vgrad(0, ry, w, y1 - ry, [st(0, hx(day ? "#7FB8DE" : (dusk ? "#C98A86" : "#16214A"))), st(1, hx(day ? "#4F8FC0" : (dusk ? "#7B5C8C" : "#0C1330")))])
         let shimmer = night ? rgb(255, 214, 140, 0.35) : Color.white.opacity(0.55)
         each(b, gap: 22 * u, factor: 0.12, offset: 0, scroll: scroll) { x, k in
-            b.rect(x + hash(k, 5) * 12 * u, ry + 3 + hash(k, 6) * h * 0.14, (6 + hash(k, 7) * 10) * u, 1, shimmer)
+            let dx = hash(k, 5) * 12 * u
+            let dy = 3 + hash(k, 6) * h * 0.14
+            let len = (6 + hash(k, 7) * 10) * u
+            b.rect(x + dx, ry + dy, len, 1, shimmer)
         }
         let bridge = hx(day ? "#E9EDF1" : (dusk ? "#F3D9C8" : "#3A4670"))
         each(b, gap: 520 * u, factor: 0.14, offset: 120 * u, scroll: scroll) { x, _ in
@@ -1489,7 +1501,8 @@ private enum TrainArt {
             for yy in stride(from: top + 6 * u, to: y1 - 4 * u, by: 6.5 * u) {
                 var col = 0
                 for xx in stride(from: x + 4 * u, to: x + bw - 8 * u, by: 6.5 * u) {
-                    let on = (((k * 5 + row * 2 + col) % 3) + 3) % 3 == 0
+                    let pick = (k * 5 + row * 2 + col) % 3
+                    let on = pick == 0
                     b.rect(xx, yy, 4 * u, 3.4 * u, on ? paneLit : paneDark)
                     col += 1
                 }
@@ -2030,10 +2043,12 @@ private struct StationTicker: View {
     private func arrows(_ tint: Color) -> some View {
         HStack(spacing: -2) {
             ForEach(0..<3, id: \.self) { i in
+                let wave = sin(phase * 3.2 - Double(i) * 0.9)
+                let glow = 0.25 + 0.75 * max(0, wave)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .heavy))
                     .foregroundStyle(tint)
-                    .opacity(0.25 + 0.75 * max(0, sin(phase * 3.2 - Double(i) * 0.9)))
+                    .opacity(glow)
             }
         }
     }
