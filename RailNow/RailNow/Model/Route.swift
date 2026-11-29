@@ -43,15 +43,7 @@ final class RouteFinder {
     /// 이름은 다르지만 갈아탈 수 있는 역
     private static let aliases: [(String, String, String, String)] = [("4", "총신대입구", "7", "이수")]
 
-    static func hopMinutes(_ lineID: String) -> Double {
-        switch lineID {
-        case "gtx-a": return 5
-        case "arex": return 4
-        case "gyeongui", "gyeongchun", "gyeonggang", "seohae": return 3
-        case "1", "shinbundang", "suin": return 2.5
-        default: return 2
-        }
-    }
+    static func hopMinutes(_ lineID: String) -> Double { SubwayLine.hopMinutes(lineID) }
 
     private init() {
         let lines = SubwayCatalog.shared.lines

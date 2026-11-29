@@ -6,6 +6,7 @@ import WidgetKit
 struct RailNowWidgetBundle: WidgetBundle {
     var body: some Widget {
         RideLiveActivity()
+        NextTrainsWidget()
     }
 }
 

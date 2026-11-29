@@ -26,58 +26,6 @@ enum DataSource: Equatable {
     var isLive: Bool { self == .live }
 }
 
-/// 어느 역으로 들어오는 열차 하나.
-struct Arrival: Identifiable {
-    let train: SubwayTrain
-    /// 역까지 남은 정거장 (0이면 역에 있음)
-    let stops: Double
-    let minutes: Int
-
-    var id: String { train.id }
-
-    var whenText: String {
-        if stops < 0.15 { return "도착" }
-        if minutes <= 1 { return "곧 도착" }
-        return "\(minutes)분"
-    }
-
-    var whereText: String {
-        if stops < 0.15 { return "지금 역에 있어요" }
-        if stops < 1 { return "전역 출발" }
-        return "\(Int((stops - 0.01).rounded(.up)))정거장 전"
-    }
-
-    var destinationText: String {
-        let d = SubwayLine.normalize(train.destination)
-        if d.isEmpty { return "" }
-        return d.hasSuffix("순환") ? d : "\(d)행"
-    }
-}
-
-/// 노선 위의 역 한 곳.
-struct StationSpot: Identifiable {
-    let line: SubwayLine
-    let segment: Int
-    let index: Int
-
-    var id: String { "\(line.id)|\(segment)|\(index)" }
-
-    var stations: [String] { line.segments[segment] }
-    var name: String { stations[index] }
-    private var loopMain: Bool { line.loop && segment == 0 }
-
-    /// 위쪽(역 목록 앞쪽)으로 가면 다음 역
-    var upNext: String? {
-        if index > 0 { return stations[index - 1] }
-        return loopMain ? stations.last : nil
-    }
-
-    var downNext: String? {
-        if index < stations.count - 1 { return stations[index + 1] }
-        return loopMain ? stations.first : nil
-    }
-}
-
 /// 인증키, 즐겨찾는 역, 최근 경로. 키는 무료 공공데이터 키라 기기 설정에 그대로 저장한다.
 final class AppSettings: ObservableObject {
     @Published var seoulKey: String {
@@ -356,18 +304,7 @@ final class TrainStore: ObservableObject {
 
     /// 역으로 들어오는 열차를 가까운 순서로. `towardStart`는 역 목록 앞쪽으로 가는 방향.
     func arrivals(at spot: StationSpot, towardStart: Bool, limit: Int = 3) -> [Arrival] {
-        let n = Double(spot.stations.count)
-        let loopMain = spot.line.loop && spot.segment == 0
-        let hop = RouteFinder.hopMinutes(spot.line.id)
-        var out: [Arrival] = []
-        for placed in placed(spot.line) where placed.segment == spot.segment && placed.towardStart == towardStart {
-            var d = towardStart ? placed.row - Double(spot.index) : Double(spot.index) - placed.row
-            if loopMain && d < -0.05 { d += n }
-            guard d >= -0.05 else { continue }
-            let stops = max(d, 0)
-            out.append(Arrival(train: placed.train, stops: stops, minutes: Int((stops * hop).rounded())))
-        }
-        return Array(out.sorted { $0.stops < $1.stops }.prefix(limit))
+        spot.arrivals(from: placed(spot.line), towardStart: towardStart, limit: limit)
     }
 
     /// 교통수단 탭의 길찾기로 넘어간다. 출발이 비어 있으면 내 위치에서 출발한다.

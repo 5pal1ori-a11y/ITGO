@@ -256,3 +256,94 @@ enum SubwayEstimator {
         return (i + 1, .approaching)
     }
 }
+
+extension SubwayLine {
+    /// 역 사이 평균 시간(분). 남은 정거장 수를 시간으로 바꿀 때 쓴다.
+    static func hopMinutes(_ lineID: String) -> Double {
+        switch lineID {
+        case "gtx-a": return 5
+        case "arex": return 4
+        case "gyeongui", "gyeongchun", "gyeonggang", "seohae": return 3
+        case "1", "shinbundang", "suin": return 2.5
+        default: return 2
+        }
+    }
+
+    /// 이 노선에서 역을 찾는다(본선 먼저).
+    func spot(named name: String) -> StationSpot? {
+        for (si, stations) in segments.enumerated() {
+            if let i = stations.firstIndex(of: name) { return StationSpot(line: self, segment: si, index: i) }
+        }
+        return nil
+    }
+}
+
+/// 어느 역으로 들어오는 열차 하나.
+struct Arrival: Identifiable {
+    let train: SubwayTrain
+    /// 역까지 남은 정거장 (0이면 역에 있음)
+    let stops: Double
+    let minutes: Int
+
+    var id: String { train.id }
+
+    var whenText: String {
+        if stops < 0.15 { return "도착" }
+        if minutes <= 1 { return "곧 도착" }
+        return "\(minutes)분"
+    }
+
+    var whereText: String {
+        if stops < 0.15 { return "지금 역에 있어요" }
+        if stops < 1 { return "전역 출발" }
+        return "\(Int((stops - 0.01).rounded(.up)))정거장 전"
+    }
+
+    var destinationText: String {
+        let d = SubwayLine.normalize(train.destination)
+        if d.isEmpty { return "" }
+        return d.hasSuffix("순환") ? d : "\(d)행"
+    }
+}
+
+/// 노선 위의 역 한 곳.
+struct StationSpot: Identifiable {
+    let line: SubwayLine
+    let segment: Int
+    let index: Int
+
+    var id: String { "\(line.id)|\(segment)|\(index)" }
+
+    var stations: [String] { line.segments[segment] }
+    var name: String { stations[index] }
+    private var loopMain: Bool { line.loop && segment == 0 }
+
+    /// 위쪽(역 목록 앞쪽)으로 가면 다음 역
+    var upNext: String? {
+        if index > 0 { return stations[index - 1] }
+        return loopMain ? stations.last : nil
+    }
+
+    var downNext: String? {
+        if index < stations.count - 1 { return stations[index + 1] }
+        return loopMain ? stations.first : nil
+    }
+}
+
+extension StationSpot {
+    /// 역으로 들어오는 열차를 가까운 순서로. `towardStart`는 역 목록 앞쪽으로 가는 방향.
+    func arrivals(from placed: [PlacedTrain], towardStart: Bool, limit: Int = 3) -> [Arrival] {
+        let n = Double(stations.count)
+        let loopMain = line.loop && segment == 0
+        let hop = SubwayLine.hopMinutes(line.id)
+        var out: [Arrival] = []
+        for item in placed where item.segment == segment && item.towardStart == towardStart {
+            var d = towardStart ? item.row - Double(index) : Double(index) - item.row
+            if loopMain && d < -0.05 { d += n }
+            guard d >= -0.05 else { continue }
+            let stops = max(d, 0)
+            out.append(Arrival(train: item.train, stops: stops, minutes: Int((stops * hop).rounded())))
+        }
+        return Array(out.sorted { $0.stops < $1.stops }.prefix(limit))
+    }
+}

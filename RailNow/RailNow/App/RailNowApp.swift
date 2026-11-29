@@ -74,6 +74,20 @@ struct RootView: View {
         .fullScreenCover(isPresented: $store.showGuide) {
             GuidanceView()
         }
+        .onOpenURL { url in
+            // 위젯을 누르면 그 노선을 연다: itgo://line?id=2
+            guard url.scheme == "itgo", url.host == "line",
+                  let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "id" })?.value,
+                  store.line(id) != nil else { return }
+            store.openLine(id)
+        }
+        #if DEBUG
+        .overlay {
+            // 시뮬레이터 스크린샷용: -screenshotSheet widgets
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "widgets" { WidgetGallery() }
+        }
+        #endif
         #if DEBUG
         .onAppear {
             // 시뮬레이터 스크린샷용: -screenshotSheet guide | guidewait | guidebar
