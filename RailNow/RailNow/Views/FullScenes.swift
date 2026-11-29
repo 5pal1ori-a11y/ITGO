@@ -1152,7 +1152,7 @@ private enum TrainArt {
     }
 
     static func seatColor(_ korail: Bool) -> RGB {
-        RGB(hex: korail ? "#2F49B8" : "#1E8296")
+        RGB(hex: korail ? "#3558D6" : "#1C93A6")
     }
 
     /// 천장 가운데 안내 표시기 자리
@@ -1563,127 +1563,146 @@ private enum TrainArt {
                 (b.px(bx + bw - 3 * u, m1), floorY(b, m1)), (b.px(bx + bw - sw + 3 * u, m1), floorY(b, m1))], hx("#E0457B"))
     }
 
-    /// 긴 의자 일곱 자리(맨 끝은 분홍 임산부 배려석). 등받이는 벽에 기대 있고 방석이 우리 쪽으로 나온다.
-    /// 의자 밑 난방기 · 양 끝판과 선반까지 올라가는 봉.
+    /// 긴 의자 일곱 자리(맨 끝은 분홍 임산부 배려석). 등받이는 벽에 기대 있고 도톰한 방석이 우리 쪽으로 나온다.
+    /// 의자 밑 스테인리스 판 · 양 끝 유리 칸막이와 선반까지 올라가는 봉.
     private static func bench(_ b: Brush, korail: Bool) {
         let u = b.u
-        let ySeatB = b.y(seatBack), ySeat = b.y(seat), yLip = b.y(lip), yKick = b.y(kick), yRack = b.y(rack)
+        let ySeatB = b.y(seatBack), ySeat = b.y(seat), yKick = b.y(kick), yRack = b.y(rack)
         let bx = 74 * u, bw = 242 * u
         let n = 7
         let sw = bw / Double(n)
         let fabric = seatColor(korail)
-        let pink = RGB(hex: "#E9769F")
-        // 의자 밑 난방기(조금 안쪽)
-        let under = b.at(sSeat - 0.05)
-        under.vgrad(bx + 2 * u, yLip - 4 * u, bw - 4 * u, yKick + 5 * u - yLip + 4 * u, [st(0, hx("#7E848A")), st(0.3, hx("#C3C8CD")), st(1, hx("#9CA2A8"))])
-        var slots = Path()
-        for x in stride(from: bx + 10 * u, to: bx + bw - 10 * u, by: 5 * u) {
-            slots.addRect(b.box(x, yLip + (yKick - yLip) * 0.3, 2 * u, (yKick - yLip) * 0.45))
+        let pink = RGB(hex: "#F27BA8")
+        // 의자 밑 스테인리스 판(조금 안쪽, 가는 홈 두 줄)
+        let under = b.at(sSeat - 0.06)
+        under.vgrad(bx + 3 * u, ySeat + 4 * u, bw - 6 * u, yKick + 5 * u - ySeat - 4 * u,
+                    [st(0, hx("#6F757C")), st(0.18, hx("#D9DDE1")), st(0.6, hx("#C2C7CC")), st(1, hx("#9CA2A8"))])
+        for f in [0.5, 0.72] {
+            let y = ySeat + 6 * u + (yKick - ySeat) * f
+            under.rect(bx + 10 * u, y, bw - 20 * u, 1, rgb(60, 66, 74, 0.35))
+            under.rect(bx + 10 * u, y + 1, bw - 20 * u, 1, .white.opacity(0.5))
         }
-        under.fill(slots, rgb(40, 44, 50, 0.5))
         // 쿠션 뒤와 밑의 어두운 틀
-        let shell = fabric.shade(0.42).color()
-        b.rect(bx, ySeatB - 2 * u, bw, ySeat - ySeatB + 4 * u, shell)
+        b.fill(b.round(bx - 1 * u, ySeatB - 3 * u, bw + 2 * u, ySeat - ySeatB + 6 * u, top: 6 * u, bottom: 0), fabric.shade(0.36).color())
+        let dark = fabric.shade(0.34).color()
+        b.rect(b.px(bx, sBack), ySeat - 2 * u, bw * sBack, b.py(ySeat, sBack) - ySeat + 3 * u, dark)
         b.quad([(b.px(bx, sBack), b.py(ySeat, sBack)), (b.px(bx + bw, sBack), b.py(ySeat, sBack)),
-                (b.px(bx + bw, sSeat), b.py(ySeat, sSeat)), (b.px(bx, sSeat), b.py(ySeat, sSeat))], fabric.shade(0.38).color())
-        b.at(sSeat).rect(bx, ySeat, bw, 6 * u, fabric.shade(0.34).color())
+                (b.px(bx + bw, sSeat), b.py(ySeat, sSeat)), (b.px(bx, sSeat), b.py(ySeat, sSeat))], dark)
+        b.at(sSeat).fill(b.round(bx, ySeat, bw, 8 * u, top: 0, bottom: 4 * u), fabric.shade(0.3).color())
         for i in 0..<n {
             let x = bx + Double(i) * sw
-            seatPad(b, x0: x + 1.3 * u, x1: x + sw - 1.3 * u, color: i == n - 1 ? pink : fabric)
+            seatPad(b, x0: x + 1 * u, x1: x + sw - 1 * u, color: i == n - 1 ? pink : fabric, heart: i == n - 1)
         }
-        // 의자 끝판(벽에서 앞까지)과 앞쪽 봉
-        let ends: [(Double, Double)] = [(bx - 4 * u, 1), (bx + bw + 4 * u, -1)]
+        // 양 끝 유리 칸막이(스테인리스 테)와 앞쪽 봉
+        let ends: [(Double, Double)] = [(bx - 5 * u, 1), (bx + bw + 5 * u, -1)]
+        let sf = sSeat + 0.02
         for end in ends {
             let ex = end.0, dir = end.1
-            let topBack = b.py(b.y(0.5), 1), topFront = b.py(b.y(0.56), sSeat)
-            let plate = b.poly([(b.px(ex, 1), topBack), (b.px(ex, sSeat), topFront), (b.px(ex, sSeat), floorY(b, sSeat)), (b.px(ex, 1), floorY(b, 1))])
-            b.fill(plate, hx(korail ? "#EDEFF0" : "#C4C9CE"))
-            b.ctx.stroke(plate, with: .color(rgb(90, 96, 104, 0.6)), lineWidth: 1)
-            b.quad([(b.px(ex, 1), topBack), (b.px(ex, sSeat), topFront), (b.px(ex, sSeat), topFront + 3 * u), (b.px(ex, 1), topBack + 3 * u)], .white.opacity(0.6))
-            let px = b.px(ex, sSeat)
+            let tbx = b.px(ex, 1), tby = b.py(b.y(0.5), 1)
+            let tfx = b.px(ex, sf), tfy = b.py(b.y(0.5), sf)
+            let bfy = floorY(b, sf), bby = floorY(b, 1)
+            let glass = b.poly([(tbx, tby), (tfx, tfy), (tfx, bfy), (tbx, bby)])
+            b.fill(glass, rgb(190, 220, 232, 0.34))
+            b.grad(glass, tbx, tby, tfx, bfy, [st(0, .white.opacity(0.5)), st(0.35, .white.opacity(0.05)), st(1, .white.opacity(0.22))])
+            var frame = Path()
+            frame.move(to: CGPoint(x: tbx, y: bby))
+            frame.addLine(to: CGPoint(x: tbx, y: tby))
+            frame.addLine(to: CGPoint(x: tfx, y: tfy))
+            b.ctx.stroke(frame, with: .color(hx("#AEB4BA")), style: StrokeStyle(lineWidth: CGFloat(2.2 * u), lineJoin: .round))
+            b.line(tbx, tby - 0.8 * u, tfx, tfy - 0.8 * u, .white.opacity(0.7), 0.8)
             var pipe = Path()
-            pipe.move(to: CGPoint(x: px, y: floorY(b, sSeat) - 2 * u))
-            pipe.addLine(to: CGPoint(x: px, y: b.py(b.y(0.45), sSeat)))
-            pipe.addQuadCurve(to: CGPoint(x: b.px(ex + dir * 3 * u, 1.2), y: b.py(yRack, 1.2)), control: CGPoint(x: px, y: b.py(yRack, 1.2) + 6 * u))
-            let coats: [(Double, String)] = [(4.6, "#7C838A"), (2.8, "#CDD2D7"), (1, "#F8FAFB")]
+            pipe.move(to: CGPoint(x: tfx, y: bfy - 1 * u))
+            pipe.addLine(to: CGPoint(x: tfx, y: b.py(b.y(0.44), sSeat)))
+            pipe.addQuadCurve(to: CGPoint(x: b.px(ex + dir * 3 * u, 1.2), y: b.py(yRack, 1.2)), control: CGPoint(x: tfx, y: b.py(yRack, 1.2) + 6 * u))
+            let coats: [(Double, String)] = [(4.8, "#7C838A"), (3, "#CDD2D7"), (1, "#F8FAFB")]
             for coat in coats {
                 b.ctx.stroke(pipe, with: .color(hx(coat.1)), style: StrokeStyle(lineWidth: CGFloat(coat.0 * u), lineCap: .round))
             }
         }
     }
 
-    /// 자리 하나: 어깨가 둥근 등받이(옆이 도톰하고 가로 박음질과 테두리 줄), 앞이 둥근 방석, 두툼한 앞 모서리, 직물 점무늬
-    private static func seatPad(_ b: Brush, x0 a0: Double, x1 a1: Double, color c: RGB) {
+    /// 자리 하나: 어깨가 둥글고 허리가 살짝 들어간 등받이(밝은 머리 받침과 박음질, 테두리 줄), 앞이 둥근 도톰한 방석, 두툼한 앞 모서리.
+    /// heart: 임산부 배려석의 작은 하트
+    private static func seatPad(_ b: Brush, x0 a0: Double, x1 a1: Double, color c: RGB, heart: Bool) {
         let u = b.u
         let ySeatB = b.y(seatBack), ySeat = b.y(seat)
+        let white = RGB(hex: "#FFFFFF")
+        let hi = c.mix(white, 0.22)
         // 등받이: 위는 벽(깊이 1), 아래는 조금 앞(sBack)
         let tlx = b.px(a0, 1), trx = b.px(a1, 1), topY = b.py(ySeatB, 1)
         let blx = b.px(a0, sBack), brx = b.px(a1, sBack), footY = b.py(ySeat, sBack)
+        let height = footY - topY, width = trx - tlx
+        let rr = 11 * u
         var back = Path()
         back.move(to: CGPoint(x: blx, y: footY))
-        back.addLine(to: CGPoint(x: tlx, y: topY + 8 * u))
-        back.addQuadCurve(to: CGPoint(x: tlx + 8 * u, y: topY), control: CGPoint(x: tlx, y: topY))
-        back.addLine(to: CGPoint(x: trx - 8 * u, y: topY))
-        back.addQuadCurve(to: CGPoint(x: trx, y: topY + 8 * u), control: CGPoint(x: trx, y: topY))
-        back.addLine(to: CGPoint(x: brx, y: footY))
+        back.addQuadCurve(to: CGPoint(x: tlx, y: topY + rr), control: CGPoint(x: tlx + 1.6 * u, y: topY + height * 0.55))
+        back.addQuadCurve(to: CGPoint(x: tlx + rr, y: topY), control: CGPoint(x: tlx, y: topY))
+        back.addLine(to: CGPoint(x: trx - rr, y: topY))
+        back.addQuadCurve(to: CGPoint(x: trx, y: topY + rr), control: CGPoint(x: trx, y: topY))
+        back.addQuadCurve(to: CGPoint(x: brx, y: footY), control: CGPoint(x: trx - 1.6 * u, y: topY + height * 0.55))
         back.closeSubpath()
-        b.grad(back, 0, topY, 0, footY, [st(0, c.shade(1.2).color()), st(0.3, c.shade(1.04).color()), st(0.75, c.shade(0.92).color()), st(1, c.shade(0.7).color())])
+        b.grad(back, 0, topY, 0, footY, [st(0, c.shade(1.1).color()), st(0.5, c.color()), st(1, c.shade(0.74).color())])
         var backClip = b.ctx
         backClip.clip(to: back)
         let inBack = b.on(backClip)
-        inBack.hgrad(tlx - 2, topY, trx - tlx + 4, footY - topY,
-                     [st(0, .black.opacity(0.20)), st(0.16, .black.opacity(0)), st(0.84, .black.opacity(0)), st(1, .black.opacity(0.22))])
-        var weave = Path()
-        var row = 0
-        for yy in stride(from: topY + 7 * u, to: footY - 3 * u, by: 4.6 * u) {
-            let shift = row % 2 == 1 ? 2.3 * u : 0
-            for xx in stride(from: tlx + 5 * u + shift, to: trx - 4 * u, by: 4.6 * u) {
-                weave.addRect(b.box(xx, yy, 1 * u, 1 * u))
-            }
-            row += 1
-        }
-        inBack.fill(weave, c.shade(1.45).color(0.42))
-        // 가로 박음질과 어깨 테두리 줄
-        let seamY = topY + (footY - topY) * 0.36
+        // 밝은 머리 받침(아래가 둥글다)과 그 밑 박음질
+        var head = Path()
+        head.move(to: CGPoint(x: tlx - 2, y: topY - 2))
+        head.addLine(to: CGPoint(x: trx + 2, y: topY - 2))
+        head.addLine(to: CGPoint(x: trx + 2, y: topY + height * 0.30))
+        head.addQuadCurve(to: CGPoint(x: tlx - 2, y: topY + height * 0.30), control: CGPoint(x: tlx + width / 2, y: topY + height * 0.44))
+        head.closeSubpath()
+        inBack.grad(head, 0, topY, 0, topY + height * 0.4, [st(0, hi.shade(1.08).color()), st(1, hi.shade(0.92).color())])
         var seam = Path()
-        seam.move(to: CGPoint(x: tlx + 2 * u, y: seamY))
-        seam.addQuadCurve(to: CGPoint(x: trx - 2 * u, y: seamY), control: CGPoint(x: (tlx + trx) / 2, y: topY + (footY - topY) * 0.42))
-        b.ctx.stroke(seam, with: .color(c.shade(0.6).color(0.8)), lineWidth: 0.9)
+        seam.move(to: CGPoint(x: tlx, y: topY + height * 0.30 + 0.8))
+        seam.addQuadCurve(to: CGPoint(x: trx, y: topY + height * 0.30 + 0.8), control: CGPoint(x: tlx + width / 2, y: topY + height * 0.44 + 0.8))
+        inBack.ctx.stroke(seam, with: .color(c.shade(0.55).color(0.7)), lineWidth: 1)
+        // 도톰해 보이게: 왼쪽 위 윤기, 양옆과 발치 그늘
+        let whole = b.box(tlx - 2, topY - 2, width + 4, height + 4)
+        inBack.glow(tlx + width * 0.36, topY + height * 0.2, from: 0, to: width * 0.6, [st(0, .white.opacity(0.26)), st(1, .white.opacity(0))], in: whole)
+        inBack.hgrad(tlx - 2, topY, width + 4, height,
+                     [st(0, .black.opacity(0.22)), st(0.14, .black.opacity(0)), st(0.86, .black.opacity(0)), st(1, .black.opacity(0.26))])
+        inBack.vgrad(tlx - 2, footY - height * 0.2, width + 4, height * 0.2, [st(0, .black.opacity(0)), st(1, .black.opacity(0.22))])
+        // 어깨를 따라 도는 밝은 테두리 줄
         var piping = Path()
-        piping.move(to: CGPoint(x: tlx + 1.2 * u, y: topY + 9 * u))
-        piping.addQuadCurve(to: CGPoint(x: tlx + 8 * u, y: topY + 1.2 * u), control: CGPoint(x: tlx + 1.2 * u, y: topY + 1.2 * u))
-        piping.addLine(to: CGPoint(x: trx - 8 * u, y: topY + 1.2 * u))
-        b.ctx.stroke(piping, with: .color(c.shade(1.5).color(0.75)), lineWidth: 0.9)
+        piping.move(to: CGPoint(x: tlx + 1 * u, y: topY + rr + 3 * u))
+        piping.addQuadCurve(to: CGPoint(x: tlx + rr, y: topY + 1 * u), control: CGPoint(x: tlx + 1 * u, y: topY + 1 * u))
+        piping.addLine(to: CGPoint(x: trx - rr, y: topY + 1 * u))
+        piping.addQuadCurve(to: CGPoint(x: trx - 1 * u, y: topY + rr + 3 * u), control: CGPoint(x: trx - 1 * u, y: topY + 1 * u))
+        b.ctx.stroke(piping, with: .color(c.mix(white, 0.55).color(0.8)), lineWidth: 0.9)
+        if heart {
+            let hx0 = tlx + width / 2, hy0 = topY + height * 0.16
+            let r = 3.4 * u
+            var shape = Path()
+            shape.move(to: CGPoint(x: hx0, y: hy0 + r * 1.1))
+            shape.addCurve(to: CGPoint(x: hx0, y: hy0 - r * 0.5), control1: CGPoint(x: hx0 - r * 1.9, y: hy0 - r * 0.1), control2: CGPoint(x: hx0 - r * 0.9, y: hy0 - r * 1.5))
+            shape.addCurve(to: CGPoint(x: hx0, y: hy0 + r * 1.1), control1: CGPoint(x: hx0 + r * 0.9, y: hy0 - r * 1.5), control2: CGPoint(x: hx0 + r * 1.9, y: hy0 - r * 0.1))
+            b.fill(shape, .white.opacity(0.92))
+        }
         // 방석 윗면: 등받이 발치에서 둥근 앞 모서리까지
         let cbl = b.px(a0, sBack), cbr = b.px(a1, sBack)
-        let cfl = b.px(a0 - 0.6 * u, sSeat), cfr = b.px(a1 + 0.6 * u, sSeat), frontY = b.py(ySeat, sSeat)
+        let cfl = b.px(a0 - 0.8 * u, sSeat), cfr = b.px(a1 + 0.8 * u, sSeat), frontY = b.py(ySeat, sSeat)
         var cushion = Path()
         cushion.move(to: CGPoint(x: cbl, y: footY))
         cushion.addLine(to: CGPoint(x: cbr, y: footY))
-        cushion.addLine(to: CGPoint(x: cfr, y: frontY - 4 * u))
-        cushion.addQuadCurve(to: CGPoint(x: cfr - 5 * u, y: frontY), control: CGPoint(x: cfr, y: frontY))
-        cushion.addLine(to: CGPoint(x: cfl + 5 * u, y: frontY))
-        cushion.addQuadCurve(to: CGPoint(x: cfl, y: frontY - 4 * u), control: CGPoint(x: cfl, y: frontY))
+        cushion.addLine(to: CGPoint(x: cfr, y: frontY - 6 * u))
+        cushion.addQuadCurve(to: CGPoint(x: cfr - 7 * u, y: frontY), control: CGPoint(x: cfr, y: frontY))
+        cushion.addLine(to: CGPoint(x: cfl + 7 * u, y: frontY))
+        cushion.addQuadCurve(to: CGPoint(x: cfl, y: frontY - 6 * u), control: CGPoint(x: cfl, y: frontY))
         cushion.closeSubpath()
-        b.grad(cushion, 0, footY, 0, frontY, [st(0, c.shade(0.56).color()), st(0.3, c.shade(0.9).color()), st(0.8, c.shade(1.12).color()), st(1, c.shade(1.22).color())])
+        b.grad(cushion, 0, footY, 0, frontY, [st(0, c.shade(0.5).color()), st(0.35, c.shade(0.88).color()), st(0.85, c.shade(1.1).color()), st(1, c.shade(1.18).color())])
         var cushionClip = b.ctx
         cushionClip.clip(to: cushion)
         let inCushion = b.on(cushionClip)
         inCushion.hgrad(cfl - 2, footY, cfr - cfl + 4, frontY - footY,
-                        [st(0, .black.opacity(0.18)), st(0.15, .black.opacity(0)), st(0.85, .black.opacity(0)), st(1, .black.opacity(0.2))])
-        var dots = Path()
-        for f in [0.3, 0.55, 0.8] {
-            let s = sBack + (sSeat - sBack) * f
-            for xx in stride(from: a0 + 4 * u, to: a1 - 3 * u, by: 4.6 * u) {
-                dots.addRect(b.box(b.px(xx, s), b.py(ySeat, s), 1 * u * s, 1 * u))
-            }
-        }
-        inCushion.fill(dots, c.shade(1.45).color(0.4))
-        // 폭포처럼 둥글게 떨어지는 앞 모서리
+                        [st(0, .black.opacity(0.22)), st(0.16, .black.opacity(0)), st(0.84, .black.opacity(0)), st(1, .black.opacity(0.24))])
+        inCushion.oval((cfl + cfr) / 2, frontY - 3.5 * u, (cfr - cfl) * 0.3, 2.2 * u, .white.opacity(0.26))
+        // 폭포처럼 둥글게 떨어지는 두툼한 앞 모서리
         let front = b.at(sSeat)
-        front.grad(b.round(a0 + 0.4 * u, ySeat - 1 * u, a1 - a0 - 0.8 * u, 8.5 * u, top: 2 * u, bottom: 4.5 * u), 0, ySeat - 1 * u, 0, ySeat + 8 * u,
-                   [st(0, c.shade(1.22).color()), st(0.3, c.color()), st(1, c.shade(0.56).color())])
-        front.rect(a0 + 4 * u, ySeat - 0.4 * u, a1 - a0 - 8 * u, 0.8, .white.opacity(0.35))
+        let lip = b.round(a0 - 0.2 * u, ySeat - 1.5 * u, a1 - a0 + 0.4 * u, 10.5 * u, top: 3 * u, bottom: 5.5 * u)
+        front.grad(lip, 0, ySeat - 1.5 * u, 0, ySeat + 10 * u, [st(0, c.shade(1.2).color()), st(0.25, c.shade(1.02).color()), st(1, c.shade(0.5).color())])
+        front.grad(lip, a0, 0, a1, 0, [st(0, .black.opacity(0.2)), st(0.16, .black.opacity(0)), st(0.84, .black.opacity(0)), st(1, .black.opacity(0.22))])
+        front.rrect(a0 + 5 * u, ySeat - 0.6 * u, a1 - a0 - 10 * u, 1.2 * u, 0.6 * u, .white.opacity(0.4))
     }
 
     /// 손잡이 봉을 천장에 잇는 흰 받침
