@@ -56,12 +56,17 @@ jobs:
           xcrun simctl location "$UDID" set 37.5012,127.0300 || true
           mkdir -p shots
 
+          # RailNow/SHOTS 파일에 이름을 적어 두면 그 화면만 빠르게 찍는다(예: "9-guide 11-guidewait")
+          ONLY="$(cat RailNow/SHOTS 2>/dev/null | tr '\n' ' ' || true)"
+          # 한 장면이 멈춰도 전체가 멈추지 않게 명령마다 제한 시간을 둔다
+          limit() { local s="$1"; shift; perl -e 'alarm shift; exec @ARGV' "$s" "$@"; }
           shoot() {  # $1 이름, 나머지는 실행 인자
             local name="$1"; shift
-            xcrun simctl terminate "$UDID" "$BID" || true
-            xcrun simctl launch "$UDID" "$BID" "$@"
+            if [ -n "$ONLY" ] && ! echo " $ONLY " | grep -q " $name "; then return 0; fi
+            limit 20 xcrun simctl terminate "$UDID" "$BID" || true
+            limit 40 xcrun simctl launch "$UDID" "$BID" "$@" || { echo "launch 실패 $name"; return 0; }
             sleep 12
-            xcrun simctl io "$UDID" screenshot "shots/${MODE}-${name}.png"
+            limit 40 xcrun simctl io "$UDID" screenshot "shots/${MODE}-${name}.png" || echo "screenshot 실패 $name"
           }
 
           for MODE in light dark; do
@@ -94,6 +99,7 @@ jobs:
             fi
           done
 
+          if [ -z "$ONLY" ]; then
           # GPS 이동 재생: 성수→잠실(2호선 지상 구간)을 초속 25m로 지나가며 안내가 역을 제대로 넘기는지 본다
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl location "$UDID" set 37.54457,127.05610 || true
@@ -133,9 +139,11 @@ jobs:
             shoot 8-settings -screenshotTab settings
             shoot 9-guide -screenshotSheet guide
           fi
+          fi
           ls -la shots
 
       - name: Push screenshots to railnow-screenshots branch
+        if: always()
         run: |
           set -euo pipefail
           mkdir -p out
