@@ -166,6 +166,7 @@ struct StationSheet: View {
             }
             .padding(.top, 8)
             .contentShape(Rectangle())
+            .fixedSize()
         }
         .buttonStyle(.plain)
     }
@@ -250,14 +251,9 @@ struct StationSign: View {
         let tint = Color.line(line.color)
         let ink = Color.onColor(hex: line.color)
         let barHeight: CGFloat = compact ? 26 : 36
-        ZStack {
-            Capsule().fill(tint).frame(height: barHeight)
-            HStack(spacing: 0) {
-                side(before, leading: true, ink: ink, action: onBefore)
-                Spacer(minLength: compact ? 120 : 150)
-                side(after, leading: false, ink: ink, action: onAfter)
-            }
-            .frame(height: barHeight)
+        // 가운데 흰 판과 양옆 역 이름이 겹치지 않게 한 줄로 놓고, 노선색 띠는 뒤에 깐다
+        HStack(spacing: 0) {
+            side(before, leading: true, ink: ink, action: onBefore)
             Text(name)
                 .font(.pre(compact ? 16 : 24, .bold))
                 .foregroundStyle(Color(hex: "#14161A"))
@@ -269,7 +265,10 @@ struct StationSign: View {
                 .background(Color.white, in: Capsule())
                 .overlay(Capsule().stroke(tint, lineWidth: compact ? 3 : 5))
                 .contentTransition(.opacity)
+                .layoutPriority(1)
+            side(after, leading: false, ink: ink, action: onAfter)
         }
+        .background(Capsule().fill(tint).frame(height: barHeight))
         .accessibilityElement(children: .contain)
     }
 

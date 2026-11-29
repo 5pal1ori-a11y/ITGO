@@ -15,6 +15,10 @@ struct RideActivityAttributes: ActivityAttributes {
         var target: String
         /// "환승" 또는 "도착"
         var action: String
+        /// 다음 역(없으면 nil)
+        var next: String? = nil
+        /// 목적지 도착 예정 시각
+        var arrival: Date? = nil
     }
 
     var destination: String

@@ -701,7 +701,13 @@ struct SubwayTrainSheet: View {
             .padding(.top, 28)
             .padding(.bottom, 12)
 
+            // 칸 그림: 약냉방칸(서울교통공사 안내 기준)과 칸별 혼잡도
+            CarStrip(line: line)
+                .padding(.vertical, 12)
+
             VStack(spacing: 0) {
+                DetailRow(label: "행선지", value: dest.isEmpty ? "-" : (dest.hasSuffix("순환") ? dest : "\(dest)행"))
+                Divider().overlay(Palette.hairline)
                 DetailRow(label: "운행", value: train.express ? "급행" : "일반")
                 Divider().overlay(Palette.hairline)
                 DetailRow(label: "막차", value: train.lastCar ? "막차예요" : "아니에요")
@@ -715,5 +721,72 @@ struct SubwayTrainSheet: View {
         .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Palette.background.ignoresSafeArea())
+    }
+}
+
+
+/// 열차 칸 그림: 칸 수만큼 그리고 약냉방칸을 표시. 칸별 혼잡도는 데이터가 연결되면 색으로 칠한다.
+private struct CarStrip: View {
+    let line: SubwayLine
+
+    /// 서울교통공사 안내(2024년 보도 기준): 1·3·4호선 4·7번째, 5·6·7호선 4·5번째, 8호선 3·4번째. 2호선은 운영하지 않음.
+    private var weakCooling: [Int]? {
+        switch line.id {
+        case "1", "3", "4": return [4, 7]
+        case "5", "6", "7": return [4, 5]
+        case "8": return [3, 4]
+        default: return nil
+        }
+    }
+
+    private var cars: Int {
+        switch line.id {
+        case "1", "2", "3", "4": return 10
+        case "5", "6", "7": return 8
+        case "8", "9": return 6
+        default: return 6
+        }
+    }
+
+    var body: some View {
+        let tint = Color.line(line.color)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("칸 안내")
+                .font(.section)
+                .foregroundStyle(Palette.sub)
+            HStack(spacing: 3) {
+                ForEach(1...cars, id: \.self) { k in
+                    let weak = weakCooling?.contains(k) == true
+                    VStack(spacing: 2) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(weak ? Color(hex: "#DCEBFA") : Palette.raised)
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .stroke(tint.opacity(0.6), lineWidth: 1)
+                            if weak {
+                                Image(systemName: "snowflake").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(hex: "#3B82C4"))
+                            }
+                        }
+                        .frame(height: 22)
+                        Text("\(k)").font(.num(10, .regular)).foregroundStyle(Palette.faint)
+                    }
+                }
+            }
+            Group {
+                if let weak = weakCooling {
+                    Text("❄︎ 약냉방칸: \(weak.map { "\($0)번째" }.joined(separator: "·")) 칸 (서울교통공사 안내 기준)")
+                } else if line.id == "2" {
+                    Text("2호선은 약냉방칸을 따로 운영하지 않아요")
+                } else {
+                    Text("이 노선의 약냉방칸 정보는 아직 없어요")
+                }
+            }
+            .font(.caption13)
+            .foregroundStyle(Palette.sub)
+            Text("칸별 혼잡도는 혼잡도 데이터(SK Open API)를 연결하면 칸마다 여유·보통·혼잡 색으로 보여 드려요")
+                .font(.caption13)
+                .foregroundStyle(Palette.faint)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

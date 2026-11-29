@@ -524,7 +524,8 @@ struct DepartureBoard: View {
     var empty = "들어오는 열차가 없습니다"
 
     private let amber = Color(hex: "#FFB400")
-    private let led = Font.system(size: 15, weight: .semibold, design: .monospaced)
+    // 한글은 보통 글꼴(고정폭이면 글자 사이가 벌어져 보인다), 숫자만 자리 고정
+    private let led = Font.system(size: 15, weight: .semibold).monospacedDigit()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -545,7 +546,7 @@ struct DepartureBoard: View {
             ForEach(Array(rows.enumerated()), id: \.offset) { k, row in
                 HStack(spacing: 8) {
                     Text("\(k + 1)")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .font(.system(size: 11, weight: .bold).monospacedDigit())
                         .foregroundStyle(.black)
                         .frame(width: 16, height: 16)
                         .background(amber.opacity(k == 0 ? 1 : 0.6), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
@@ -555,7 +556,7 @@ struct DepartureBoard: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                     Text(row.place)
-                        .font(.system(size: 12, weight: .regular, design: .monospaced))
+                        .font(.system(size: 12, weight: .regular).monospacedDigit())
                         .foregroundStyle(amber.opacity(0.65))
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)

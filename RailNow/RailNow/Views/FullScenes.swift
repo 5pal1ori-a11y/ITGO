@@ -227,34 +227,104 @@ struct PlatformFullScene: View {
     }
 }
 
-/// 화면 전체 열차 안: 천장 조명 · 문 위 LED 안내판(이번 역/다음 역) · 큰 창과 터널 불빛 · 손잡이 · 기둥 · 노선색 긴 의자.
+/// 열차 움직임 상태: 달리는 중 · 감속(0~1, 1이면 거의 멈춤) · 정차
+enum RideMotion: Equatable {
+    case moving
+    case slowing(Double)
+    case stopped
+
+    /// 창밖 불빛 속도(1 = 최고)
+    var speed: Double {
+        switch self {
+        case .moving: return 1
+        case .slowing(let f): return max(0, 1 - f * f)
+        case .stopped: return 0
+        }
+    }
+
+    /// 창밖이 승강장으로 바뀐 정도(0~1)
+    var platform: Double {
+        switch self {
+        case .moving: return 0
+        case .slowing(let f): return max(0, (f - 0.7) / 0.3)
+        case .stopped: return 1
+        }
+    }
+}
+
+/// 지상으로 달리는 구간(일부 노선의 확인된 지상·고가역). 이 역에 닿거나 떠나는 구간은 창밖을 하늘로 그린다.
+enum AboveGround {
+    private static let byLine: [String: Set<String>] = [
+        // 1호선: 서울역~청량리 지하 구간 밖은 지상
+        "1": [],
+        "2": ["신답", "용답", "한양대", "뚝섬", "성수", "건대입구", "구의", "강변", "잠실나루",
+              "신도림", "대림", "구로디지털단지", "신대방", "문래", "당산", "도림천"],
+        "3": ["지축"],
+        "4": ["불암산", "당고개", "상계", "노원", "창동", "동작", "금정", "산본", "수리산", "대야미", "반월",
+              "상록수", "한대앞", "중앙", "고잔", "초지", "안산", "신길온천", "정왕", "오이도"],
+        "7": ["뚝섬유원지"],
+        "arex": ["계양", "검암", "청라국제도시", "영종", "운서"],
+    ]
+    private static let line1Underground: Set<String> = ["서울", "시청", "종각", "종로3가", "종로5가", "동대문", "동묘앞", "신설동", "제기동", "청량리"]
+    private static let wholeLine: Set<String> = ["gyeongui", "gyeongchun"]
+
+    static func contains(lineID: String, from a: String, to b: String?) -> Bool {
+        if wholeLine.contains(lineID) { return true }
+        if lineID == "1" {
+            return !line1Underground.contains(a) && !(b.map { line1Underground.contains($0) } ?? false)
+        }
+        guard let set = byLine[lineID] else { return false }
+        return set.contains(a) || (b.map { set.contains($0) } ?? false)
+    }
+}
+
+/// 창밖 스크롤 위치를 속도에 맞춰 누적한다(속도가 바뀌어도 튀지 않게).
+private final class Scroller {
+    var position: Double = 0
+    var last: Double?
+    func advance(to t: Double, speed: Double) -> Double {
+        if let last { position += max(0, min(t - last, 0.2)) * speed }
+        last = t
+        return position
+    }
+}
+
+/// 화면 전체 열차 안: 천장 조명 · 문 위 LED 안내판(이번 역/다음 역, 바뀔 때 위로 밀려 교체) · 큰 창 · 손잡이 · 기둥 · 노선색 긴 의자.
+/// 창밖: 달리는 중 터널 불빛 → 감속하며 느려지다 승강장(스크린도어 + 역명판)으로 바뀜. 지상 구간은 시간대에 맞는 하늘.
+/// 달리는 중에만 그림 전체가 1~2px 아주 살짝 흔들린다.
 struct TrainFullScene: View {
     let line: SubwayLine
     let current: String
     let next: String?
-    var stopped = false
+    var motion: RideMotion = .moving
+    var aboveGround = false
+    @State private var scroller = Scroller()
 
     var body: some View {
         let tint = Color.line(line.color)
         TimelineView(.animation(minimumInterval: 1.0 / 30, paused: false)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let night = isNight(context.date)
+            let speed = motion.speed
+            let pos = scroller.advance(to: t, speed: speed)
+            let rel = t.truncatingRemainder(dividingBy: 1000)
+            // 불규칙한 미세 진동(달릴 때만)
+            let jx = (sin(rel * 23.0) * 0.6 + sin(rel * 37.0) * 0.5) * speed
+            let jy = (sin(rel * 29.0) * 0.7 + sin(rel * 17.3) * 0.5) * speed
             GeometryReader { geo in
                 let w = geo.size.width, h = geo.size.height
                 let ledY = h * 0.27, windowTop = h * 0.34, windowBottom = h * 0.52, seatTop = h * 0.56
                 ZStack(alignment: .topLeading) {
-                    // 객실 벽과 천장
                     Rectangle().fill(LinearGradient(colors: night ? [Color(hex: "#2C2F35"), Color(hex: "#22252A")] : [Color(hex: "#F3F4F6"), Color(hex: "#D9DCE1")],
                                                     startPoint: .top, endPoint: .bottom))
                     Rectangle().fill(night ? Color(hex: "#1E2024") : Color(hex: "#E6E8EB")).frame(width: w, height: h * 0.24)
                     Capsule().fill(Color.white).frame(width: w * 0.86, height: 5)
                         .shadow(color: .white.opacity(night ? 0.7 : 1), radius: 8).offset(x: w * 0.07, y: h * 0.22)
 
-                    // 손잡이 봉과 삼각 손잡이
                     Capsule().fill(P.steel).frame(width: w * 0.9, height: 3).offset(x: w * 0.05, y: h * 0.235)
                     HStack(spacing: 0) {
                         ForEach(0..<7, id: \.self) { k in
-                            let sway = stopped ? 0 : sin(t * 2.3 + Double(k) * 0.7) * 8
+                            let sway = sin(rel * 2.3 + Double(k) * 0.7) * 8 * max(speed, 0.08)
                             VStack(spacing: 0) {
                                 Rectangle().fill(Color(hex: "#AEB3BA")).frame(width: 3, height: 14)
                                 TriangleHandle().stroke(P.yellow, style: StrokeStyle(lineWidth: 3, lineJoin: .round)).frame(width: 16, height: 14)
@@ -265,70 +335,68 @@ struct TrainFullScene: View {
                     }
                     .padding(.horizontal, w * 0.08).frame(width: w).offset(y: h * 0.237)
 
-                    // 문 위 LED 안내판
-                    let showNext = next != nil && Int(t / 3) % 2 == 1
+                    // 문 위 LED 안내판: 역이 바뀌면 새 이름이 아래에서 위로 밀려 올라온다
+                    let showNext = next != nil && Int(rel / 3) % 2 == 1
+                    let ledText = showNext ? "다음 역  \(next ?? "")" : "이번 역은  \(current)"
                     HStack(spacing: 8) {
                         LineBadge(line: line, size: 18)
-                        Text(showNext ? "다음 역  \(next ?? "")" : "이번 역은  \(current)")
-                            .font(.system(size: 14, weight: .bold, design: .monospaced))
-                            .foregroundStyle(showNext ? P.amber : P.ledGreen)
-                            .lineLimit(1).minimumScaleFactor(0.6)
+                        ZStack(alignment: .leading) {
+                            Text(ledText)
+                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                .foregroundStyle(showNext ? P.amber : P.ledGreen)
+                                .lineLimit(1).minimumScaleFactor(0.6)
+                                .id(ledText)
+                                .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
+                                                        removal: .move(edge: .top).combined(with: .opacity)))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .clipped()
                     }
                     .padding(.horizontal, 12)
                     .frame(width: w * 0.72, height: 28)
                     .background(Color(hex: "#0E0F11"), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(Color(hex: "#3A3D42"), lineWidth: 2))
                     .offset(x: w * 0.14, y: ledY)
-                    .animation(.easeInOut(duration: 0.3), value: showNext)
+                    .animation(.easeInOut(duration: 0.35), value: ledText)
 
                     // 큰 창 두 개
                     HStack(spacing: 18) {
                         ForEach(0..<2, id: \.self) { k in
-                            Canvas { ctx, size in
-                                let r = CGRect(origin: .zero, size: size)
-                                if stopped {
-                                    ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: .color(Color(hex: "#ECE8DE")))
-                                } else {
-                                    ctx.fill(Path(roundedRect: r, cornerRadius: 10), with: .linearGradient(
-                                        Gradient(colors: [Color(hex: "#090B0E"), Color(hex: "#1B2027")]),
-                                        startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
-                                    let gap: Double = 90
-                                    let shift = (t * 320 + Double(k) * 41).truncatingRemainder(dividingBy: gap)
-                                    var x = -shift
-                                    while x < Double(size.width) + 40 {
-                                        let streak = CGRect(x: x, y: Double(size.height) * 0.4, width: 44, height: 3)
-                                        ctx.fill(Path(roundedRect: streak, cornerRadius: 1.5), with: .linearGradient(
-                                            Gradient(colors: [Color(hex: "#FFD98A").opacity(0), Color(hex: "#FFD98A")]),
-                                            startPoint: CGPoint(x: streak.minX, y: 0), endPoint: CGPoint(x: streak.maxX, y: 0)))
-                                        x += gap
-                                    }
+                            ZStack {
+                                Canvas { ctx, size in
+                                    drawOutside(ctx, size: size, pos: pos + Double(k) * 41, rel: rel, tint: tint)
                                 }
-                                var glare = Path()
-                                glare.move(to: CGPoint(x: size.width * 0.12, y: 0))
-                                glare.addLine(to: CGPoint(x: size.width * 0.28, y: 0))
-                                glare.addLine(to: CGPoint(x: size.width * 0.1, y: size.height))
-                                glare.addLine(to: CGPoint(x: 0, y: size.height))
-                                glare.closeSubpath()
-                                ctx.fill(glare, with: .color(.white.opacity(0.07)))
-                                ctx.stroke(Path(roundedRect: r.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 10), with: .color(P.steel), lineWidth: 3)
+                                // 승강장으로 바뀌는 창밖(감속 끝과 정차)
+                                platformView(tint: tint)
+                                    .opacity(motion.platform)
+                                Canvas { ctx, size in
+                                    let r = CGRect(origin: .zero, size: size)
+                                    var glare = Path()
+                                    glare.move(to: CGPoint(x: size.width * 0.12, y: 0))
+                                    glare.addLine(to: CGPoint(x: size.width * 0.28, y: 0))
+                                    glare.addLine(to: CGPoint(x: size.width * 0.1, y: size.height))
+                                    glare.addLine(to: CGPoint(x: 0, y: size.height))
+                                    glare.closeSubpath()
+                                    ctx.fill(glare, with: .color(.white.opacity(0.07)))
+                                    ctx.stroke(Path(roundedRect: r.insetBy(dx: 1.5, dy: 1.5), cornerRadius: 10), with: .color(P.steel), lineWidth: 3)
+                                }
                             }
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                     }
                     .padding(.horizontal, 22)
                     .frame(width: w, height: windowBottom - windowTop)
                     .offset(y: windowTop)
+                    .animation(.easeInOut(duration: 1.2), value: motion.platform)
 
-                    // 노선 띠(창 아래)
                     Rectangle().fill(tint).frame(width: w, height: 6).offset(y: windowBottom + 6)
 
-                    // 기둥
                     ForEach([0.03, 0.5, 0.97], id: \.self) { fx in
                         Capsule().fill(LinearGradient(colors: [Color(hex: "#F2F4F7"), P.steel], startPoint: .leading, endPoint: .trailing))
                             .frame(width: 6, height: h * 0.76)
                             .offset(x: w * fx - 3, y: h * 0.24)
                     }
 
-                    // 긴 의자
                     HStack(spacing: 4) {
                         ForEach(0..<7, id: \.self) { _ in
                             VStack(spacing: 3) {
@@ -340,9 +408,87 @@ struct TrainFullScene: View {
                     .padding(.horizontal, 20).frame(width: w).offset(y: seatTop)
                     Rectangle().fill(night ? Color(hex: "#3A3C42") : Color(hex: "#C4C8CE")).frame(width: w, height: h * 0.4).offset(y: seatTop + h * 0.10)
                 }
+                .offset(x: jx, y: jy)
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// 창밖: 터널(불빛) 또는 지상(하늘 · 건물 · 전주)
+    private func drawOutside(_ ctx: GraphicsContext, size: CGSize, pos: Double, rel: Double, tint: Color) {
+        let r = CGRect(origin: .zero, size: size)
+        if aboveGround {
+            let hour = KST.calendar.component(.hour, from: Date())
+            let sky: [Color]
+            if hour >= 7 && hour < 17 {
+                sky = [Color(hex: "#7EC3F2"), Color(hex: "#CFE9FA")]
+            } else if hour >= 17 && hour < 19 {
+                sky = [Color(hex: "#5B4B8A"), Color(hex: "#F28C5B"), Color(hex: "#FFC872")]
+            } else {
+                sky = [Color(hex: "#0B1230"), Color(hex: "#1D2A55")]
+            }
+            ctx.fill(Path(r), with: .linearGradient(Gradient(colors: sky), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            if !(hour >= 7 && hour < 19) {
+                for k in 0..<12 {
+                    let x = Double((k * 53) % max(Int(size.width), 1))
+                    let y = Double((k * 29) % max(Int(size.height * 0.5), 1))
+                    ctx.fill(Path(ellipseIn: CGRect(x: x, y: y, width: 1.6, height: 1.6)), with: .color(.white.opacity(0.8)))
+                }
+            }
+            // 먼 건물(천천히)
+            let farShift = (pos * 60).truncatingRemainder(dividingBy: 60)
+            var bx = -farShift
+            var seed = 3
+            while bx < Double(size.width) + 60 {
+                seed = (seed * 37 + 11) % 97
+                let bh = Double(size.height) * (0.25 + Double(seed % 30) / 100)
+                ctx.fill(Path(CGRect(x: bx, y: Double(size.height) - bh, width: 26, height: bh)),
+                         with: .color(Color(hex: hour >= 19 || hour < 7 ? "#141A33" : "#8FA3B8").opacity(0.9)))
+                bx += 30
+            }
+            // 가까운 전주(빠르게)
+            let poleShift = (pos * 420).truncatingRemainder(dividingBy: 120)
+            var px = -poleShift
+            while px < Double(size.width) {
+                ctx.fill(Path(CGRect(x: px, y: 0, width: 3, height: Double(size.height))), with: .color(Color(hex: "#3A3F47").opacity(0.8)))
+                px += 120
+            }
+        } else {
+            ctx.fill(Path(r), with: .linearGradient(Gradient(colors: [Color(hex: "#090B0E"), Color(hex: "#1B2027")]),
+                                                    startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            let gap: Double = 90
+            let shift = (pos * 320).truncatingRemainder(dividingBy: gap)
+            var x = -shift
+            let length = 10 + 34 * motion.speed   // 느려질수록 불빛 꼬리가 짧아진다
+            while x < Double(size.width) + 40 {
+                let streak = CGRect(x: x, y: Double(size.height) * 0.4, width: length, height: 3)
+                ctx.fill(Path(roundedRect: streak, cornerRadius: 1.5), with: .linearGradient(
+                    Gradient(colors: [Color(hex: "#FFD98A").opacity(0), Color(hex: "#FFD98A")]),
+                    startPoint: CGPoint(x: streak.minX, y: 0), endPoint: CGPoint(x: streak.maxX, y: 0)))
+                x += gap
+            }
+        }
+    }
+
+    /// 정차 때 창밖: 밝은 승강장 벽 · 스크린도어 틀 · 지금 역 역명판
+    private func platformView(tint: Color) -> some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: "#F4F0E6"), Color(hex: "#E2DCCD")], startPoint: .top, endPoint: .bottom)
+            HStack(spacing: 0) {
+                ForEach(0..<3, id: \.self) { _ in
+                    Rectangle().stroke(P.steel, lineWidth: 2).background(Color.white.opacity(0.15))
+                }
+            }
+            .padding(.vertical, 6)
+            HStack(spacing: 5) {
+                LineBadge(line: line, size: 14)
+                Text(current).font(.pre(12, .bold)).foregroundStyle(Color(hex: "#14161A"))
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 20)
+            .background(Color.white, in: Capsule())
+            .overlay(Capsule().stroke(tint, lineWidth: 2))
+        }
     }
 }
 

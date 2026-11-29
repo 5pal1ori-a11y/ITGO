@@ -95,7 +95,9 @@ struct GuidanceView: View {
             let line = (guide.phase == .waiting ? guide.currentLeg?.line : nil) ?? current.line
             switch guide.step {
             case .riding, .alightSoon:
-                TrainFullScene(line: line, current: current.name, next: guide.next?.name)
+                TrainFullScene(line: line, current: current.name, next: guide.next?.name,
+                               motion: rideMotion,
+                               aboveGround: AboveGround.contains(lineID: line.id, from: current.name, to: guide.next?.name))
             default:
                 PlatformFullScene(
                     line: line, station: current.name, next: guide.next?.name,
@@ -105,6 +107,14 @@ struct GuidanceView: View {
                 )
             }
         }
+    }
+
+    /// 열차 움직임: 역에 닿고 20초 안은 정차, 다음 역까지 80% 넘게 왔으면 감속, 그 밖에는 달리는 중
+    private var rideMotion: RideMotion {
+        if Date().timeIntervalSince(guide.arrivedAt) < 20 { return .stopped }
+        let p = guide.segmentProgress
+        if p > 0.8 { return .slowing((p - 0.8) / 0.2) }
+        return .moving
     }
 
     /// 오른쪽 가운데 버튼: 그림 ↔ 지도
@@ -318,6 +328,20 @@ struct GuidanceView: View {
                         .foregroundStyle(.white.opacity(0.6))
                         .lineLimit(1)
                     Spacer()
+                    if guide.phase != .finished {
+                        Button {
+                            guide.alightAlerts.toggle()
+                        } label: {
+                            Image(systemName: guide.alightAlerts ? "bell.fill" : "bell.slash")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(guide.alightAlerts ? Color(hex: "#FFD400") : .white.opacity(0.6))
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .sensoryFeedback(.selection, trigger: guide.alightAlerts)
+                        .accessibilityLabel(guide.alightAlerts ? "하차 알림 끄기" : "하차 알림 켜기")
+                    }
                     Button {
                         if guide.phase == .finished { guide.stop(); dismiss() } else { confirmStop = true }
                     } label: {
@@ -394,16 +418,11 @@ struct GuidanceView: View {
                         .animation(.easeInOut(duration: 0.3), value: current.name)
                 }
 
-                // 진행률 막대
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.white.opacity(0.15))
-                        Capsule().fill(.white.opacity(0.9))
-                            .frame(width: max(3, geo.size.width * min(max(guide.progress, 0), 1)))
-                    }
-                }
-                .frame(height: 3)
-                .padding(.top, 12)
+                // 진행률 막대: 환승역·목적지 1정거장 전에는 은은하게 깜빡이고 가볍게 진동
+                PulsingBar(progress: guide.progress, pulse: guide.step == .alightSoon,
+                           tint: Color.lineOnDark(line.color))
+                    .padding(.top, 12)
+                    .sensoryFeedback(.impact(weight: .light), trigger: guide.step == .alightSoon) { _, now in now }
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -540,8 +559,8 @@ struct GuidanceView: View {
                     )
                 }
                 if let target, guide.stops.indices.contains(target.id - 1), guide.phase != .finished {
-                    FastExitLine(station: target.name, line: target.line,
-                                 previous: guide.stops[target.id - 1].name, nextLine: target.nextLine)
+                    ExitBadge(station: target.name, line: target.line,
+                              previous: guide.stops[target.id - 1].name, nextLine: target.nextLine)
                 }
                 HStack(spacing: 6) {
                     Image(systemName: trackingIcon)
@@ -714,5 +733,64 @@ private struct StopDot: View {
                 .frame(width: 15, height: 15)
                 .overlay(Circle().stroke(passed ? Palette.faint : Palette.ink, lineWidth: 3))
         }
+    }
+}
+
+
+/// 진행 막대: pulse가 켜지면 노선색으로 은은하게 깜빡인다
+private struct PulsingBar: View {
+    let progress: Double
+    let pulse: Bool
+    let tint: Color
+    @State private var glow = false
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule().fill(.white.opacity(0.15))
+                Capsule().fill(pulse ? tint : .white.opacity(0.9))
+                    .frame(width: max(3, geo.size.width * min(max(progress, 0), 1)))
+                    .opacity(pulse ? (glow ? 1 : 0.45) : 1)
+                    .shadow(color: pulse ? tint.opacity(glow ? 0.9 : 0) : .clear, radius: 6)
+            }
+        }
+        .frame(height: pulse ? 4 : 3)
+        .onAppear { glow = true }
+        .animation(pulse ? .easeInOut(duration: 0.9).repeatForever(autoreverses: true) : .default, value: glow)
+        .onChange(of: pulse) { _, _ in glow.toggle() }
+    }
+}
+
+/// "빠른 환승 4-2 · 계단" 작은 배지(정보가 있을 때만)
+private struct ExitBadge: View {
+    @ObservedObject private var exits = FastExitStore.shared
+    let station: String
+    let line: SubwayLine
+    let previous: String
+    let nextLine: SubwayLine?
+
+    var body: some View {
+        let list = exits.best(at: station, line: line, previous: previous, nextLine: nextLine)
+        Group {
+            if let first = list.first {
+                HStack(spacing: 6) {
+                    Text(nextLine == nil ? "빠른 하차" : "빠른 환승")
+                        .font(.pre(12, .semibold))
+                        .foregroundStyle(Palette.sub)
+                    Text(first.door)
+                        .font(.num(13, .bold))
+                        .foregroundStyle(Color(hex: "#FFD400"))
+                        .padding(.horizontal, 6)
+                        .frame(height: 20)
+                        .background(Color(hex: "#26272A"), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    if !first.label.isEmpty {
+                        Text(first.label).font(.caption13).foregroundStyle(Palette.sub).lineLimit(1)
+                    }
+                    Text("· \(station)")
+                        .font(.caption13).foregroundStyle(Palette.faint).lineLimit(1)
+                }
+            }
+        }
+        .task(id: station) { await exits.load(station) }
     }
 }

@@ -2,6 +2,7 @@ import ActivityKit
 import CoreLocation
 import CoreMotion
 import SwiftUI
+import UIKit
 import UserNotifications
 
 /// 탑승 안내에서 지나가는 역 하나.
@@ -95,6 +96,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     private var lastFetch = Date.distantPast
     private var quiet = false
     private var activity: Activity<RideActivityAttributes>?
+    private var lastActivityPush = Date.distantPast
 
     var isActive: Bool { phase != .idle }
     var current: RideStop? { stops.indices.contains(index) ? stops[index] : nil }
@@ -108,6 +110,22 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     var stopsToTarget: Int { max((target?.id ?? index) - index, 0) }
+
+    /// 하차 알림(환승역·목적지 1정거장 전과 도착 때 알림·진동). 끄면 알림을 보내지 않는다.
+    @Published var alightAlerts: Bool = UserDefaults.standard.object(forKey: "alightAlerts.v1") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(alightAlerts, forKey: "alightAlerts.v1") }
+    }
+
+    /// 지금 역에 닿은(확인한) 시각. 정차 연출에 쓴다.
+    @Published private(set) var arrivedAt = Date()
+
+    /// 지금 역에서 다음 역까지 시간표상 얼마나 왔는지(0~1)
+    var segmentProgress: Double {
+        guard phase == .riding, stops.indices.contains(index), stops.indices.contains(index + 1) else { return 0 }
+        let raw = ridingFromMinute + Date().timeIntervalSince(ridingSince) / 60
+        let span = max(stops[index + 1].minute - stops[index].minute, 0.5)
+        return min(max((raw - stops[index].minute) / span, 0), 1)
+    }
 
     /// 출발부터 지난 시간(분, 추정). 다음 역을 확인하기 전에는 다음 역 시각을 넘지 않는다.
     private var elapsedMinute: Double {
@@ -436,6 +454,11 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
         follow()
         if phase == .riding && trainNumber == nil { timeStep() }
         sensorStep()
+        // 잠금화면·다이내믹 아일랜드의 도착 예정 시각을 30초마다 새로 고친다
+        if Date().timeIntervalSince(lastActivityPush) > 30 {
+            lastActivityPush = Date()
+            pushActivity()
+        }
         objectWillChange.send()   // 남은 시간 갱신
     }
 
@@ -641,6 +664,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     private func move(to id: Int, confirmed: Bool) {
         let previous = index
         index = id
+        if id != previous { arrivedAt = Date() }
         if confirmed {
             ridingSince = Date()
             ridingFromMinute = stops[id].minute
@@ -675,13 +699,14 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             if id > previous, let upcoming = next, upcoming.kind == .transfer || upcoming.kind == .arrive {
                 let word = upcoming.kind == .arrive ? "도착역" : "환승역"
                 notify(title: "다음 역은 \(upcoming.name)", body: "\(word)이에요. 내릴 준비를 하세요.")
+                if alightAlerts { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
             }
         }
         pushActivity()
     }
 
     private func notify(title: String, body: String) {
-        guard !quiet else { return }
+        guard !quiet, alightAlerts else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
@@ -814,7 +839,9 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             colorHex: line?.color ?? "#1A6DFF",
             remaining: stopsToTarget,
             target: goal?.name ?? "",
-            action: goal?.kind == .transfer ? "환승" : "도착"
+            action: goal?.kind == .transfer ? "환승" : "도착",
+            next: next?.name,
+            arrival: phase == .finished ? nil : arrivalTime
         )
     }
 

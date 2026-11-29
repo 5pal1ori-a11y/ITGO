@@ -53,6 +53,27 @@ private struct LineTag: View {
     }
 }
 
+/// "다음 ○○ · 오후 3:12 도착"
+private struct ExtraLine: View {
+    let state: RideActivityAttributes.ContentState
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let next = state.next {
+                Text("다음 \(next)")
+            }
+            if state.next != nil && state.arrival != nil { Text("·") }
+            if let arrival = state.arrival {
+                Text(arrival, style: .time).monospacedDigit()
+                Text("도착")
+            }
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white.opacity(0.65))
+        .lineLimit(1)
+    }
+}
+
 private func summary(_ state: RideActivityAttributes.ContentState) -> String {
     if state.remaining <= 0 { return "\(state.target) \(state.action)" }
     return "\(state.target) \(state.action)까지 \(state.remaining)정거장"
@@ -80,6 +101,7 @@ struct RideLiveActivity: Widget {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.75))
                         .lineLimit(1)
+                    ExtraLine(state: context.state)
                 }
                 Spacer(minLength: 0)
             }
@@ -109,10 +131,13 @@ struct RideLiveActivity: Widget {
                     }
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(summary(context.state))
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.8))
-                        .lineLimit(1)
+                    VStack(spacing: 2) {
+                        Text(summary(context.state))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .lineLimit(1)
+                        ExtraLine(state: context.state)
+                    }
                 }
             } compactLeading: {
                 CountRing(state: context.state, size: 22)
