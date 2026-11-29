@@ -139,7 +139,7 @@ struct SubwayView: View {
                             sheet = .lines
                         } label: {
                             Image(systemName: "list.bullet")
-                                .font(.system(size: 15, weight: .regular))
+                                .font(.system(size: 15, weight: .medium))
                                 .foregroundStyle(Palette.sub)
                                 .frame(width: 40, height: 40)
                         }
@@ -157,7 +157,8 @@ struct SubwayView: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(line.name)
-                        .font(.pre(22, .bold))
+                        .font(.pre(19, .semibold))
+                        .kerning(-0.3)
                         .foregroundStyle(Palette.ink)
                     HStack(spacing: 6) {
                         switch source {
@@ -327,7 +328,7 @@ private struct DiagramHeader: View {
     private func side(icon: String, title: String, count: Int, strong: Bool) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(tint.opacity(strong ? 1 : 0.6))
             Text(title)
                 .font(.pre(13, .medium))
@@ -417,23 +418,18 @@ private struct StationRow: View {
                         lane(strong: true)
                         lane(strong: false)
                     }
-                    // 일반역: 선로를 가로지르는 흰 막대. 환승역: 만나는 노선 색을 나란히 넣은 알약(차콜 테두리).
+                    // 역 표식: 선로를 가로지르는 흰 알약. 일반역은 노선색 테두리, 환승역은 조금 크게 짙은 테두리.
+                    // 만나는 노선의 색은 역 이름 옆 배지에서만 보여 준다(표식에는 노선색을 섞지 않는다).
                     if transfers.isEmpty {
-                        RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        Capsule()
                             .fill(selected ? tint : Palette.background)
-                            .frame(width: 18, height: 8)
-                            .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(tint, lineWidth: 2))
+                            .frame(width: 17, height: 8)
+                            .overlay(Capsule().stroke(tint, lineWidth: 2))
                     } else {
-                        let colors = ([line] + transfers.prefix(3)).map { Color.line($0.color) }
-                        HStack(spacing: 0) {
-                            ForEach(Array(colors.enumerated()), id: \.offset) { _, c in
-                                Rectangle().fill(c)
-                            }
-                        }
-                        .frame(width: 26, height: 14)
-                        .clipShape(Capsule())
-                        .overlay(Capsule().stroke(Palette.background, lineWidth: 1.5).padding(1.5))
-                        .overlay(Capsule().stroke(selected ? Palette.accent : Palette.ink, lineWidth: 2))
+                        Capsule()
+                            .fill(Palette.background)
+                            .frame(width: 21, height: 11)
+                            .overlay(Capsule().stroke(selected ? Palette.accent : Palette.ink, lineWidth: 2))
                     }
                 }
                 .frame(width: trackWidth)
@@ -555,7 +551,7 @@ struct LinePickerSheet: View {
 
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 14, weight: .regular))
+                        .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(Palette.sub)
                     TextField("노선이나 역 이름", text: $query)
                         .font(.pre(15, .regular))
@@ -639,7 +635,7 @@ struct LinePickerSheet: View {
                             if on {
                                 Circle().fill(Palette.accent).frame(width: 22, height: 22)
                                 Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .bold))
+                                    .font(.system(size: 11, weight: .medium))
                                     .foregroundStyle(.white)
                             }
                         }
@@ -743,7 +739,7 @@ private struct CarStrip: View {
                             RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous)
                                 .stroke(tint.opacity(0.6), lineWidth: 1)
                             if weak {
-                                Image(systemName: "snowflake").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(hex: "#3B82C4"))
+                                Image(systemName: "snowflake").font(.system(size: 9, weight: .medium)).foregroundStyle(Color(hex: "#3B82C4"))
                             }
                         }
                         .frame(height: 22)

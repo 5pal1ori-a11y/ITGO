@@ -161,7 +161,7 @@ struct WalkGuidanceView: View {
 
             HStack(spacing: 6) {
                 Image(systemName: arrived ? "flag.checkered" : "figure.walk")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                 Text(arrived ? "도착" : "걸어서 이동")
                     .font(.pre(13, .semibold))
             }
@@ -222,7 +222,7 @@ struct WalkGuidanceView: View {
                 .padding(.vertical, 14)
                 if location.denied {
                     HStack(spacing: 6) {
-                        Image(systemName: "location.slash").font(.system(size: 11))
+                        Image(systemName: "location.slash").font(.system(size: 11, weight: .medium))
                         Text("위치 권한이 있어야 남은 거리를 알 수 있어요").font(.caption13)
                         Spacer(minLength: 4)
                         Button("설정 열기") {
@@ -270,7 +270,7 @@ struct WalkGuidanceView: View {
     private func action(icon: String, title: String, run: @escaping () -> Void) -> some View {
         Button(action: run) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 14, weight: .regular))
+                Image(systemName: icon).font(.system(size: 14, weight: .medium))
                 Text(title).font(.pre(14.5, .medium))
             }
             .foregroundStyle(Palette.accent)

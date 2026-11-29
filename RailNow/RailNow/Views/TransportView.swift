@@ -9,7 +9,7 @@ struct TransportView: View {
         VStack(spacing: 0) {
             // 화면 전환: 상자 없이 큰 글자만. 고른 것은 진하게, 나머지는 옅게.
             BrandHeader {
-                HStack(alignment: .firstTextBaseline, spacing: 20) {
+                HStack(alignment: .firstTextBaseline, spacing: 18) {
                     mode("길찾기", .routes)
                     mode("지하철", .subway)
                     mode("기차", .rail)
@@ -36,7 +36,8 @@ struct TransportView: View {
             withAnimation(.easeInOut(duration: 0.2)) { store.transportMode = value }
         } label: {
             Text(title)
-                .font(.pre(23, .bold))
+                .font(.pre(21, .bold))
+                .kerning(-0.4)
                 .foregroundStyle(on ? Palette.ink : Palette.faint)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
@@ -208,7 +209,7 @@ struct RoutesPane: View {
                         from = ""
                     } label: {
                         Image(systemName: "location")
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(Palette.accent)
                             .frame(width: 40, height: 40)
                             .contentShape(Rectangle())
@@ -228,7 +229,7 @@ struct RoutesPane: View {
             HStack(spacing: 12) {
                 if isHere {
                     Image(systemName: "location.fill")
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(Palette.accent)
                         .frame(width: 14, height: 14)
                 } else if label == "출발" {
@@ -515,7 +516,7 @@ private struct RouteOptionCard: View {
 
     private func fact(_ icon: String, _ text: String) -> some View {
         HStack(spacing: 3) {
-            Image(systemName: icon).font(.system(size: 11, weight: .semibold))
+            Image(systemName: icon).font(.system(size: 11, weight: .medium))
             Text(text).monospacedDigit()
         }
         .font(.caption13)
@@ -529,7 +530,7 @@ private struct RouteOptionCard: View {
             HStack(spacing: 6) {
                 if option.walkMinutes > 0 {
                     HStack(spacing: 3) {
-                        Image(systemName: "figure.walk").font(.system(size: 11, weight: .semibold))
+                        Image(systemName: "figure.walk").font(.system(size: 11, weight: .medium))
                         Text("\(option.walkMinutes)분").font(.pre(13, .regular))
                     }
                     .foregroundStyle(Palette.sub)
@@ -551,7 +552,7 @@ private struct RouteOptionCard: View {
 
     private var arrow: some View {
         Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 9, weight: .medium))
             .foregroundStyle(Palette.faint)
     }
 }
@@ -813,7 +814,7 @@ struct RouteDetailSheet: View {
         return HStack(spacing: 10) {
             ShareLink(item: "잇고로 확인한 도착 예정 시간이에요. \(to)역에 \(KST.hm(end))쯤 도착해요. (\(option.plan.legs.map(\.line.name).joined(separator: " → ")))") {
                 Image(systemName: "square.and.arrow.up")
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Palette.ink)
                     .frame(width: 50, height: 50)
                     .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
@@ -936,7 +937,7 @@ private struct TimelineRow<Extra: View>: View {
         case .walk:
             VStack(spacing: 4) {
                 ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
-                Image(systemName: "figure.walk").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.sub)
+                Image(systemName: "figure.walk").font(.system(size: 13, weight: .medium)).foregroundStyle(Palette.sub)
                 ForEach(0..<2, id: \.self) { _ in Circle().fill(Palette.faint).frame(width: 3, height: 3) }
             }
             .padding(.top, 4)

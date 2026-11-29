@@ -81,7 +81,7 @@ struct SettingsView: View {
                                 .font(.body15)
                                 .foregroundStyle(Palette.sub)
                             Image(systemName: "chevron.down")
-                                .font(.system(size: 12, weight: .semibold))
+                                .font(.system(size: 12, weight: .medium))
                                 .foregroundStyle(Palette.faint)
                                 .rotationEffect(.degrees(showKeys ? 180 : 0))
                         }
@@ -265,7 +265,7 @@ struct SettingsView: View {
                     Link(destination: url) {
                         HStack(spacing: 2) {
                             Text("발급받기")
-                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold))
+                            Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .medium))
                         }
                         .font(.pre(13, .semibold))
                     }

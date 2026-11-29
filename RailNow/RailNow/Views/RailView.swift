@@ -147,7 +147,7 @@ struct RailView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "bell.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(Palette.accent)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(plan.stop)역 하차 알림")
@@ -160,7 +160,7 @@ struct RailView: View {
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Palette.faint)
             }
             .padding(.horizontal, 14)
@@ -357,7 +357,7 @@ struct RailTrainSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .center, spacing: 10) {
                     Image(systemName: "bell.fill")
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundStyle(Palette.accent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(plan.stop)역 하차 알림")
@@ -407,7 +407,7 @@ struct RailTrainSheet: View {
         } else if canAlarm {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: "bell")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Palette.sub)
                 Text(alarm.isActive
                      ? "다른 열차에 하차 알림이 켜져 있어요. 여기서 내릴 역의 종을 누르면 이 열차로 바뀌어요."
@@ -427,7 +427,7 @@ struct RailTrainSheet: View {
     private func warning(_ text: String, action: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 12))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Palette.error)
             Text(text)
                 .font(.caption13)
@@ -465,7 +465,7 @@ struct RailTrainSheet: View {
                     HStack(spacing: 10) {
                         Text(train.origin)
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 16, weight: .medium))
                             .foregroundStyle(Palette.faint)
                         Text(train.destination)
                     }

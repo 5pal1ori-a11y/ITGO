@@ -359,7 +359,7 @@ struct GuidanceView: View {
                 // ② 단계: 기호 + 글자 + 진행률(색에 기대지 않음)
                 HStack(spacing: 6) {
                     Image(systemName: guide.stepIcon)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 12, weight: .medium))
                     Text(guide.stepTitle)
                         .font(.pre(13, .semibold))
                     Text("·").opacity(0.5)
@@ -564,7 +564,7 @@ struct GuidanceView: View {
                 }
                 HStack(spacing: 6) {
                     Image(systemName: trackingIcon)
-                        .font(.system(size: 11, weight: .regular))
+                        .font(.system(size: 11, weight: .medium))
                     Text(trackingText)
                         .font(.caption13)
                         .lineLimit(2)
@@ -574,7 +574,7 @@ struct GuidanceView: View {
                 if guide.locationDenied {
                     HStack(spacing: 6) {
                         Image(systemName: "location.slash")
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(size: 11, weight: .medium))
                         Text("위치 권한이 꺼져 있어 시간으로 어림해요")
                             .font(.caption13)
                         Spacer(minLength: 4)
@@ -591,7 +591,7 @@ struct GuidanceView: View {
                 if let lineID = guide.currentLeg?.line.id, case .failed = store.subwaySource[lineID] ?? .preview {
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 11, weight: .regular))
+                            .font(.system(size: 11, weight: .medium))
                         Text("실시간 열차 정보가 늦어요. 시간표로 어림하고 있어요")
                             .font(.caption13)
                     }
@@ -648,7 +648,7 @@ struct GuidanceView: View {
     private func panelButton(icon: String, title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: icon).font(.system(size: 14, weight: .regular))
+                Image(systemName: icon).font(.system(size: 14, weight: .medium))
                 Text(title).font(.pre(14.5, .medium))
             }
             .foregroundStyle(Palette.accent)

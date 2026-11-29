@@ -127,7 +127,7 @@ struct SectionTitle: View {
                     Button(action: action) {
                         HStack(spacing: 2) {
                             Text(trailing)
-                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold))
+                            Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium))
                         }
                         .font(.caption13)
                         .foregroundStyle(Palette.sub)
@@ -195,7 +195,8 @@ struct ScreenHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .center) {
             Text(title)
-                .font(.pre(30, .bold))
+                .font(.pre(28, .bold))
+                .kerning(-0.5)
                 .foregroundStyle(Palette.ink)
             Spacer()
             trailing()
@@ -238,7 +239,7 @@ struct PrimaryButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 15, weight: .semibold))
+                    Image(systemName: icon).font(.system(size: 15, weight: .medium))
                 }
                 Text(title).font(.pre(16, .semibold))
             }
@@ -285,7 +286,7 @@ struct PillButton: View {
             HStack(spacing: 4) {
                 Text(title).font(.pre(15, .semibold))
                 if let icon {
-                    Image(systemName: icon).font(.system(size: 12, weight: .semibold))
+                    Image(systemName: icon).font(.system(size: 12, weight: .medium))
                 }
             }
             .foregroundStyle(prominent ? Palette.accent : Palette.ink)
@@ -379,6 +380,7 @@ struct SheetHeader: View {
         HStack {
             Text(title)
                 .font(.titleM)
+                .kerning(-0.3)
                 .foregroundStyle(Palette.ink)
             Spacer()
             if let close {
@@ -391,17 +393,18 @@ struct SheetHeader: View {
 }
 
 
-/// 하단 탭바: 흰 바탕에 얇은 위쪽 선, 선택한 탭만 Primary 색. 블러·테두리·그림자 없음.
+/// 하단 탭바: 바탕색 위에 얇은 위쪽 선 하나. 고른 탭은 채운 기호와 진한 글자, 나머지는 옅은 회색.
+/// 강조색(파랑)은 쓰지 않는다. 파랑은 주요 동작에만, 노선색은 노선에만 쓴다.
 struct AppTabBar: View {
     @Binding var selection: AppTab
 
     var body: some View {
         HStack(spacing: 0) {
             item(.home, title: "홈", icon: "map")
-            item(.transport, title: "교통수단", icon: "point.topleft.down.to.point.bottomright.curvepath")
+            item(.transport, title: "교통수단", icon: "tram")
             item(.settings, title: "설정", icon: "gearshape")
         }
-        .padding(.top, 1)
+        .padding(.top, 2)
         .background(Palette.surface.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) {
             Rectangle().fill(Palette.hairline).frame(height: 0.5)
@@ -413,18 +416,19 @@ struct AppTabBar: View {
         return Button {
             selection = tab
         } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 Image(systemName: on ? icon + ".fill" : icon)
-                    .font(.system(size: 20, weight: .regular))
+                    .font(.system(size: 20, weight: .medium))
                     .symbolRenderingMode(.monochrome)
-                    .frame(width: 30, height: 25)
+                    .frame(width: 30, height: 24)
                     .contentTransition(.symbolEffect(.replace))
                 Text(title)
-                    .font(.pre(10.5, on ? .semibold : .regular))
+                    .font(.system(size: 10, weight: on ? .semibold : .medium))
+                    .kerning(0.1)
             }
-            .foregroundStyle(on ? Palette.accent : Palette.sub)
+            .foregroundStyle(on ? Palette.ink : Palette.faint)
             .frame(maxWidth: .infinity)
-            .frame(height: 49)
+            .frame(height: 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -472,7 +476,7 @@ struct IconTile: View {
 
     var body: some View {
         Image(systemName: icon)
-            .font(.system(size: 16, weight: .regular))
+            .font(.system(size: 16, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: 24, height: 24)
     }
@@ -527,9 +531,9 @@ struct DepartureBoard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)) }
+                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .medium)) }
                 Text(title)
-                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
+                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium)) }
                 Spacer(minLength: 0)
             }
             .font(.pre(13, .medium))

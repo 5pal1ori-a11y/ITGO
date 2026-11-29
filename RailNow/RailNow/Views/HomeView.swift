@@ -463,7 +463,7 @@ private struct QuickChip: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 13, weight: .regular))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(filled ? Palette.ink : Palette.sub)
                 Text(title)
                     .font(.pre(15, filled ? .medium : .regular))

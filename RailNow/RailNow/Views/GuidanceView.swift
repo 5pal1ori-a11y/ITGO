@@ -180,7 +180,7 @@ struct GuidanceListView: View {
         }
         return HStack(spacing: 6) {
             Image(systemName: icon)
-                .font(.system(size: 11, weight: .regular))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(tint == Palette.star ? Palette.star : Palette.sub)
             Text(text)
                 .font(.caption13)
@@ -351,7 +351,7 @@ struct GuideProgressBar: View {
                 Button(action: action) {
                     HStack(spacing: 12) {
                         Image(systemName: guide.stepIcon)
-                            .font(.system(size: 15, weight: .semibold))
+                            .font(.system(size: 15, weight: .medium))
                             .foregroundStyle(.white)
                             .frame(width: 30, height: 30)
                             .background(Color.line((guide.currentLeg?.line ?? guide.current!.line).color),
@@ -381,7 +381,7 @@ struct GuideProgressBar: View {
                     confirmStop = true
                 } label: {
                     Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
                         .frame(width: 48, height: 48)
                         .contentShape(Rectangle())

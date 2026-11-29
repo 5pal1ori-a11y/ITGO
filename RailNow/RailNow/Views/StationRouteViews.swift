@@ -43,61 +43,68 @@ struct StationSheet: View {
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    if lines.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 18) {
-                                ForEach(lines) { item in
-                                    lineTab(item, on: item.id == current.id)
-                                }
-                            }
-                        }
-                    } else {
-                        lineTab(current, on: true)
-                    }
-                    Spacer(minLength: 0)
+                // ① 역 이름(가장 크게)과 즐겨찾기
+                HStack(alignment: .center, spacing: 8) {
+                    Text(name)
+                        .font(.pre(28, .bold))
+                        .kerning(-0.5)
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .contentTransition(.opacity)
+                    Spacer(minLength: 8)
                     Button {
                         settings.toggleStation(lineID: current.id, name: name)
                     } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: favorite ? "star.fill" : "star")
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(favorite ? Palette.star : Palette.sub)
-                            Text(favorite ? "저장됨" : "저장")
-                                .font(.pre(14, .medium))
-                                .foregroundStyle(favorite ? Palette.ink : Palette.sub)
-                        }
-                        .frame(minWidth: 44, minHeight: 40)
-                        .contentShape(Rectangle())
+                        Image(systemName: favorite ? "star.fill" : "star")
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(favorite ? Palette.star : Palette.sub)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle(scale: 0.9))
                     .sensoryFeedback(.success, trigger: favorite)
                     .accessibilityLabel(favorite ? "즐겨찾기 해제" : "즐겨찾기 추가")
                 }
-                .padding(.top, 16)
+                .padding(.top, 14)
+                .padding(.trailing, -10)
 
+                // ② 이 역을 지나는 노선(고르면 그 노선의 도착 정보)
+                if lines.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 18) {
+                            ForEach(lines) { item in
+                                lineTab(item, on: item.id == current.id)
+                            }
+                        }
+                    }
+                } else {
+                    lineTab(current, on: true)
+                }
+
+                // ③ 앞뒤 역: 누르면 그 역으로 옮겨 간다
                 StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext,
                             onBefore: { if let n = spot.upNext { move(to: n) } },
-                            onAfter: { if let n = spot.downNext { move(to: n) } })
-                    .padding(.top, 14)
+                            onAfter: { if let n = spot.downNext { move(to: n) } },
+                            showName: false)
+                    .padding(.top, 10)
                     .padding(.bottom, 6)
 
-                // 방면마다 이번 열차와 다음 열차
-                VStack(spacing: 0) {
+                Rectangle().fill(Palette.hairline).frame(height: 0.5)
+                // ④ 방면별 도착: 왼쪽 방면은 왼쪽, 오른쪽 방면은 오른쪽에. 남은 시간이 가장 크다.
+                HStack(alignment: .top, spacing: 0) {
                     if let up = spot.upNext {
-                        DepartureBoard(title: "\(up) 방면", leading: true,
-                                       rows: boardRows(store.arrivals(at: spot, towardStart: true, limit: 2)))
-                            .padding(.vertical, 14)
+                        ArrivalColumn(title: up, leading: true, arrivals: store.arrivals(at: spot, towardStart: true, limit: 2))
                     }
                     if spot.upNext != nil, spot.downNext != nil {
-                        Rectangle().fill(Palette.hairline).frame(height: 0.5)
+                        Rectangle().fill(Palette.hairline).frame(width: 0.5).padding(.vertical, 14)
                     }
                     if let down = spot.downNext {
-                        DepartureBoard(title: "\(down) 방면", leading: false,
-                                       rows: boardRows(store.arrivals(at: spot, towardStart: false, limit: 2)))
-                            .padding(.vertical, 14)
+                        ArrivalColumn(title: down, leading: spot.upNext == nil, arrivals: store.arrivals(at: spot, towardStart: false, limit: 2),
+                                      chevronRight: true)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
 
                 Rectangle().fill(Palette.hairline).frame(height: 0.5)
                 // 편의 정보: 이 역에서 내릴 때 빠른하차(방향별)
@@ -175,65 +182,84 @@ struct StationSheet: View {
     }
 }
 
-/// 한 방향의 도착 정보 한 칸: 이번 열차를 크게, 다음 열차를 작게.
+/// 한 방향의 도착 정보 한 칸: 남은 시간을 가장 크게, 그 아래 열차 위치와 행선지, 맨 아래 다음 열차.
 private struct ArrivalColumn: View {
     let title: String
+    /// 왼쪽 칸이면 true(오른쪽 칸은 가운데 선에서 띄운다)
     let leading: Bool
     let arrivals: [Arrival]
+    var chevronRight = false
+
+    private func extra(_ a: Arrival) -> String {
+        a.destinationText + (a.train.express ? " · 급행" : "") + (a.train.lastCar ? " · 막차" : "")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 4) {
-                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)) }
+            HStack(spacing: 3) {
+                if !chevronRight { Image(systemName: "chevron.left").font(.system(size: 10, weight: .medium)) }
                 Text("\(title) 방면")
-                    .font(.pre(13.5, .medium))
+                    .font(.pre(13, .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
+                if chevronRight { Image(systemName: "chevron.right").font(.system(size: 10, weight: .medium)) }
             }
             .foregroundStyle(Palette.sub)
 
             if let first = arrivals.first {
                 Text(first.whenText)
-                    .font(.pre(26, .semibold))
+                    .font(.num(28, .semibold))
+                    .kerning(-0.6)
                     .foregroundStyle(first.minutes <= 1 ? Palette.accent : Palette.ink)
-                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                     .contentTransition(.numericText())
-                    .padding(.top, 8)
+                    .padding(.top, 6)
                 Text(first.whereText)
-                    .font(.pre(13, .medium))
+                    .font(.pre(13.5, .medium))
                     .foregroundStyle(Palette.ink)
-                Text(first.destinationText + (first.train.express ? " · 급행" : "") + (first.train.lastCar ? " · 막차" : ""))
-                    .font(.pre(12.5))
-                    .foregroundStyle(Palette.sub)
                     .lineLimit(1)
                     .padding(.top, 1)
-                Spacer().frame(height: 10)
-                if arrivals.count > 1 {
-                    HStack(spacing: 4) {
-                        Text("다음")
-                            .foregroundStyle(Palette.sub)
-                        Text(arrivals[1].whenText)
-                            .foregroundStyle(Palette.ink)
-                            .monospacedDigit()
-                        Spacer(minLength: 0)
+                Text(extra(first))
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.top, 1)
+                Group {
+                    if arrivals.count > 1 {
+                        HStack(spacing: 5) {
+                            Text("다음").foregroundStyle(Palette.faint)
+                            Text(arrivals[1].whenText)
+                                .foregroundStyle(Palette.ink)
+                                .monospacedDigit()
+                            Text(arrivals[1].destinationText)
+                                .foregroundStyle(Palette.sub)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                            Spacer(minLength: 0)
+                        }
+                        .font(.pre(13, .medium))
+                    } else {
+                        Text("다음 열차 정보가 없어요")
+                            .font(.caption13)
+                            .foregroundStyle(Palette.faint)
                     }
-                    .font(.pre(13.5, .medium))
-                } else {
-                    Text("다음 열차 정보가 없어요")
-                        .font(.pre(12.5))
-                        .foregroundStyle(Palette.faint)
                 }
+                .padding(.top, 10)
             } else {
-                Text("열차가 없어요")
-                    .font(.pre(17, .medium))
+                Text("열차 없음")
+                    .font(.pre(19, .semibold))
                     .foregroundStyle(Palette.faint)
-                    .padding(.top, 12)
-                    .padding(.bottom, 8)
+                    .padding(.top, 10)
+                Text("지금 들어오는 열차가 없어요")
+                    .font(.caption13)
+                    .foregroundStyle(Palette.faint)
+                    .padding(.top, 2)
             }
         }
-        .padding(.vertical, 16)
-        .padding(.horizontal, leading ? 0 : 16)
+        .padding(.vertical, 14)
+        .padding(.leading, leading ? 0 : 16)
         .padding(.trailing, leading ? 16 : 0)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -249,14 +275,37 @@ struct StationSign: View {
     var onBefore: (() -> Void)? = nil
     var onAfter: (() -> Void)? = nil
     var compact = false
+    /// false면 역 이름 없이 "‹ 이전 역 ──○── 다음 역 ›" 한 줄로만 그린다(역 이름이 위에 따로 있을 때).
+    var showName = true
 
     var body: some View {
         let tint = compact ? Color.lineOnDark(line.color) : Color.line(line.color)
+        if !showName {
+            HStack(spacing: 10) {
+                side(before, leading: true, action: onBefore).fixedSize()
+                ZStack {
+                    Capsule().fill(tint).frame(height: 3)
+                    Circle()
+                        .fill(Palette.surface)
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().stroke(tint, lineWidth: 3))
+                }
+                .frame(maxWidth: .infinity)
+                side(after, leading: false, action: onAfter).fixedSize()
+            }
+            .accessibilityElement(children: .contain)
+        } else {
+            full(tint)
+        }
+    }
+
+    private func full(_ tint: Color) -> some View {
         VStack(spacing: compact ? 0 : 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 side(before, leading: true, action: onBefore)
                 Text(name)
-                    .font(.pre(compact ? 17 : 26, .bold))
+                    .font(.pre(compact ? 18 : 26, .bold))
+                    .kerning(-0.4)
                     .foregroundStyle(compact ? Color.white : Palette.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -282,14 +331,14 @@ struct StationSign: View {
             action?()
         } label: {
             HStack(spacing: 3) {
-                if leading, station != nil { Image(systemName: "chevron.left").font(.system(size: compact ? 9 : 10, weight: .semibold)) }
+                if leading, station != nil { Image(systemName: "chevron.left").font(.system(size: compact ? 9 : 10, weight: .medium)) }
                 Text(station ?? "")
-                    .font(.pre(compact ? 13 : 14.5, .medium))
+                    .font(.pre(compact ? 13.5 : 14.5, .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                if !leading, station != nil { Image(systemName: "chevron.right").font(.system(size: compact ? 9 : 10, weight: .semibold)) }
+                if !leading, station != nil { Image(systemName: "chevron.right").font(.system(size: compact ? 9 : 10, weight: .medium)) }
             }
-            .foregroundStyle(compact ? Color.white.opacity(0.62) : Palette.sub)
+            .foregroundStyle(compact ? Color.white.opacity(0.7) : Palette.sub)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
             .frame(minHeight: compact ? 28 : 40)
             .contentShape(Rectangle())
@@ -373,7 +422,7 @@ struct LegView: View {
                             .font(.pre(13, .semibold))
                         if leg.hops > 1 {
                             Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10, weight: .semibold))
+                                .font(.system(size: 10, weight: .medium))
                         }
                     }
                     .foregroundStyle(tint)
@@ -423,7 +472,7 @@ struct WalkRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(spacing: 4) {
                 Image(systemName: "figure.walk")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(Palette.accent, in: Circle())
@@ -460,7 +509,7 @@ struct HereRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "location.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(denied ? Palette.faint : Palette.accent, in: Circle())
@@ -617,7 +666,7 @@ private struct TrainMarker: View {
             if placed.towardStart {
                 Image(systemName: "arrowtriangle.left.fill").font(.system(size: 7))
             }
-            Image(systemName: "tram.fill").font(.system(size: 14, weight: .semibold))
+            Image(systemName: "tram.fill").font(.system(size: 14, weight: .medium))
             if !placed.towardStart {
                 Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7))
             }

@@ -209,7 +209,7 @@ struct NetworkMapView: View {
                             if span < 0.07 {
                                 // 가까이 보면 열차 아이콘으로
                                 Image(systemName: "tram.fill")
-                                    .font(.system(size: 9, weight: .semibold))
+                                    .font(.system(size: 9, weight: .medium))
                                     .foregroundStyle(.white)
                                     .frame(width: 20, height: 20)
                                     .background(dot.color, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
@@ -250,7 +250,7 @@ struct NetworkMapView: View {
                     if let current = guide.current, let c = current.coordinate {
                         Annotation(current.name, coordinate: c, anchor: .bottom) {
                             Image(systemName: "mappin.circle.fill")
-                                .font(.system(size: 30))
+                                .font(.system(size: 30, weight: .medium))
                                 .foregroundStyle(.white, Palette.accent)
                                 .shadow(color: .black.opacity(0.25), radius: 4, y: 2)
                                 .allowsHitTesting(false)
@@ -402,7 +402,7 @@ struct NetworkMapView: View {
                 sheet = .search
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .regular))
+                    .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(Palette.ink)
                     .frame(width: 40, height: 40)
                     .contentShape(Rectangle())
@@ -419,7 +419,7 @@ struct NetworkMapView: View {
     private var locationButton: some View {
         Button(action: showMe) {
             Image(systemName: location.location == nil ? "location" : "location.fill")
-                .font(.system(size: 16, weight: .regular))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(Palette.accent)
                 .frame(width: 42, height: 42)
                 .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
@@ -468,7 +468,7 @@ struct StationSearchSheet: View {
                 .padding(.horizontal, 20)
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(Palette.sub)
                 TextField("역 이름을 적어 보세요", text: $query)
                     .font(.pre(16, .regular))
