@@ -1165,7 +1165,7 @@ private enum TrainArt {
     static let lip = 0.622
     static let kick = 0.652
     static let end = 0.87
-    static let rail = 0.356
+    static let rail = 0.352
     static let vanish = 0.47
 
     /// 바닥·천장의 선이 소실점으로 모이게: (x, yRef)를 지나는 선이 높이 y에서 갖는 x
@@ -1413,8 +1413,6 @@ private enum TrainArt {
         for d in doors(b) { door(b, x: d.x, w: d.w, tint: tint) }
         floorArea(b, tint: tint, korail: korail, rng: &rng)
         bench(b, korail: korail)
-        farHandles(b, tint: tint, korail: korail)
-        railPosts(b)
         // 따뜻한 실내등: 전체를 살짝 물들이고, 천장 등에서 빛이 번지고, 구석은 어둡게, 고운 입자
         let area = b.box(0, b.y(top), b.w, b.y(end) - b.y(top))
         b.fill(Path(area), rgb(255, 206, 140, 0.10))
@@ -1447,7 +1445,7 @@ private enum TrainArt {
         b.vgrad(win.x, win.y + win.h + 3 * u, win.w, 9 * u, [st(0, rgb(40, 44, 50, 0.16)), st(1, rgb(40, 44, 50, 0))])
     }
 
-    /// 천장과 긴 조명, 굽은 면의 광고(색 면과 글줄 느낌만)
+    /// 천장과 긴 조명, 깔끔한 굽은 면
     private static func ceiling(_ b: Brush) {
         let u = b.u, w = b.w
         let yTop = b.y(top), yCove = b.y(cove), yAd = b.y(adBottom)
@@ -1464,19 +1462,6 @@ private enum TrainArt {
         b.on(add).vgrad(0, yLight, w, 40 * u, [st(0, .white.opacity(0.35)), st(1, .white.opacity(0))])
         b.vgrad(0, yCove, w, yAd - yCove, [st(0, hx("#E9E9E6")), st(1, hx("#F4F4F2"))])
         b.rect(0, yCove, w, 1, rgb(120, 125, 130, 0.35))
-        let ads: [(String, String)] = [("#2E6FB7", "#9CC9F1"), ("#E7A23B", "#FAE6B8"), ("#3C9C77", "#C5E8D8"),
-                                       ("#B5568F", "#F2CFE2"), ("#3A4A6B", "#BDC8DD"), ("#D9534F", "#F6C9C6")]
-        for (k, ad) in ads.enumerated() {
-            let x = (8 + Double(k) * 64) * u
-            let y = yCove + 5 * u
-            let aw = 58 * u
-            let ah = yAd - yCove - 10 * u
-            b.rrect(x - 1.5 * u, y - 1.5 * u, aw + 3 * u, ah + 3 * u, 2 * u, hx("#C6CACE"))
-            b.grad(Path(b.box(x, y, aw, ah)), x, y, x + aw, y + ah, [st(0, hx(ad.0)), st(1, hx(ad.1))])
-            b.dot(x + 12 * u, y + ah / 2, 5.5 * u, .white.opacity(0.85))
-            b.rect(x + 22 * u, y + ah * 0.3, 28 * u, 3 * u, .white.opacity(0.9))
-            b.rect(x + 22 * u, y + ah * 0.58, 19 * u, 2.2 * u, .white.opacity(0.65))
-        }
     }
 
     /// 벽에서 튀어나온 선반: 구멍 뚫린 밑면이 올려다보이고 앞에 봉이 있다
@@ -1504,25 +1489,6 @@ private enum TrainArt {
             b.ctx.stroke(arm, with: .color(hx("#A7ADB3")), lineWidth: CGFloat(2.4 * u))
         }
         b.at(sR).vgrad(x0 - 2 * u, yRack - 1.5 * u, x1 - x0 + 4 * u, 3.5 * u, [st(0, hx("#F4F6F8")), st(0.5, hx("#AEB4BA")), st(1, hx("#7B8188"))])
-    }
-
-    /// 맞은편 손잡이 열: 멀리 있어서 작게 보인다
-    private static func farHandles(_ b: Brush, tint: RGB, korail: Bool) {
-        let u = b.u
-        let f = b.at(1.42)
-        let win = window(b)
-        let y = b.y(rack) + 4 * u
-        f.vgrad(win.x - 14 * u, y - 1.3 * u, win.w + 28 * u, 2.6 * u, [st(0, hx("#F6F8FA")), st(1, hx("#8C9299"))])
-        let cuff = hx(korail ? "#5A2323" : "#FBFBFA")
-        for k in 0..<9 {
-            let x = win.x + 10 * u + Double(k) * 27.2 * u
-            f.rect(x - 0.8 * u, y + 1 * u, 1.6 * u, 10 * u, hx("#EDEDEA"))
-            f.rrect(x - 1.7 * u, y + 9 * u, 3.4 * u, 4 * u, 1, cuff)
-            let c = korail ? RGB(hex: "#7A2E2E") : (k < 5 ? RGB(hex: "#B0303B") : tint)
-            let tri = b.poly([(x, y + 12.5 * u), (x + 5 * u, y + 20.5 * u), (x - 5 * u, y + 20.5 * u)])
-            f.ctx.stroke(tri, with: .color(c.shade(0.75).color()), style: StrokeStyle(lineWidth: CGFloat(2.4 * u), lineJoin: .round))
-            f.ctx.stroke(tri, with: .color(c.shade(1.15).color()), style: StrokeStyle(lineWidth: CGFloat(1 * u), lineJoin: .round))
-        }
     }
 
     /// 출입문: 문틀 · 문 위 노선도 · 결이 있는 스테인리스 문짝 · 검은 고무 테 · 주의 표시 · 문턱
@@ -1781,15 +1747,6 @@ private enum TrainArt {
         front.rrect(a0 + 3 * u, ySeat - 0.5 * u, a1 - a0 - 6 * u, 1.1 * u, 0.5 * u, rgb(255, 246, 226, 0.6))
     }
 
-    /// 손잡이 봉을 천장에 잇는 흰 받침
-    private static func railPosts(_ b: Brush) {
-        let u = b.u
-        let yRail = b.y(rail)
-        for x in stride(from: 30 * u, to: b.w, by: 110 * u) {
-            b.line(x, b.y(top) + 60 * u, x, yRail, hx("#E9EBED"), 4 * u, round: true)
-        }
-    }
-
     // MARK: 바로 앞의 봉과 손잡이(흔들림)
 
     /// 우리 쪽 봉(가까워서 굵다)과 손잡이 열. 열차가 흔들리면 손잡이가 따라 흔들린다. 서울: 왼쪽 빨강·오른쪽 노선색, 코레일: 밤색.
@@ -1802,35 +1759,33 @@ private enum TrainArt {
             b.rect(px + 7 * u, yTop, 9 * u, yEnd - yTop, rgb(20, 24, 28, 0.16))
             b.hgrad(px, yTop, 9 * u, yEnd - yTop, [st(0, hx("#6F767D")), st(0.3, hx("#F4F6F8")), st(0.55, hx("#BCC2C8")), st(1, hx("#5F666D"))])
         }
-        b.vgrad(-20 * u, yRail - 2.6 * u, b.w + 40 * u, 5.2 * u, [st(0, hx("#F6F8FA")), st(0.5, hx("#B9BFC5")), st(1, hx("#7C838A"))])
-        let left = RGB(hex: korail ? "#7A2E2E" : "#B0303B")
-        let right = korail ? RGB(hex: "#7A2E2E") : tint
+        b.vgrad(-20 * u, yRail - 2.4 * u, b.w + 40 * u, 4.8 * u, [st(0, hx("#F6F8FA")), st(0.5, hx("#B9BFC5")), st(1, hx("#7C838A"))])
+        // 손잡이는 한 줄, 한 색으로 가지런히(창 위에서 끝난다)
+        let ring = korail ? RGB(hex: "#7A2E2E") : tint
         let cuff = hx(korail ? "#5A2323" : "#FBFBFA")
-        for k in 0..<10 {
-            let x = (22 + Double(k) * 38) * u
+        for k in 0..<7 {
+            let x = (57 + Double(k) * 46) * u
             let swing = sin(t * 1.9 + Double(k) * 0.8) * 0.10 + sin(t * 3.3 + Double(k) * 1.9) * 0.03
             let sway = swing * max(speed, 0.06)
-            let length = 24 * u
+            let length = 15 * u
             let ex = x + sin(sway) * length
             let ey = yRail + cos(sway) * length
-            b.line(x, yRail + 2 * u, ex, ey, hx("#F2F2EF"), 3.4 * u)
-            b.line(x, yRail + 2 * u, ex, ey, rgb(150, 152, 150, 0.6), 0.7 * u)
+            b.line(x, yRail + 2 * u, ex, ey, hx("#F2F2EF"), 3 * u)
             // 끈 방향을 따라 돌린 좌표로 손잡이를 그린다
             func pt(_ dx: Double, _ dy: Double) -> CGPoint {
                 CGPoint(x: ex + dx * cos(sway) + dy * sin(sway), y: ey - dx * sin(sway) + dy * cos(sway))
             }
             var cuffPath = Path()
-            cuffPath.move(to: pt(0, -1 * u))
-            cuffPath.addLine(to: pt(0, 7 * u))
-            ctx.stroke(cuffPath, with: .color(cuff), style: StrokeStyle(lineWidth: CGFloat(6.4 * u), lineCap: .round))
+            cuffPath.move(to: pt(0, -0.5 * u))
+            cuffPath.addLine(to: pt(0, 5 * u))
+            ctx.stroke(cuffPath, with: .color(cuff), style: StrokeStyle(lineWidth: CGFloat(5.6 * u), lineCap: .round))
             var tri = Path()
-            tri.move(to: pt(0, 7 * u))
-            tri.addLine(to: pt(9.5 * u, 22 * u))
-            tri.addLine(to: pt(-9.5 * u, 22 * u))
+            tri.move(to: pt(0, 5.5 * u))
+            tri.addLine(to: pt(8 * u, 18 * u))
+            tri.addLine(to: pt(-8 * u, 18 * u))
             tri.closeSubpath()
-            let c = k < 5 ? left : right
-            ctx.stroke(tri, with: .color(c.shade(0.7).color()), style: StrokeStyle(lineWidth: CGFloat(4.6 * u), lineJoin: .round))
-            ctx.stroke(tri, with: .color(c.shade(1.15).color()), style: StrokeStyle(lineWidth: CGFloat(2 * u), lineJoin: .round))
+            ctx.stroke(tri, with: .color(ring.shade(0.7).color()), style: StrokeStyle(lineWidth: CGFloat(4 * u), lineJoin: .round))
+            ctx.stroke(tri, with: .color(ring.shade(1.15).color()), style: StrokeStyle(lineWidth: CGFloat(1.7 * u), lineJoin: .round))
         }
     }
 }
