@@ -131,18 +131,20 @@ struct FastExitLine: View {
                         .font(.micro)
                     ForEach(list, id: \.self) { item in
                         HStack(spacing: 4) {
+                            // 승강장 안전문 번호판: 짙은 바탕에 노란 숫자
                             Text(item.door)
-                                .font(.pre(13, .bold))
-                                .monospacedDigit()
+                                .font(.num(12.5, .bold))
+                                .foregroundStyle(Color(hex: "#FFD400"))
+                                .padding(.horizontal, 5)
+                                .frame(height: 18)
+                                .background(Color(hex: "#26272A"), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
                             if !item.label.isEmpty {
                                 Text(item.label)
                                     .font(.caption13)
                                     .lineLimit(1)
                             }
                         }
-                        .padding(.horizontal, 8)
-                        .frame(height: 24)
-                        .background(onDark ? Color.white.opacity(0.14) : Palette.raised, in: Capsule())
+                        .padding(.trailing, 4)
                     }
                 }
                 .foregroundStyle(onDark ? .white : Palette.ink)

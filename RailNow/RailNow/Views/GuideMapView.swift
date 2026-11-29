@@ -48,6 +48,11 @@ struct GuidanceView: View {
             }
         }
         .onChange(of: guide.index) { _, _ in focusAhead(animated: true) }
+        // 종료: "안내를 종료할까요?" 한 번 묻고 바로 끝낸다(화면이 자주 다시 그려져도 사라지지 않게 화면 맨 바깥에 붙인다)
+        .alert("안내를 종료할까요?", isPresented: $confirmStop) {
+            Button("취소", role: .cancel) {}
+            Button("종료", role: .destructive) { guide.stop(); dismiss() }
+        }
         .sheet(isPresented: $showList) {
             GuidanceListView()
                 .presentationDetents([.medium, .large])
@@ -293,27 +298,12 @@ struct GuidanceView: View {
                 }
                 .padding(.top, 8)
 
-                // ④ 다음 역(진행 방향)
-                if !overview, guide.phase == .riding || guide.phase == .waiting, let next = guide.next, guide.walkMinutesLeft == nil {
-                    Rectangle().fill(.white.opacity(0.12)).frame(height: 0.5).padding(.top, 12)
-                    HStack(spacing: 8) {
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.line(line.color))
-                        Text(guide.phase == .waiting ? "타면 다음" : "다음")
-                            .font(.pre(13, .regular))
-                            .foregroundStyle(.white.opacity(0.55))
-                        Text(next.name)
-                            .font(.pre(15, .medium))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        Text("현재 \(current.name)")
-                            .font(.pre(13, .regular))
-                            .foregroundStyle(.white.opacity(0.55))
-                            .lineLimit(1)
-                    }
-                    .padding(.top, 10)
+                // ④ 역명판(◀ 이전 역 · 이번 역 · 다음 역 ▶): 지하철역 표지처럼 지금 위치와 진행 방향을 보여 준다
+                if !overview, guide.phase == .riding || guide.phase == .waiting, guide.walkMinutesLeft == nil {
+                    let previous = guide.stops.indices.contains(guide.index - 1) && guide.phase == .riding ? guide.stops[guide.index - 1].name : nil
+                    StationSign(line: line, name: current.name, before: previous, after: guide.next?.name, compact: true)
+                        .padding(.top, 14)
+                        .animation(.easeInOut(duration: 0.3), value: current.name)
                 }
 
                 // 진행률 막대
@@ -334,10 +324,7 @@ struct GuidanceView: View {
             .animation(.easeOut(duration: 0.25), value: guide.index)
             .animation(.easeOut(duration: 0.25), value: guide.step)
             .sensoryFeedback(.impact(weight: .medium), trigger: guide.step)
-            .confirmationDialog("안내를 끝낼까요?", isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("안내 끝내기", role: .destructive) { guide.stop(); dismiss() }
-                Button("계속 안내", role: .cancel) {}
-            }
+
         }
     }
 

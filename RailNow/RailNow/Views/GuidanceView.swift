@@ -6,11 +6,12 @@ struct GuidanceListView: View {
     @EnvironmentObject private var guide: RideGuide
     @EnvironmentObject private var router: WalkRouter
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmStop = false
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                CircleButton(icon: "chevron.down", tint: Palette.sub, fill: .clear, label: "안내 화면 내리기") { dismiss() }
+                CircleButton(icon: "chevron.down", tint: Palette.sub, fill: .clear, label: "목록 닫기") { dismiss() }
                 Spacer()
                 Text("\(guide.origin) → \(guide.destination)")
                     .font(.pre(15, .medium))
@@ -18,68 +19,76 @@ struct GuidanceListView: View {
                     .lineLimit(1)
                 Spacer()
                 Button {
-                    guide.stop()
-                    dismiss()
+                    if guide.phase == .finished { guide.stop(); dismiss() } else { confirmStop = true }
                 } label: {
                     Text(guide.phase == .finished ? "완료" : "종료")
-                        .font(.pre(15, .semibold))
-                        .foregroundStyle(guide.phase == .finished ? Palette.accent : Palette.sub)
-                        .frame(width: 42, height: 42)
+                        .font(.pre(15, .medium))
+                        .foregroundStyle(guide.phase == .finished ? Palette.accent : Palette.error)
+                        .frame(minWidth: 44, minHeight: 44)
                 }
-                .buttonStyle(PressStyle())
+                .buttonStyle(.plain)
             }
             .padding(.horizontal, 12)
             .padding(.top, 12)
-            .padding(.bottom, 4)
 
             if let current = guide.current {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
-                            // 지도 화면에 지금 역·남은 시간이 이미 있으므로 여기서는 역 목록만 보여 준다.
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("\(current.name) · \(guide.statusLabel)")
-                                    .font(.titleM)
-                                    .foregroundStyle(Palette.ink)
-                                Spacer()
-                                Text("\(guide.minutesLeft)분 · \(KST.hm(guide.arrivalTime)) 도착")
-                                    .font(.num(14, .regular))
-                                    .foregroundStyle(Palette.sub)
-                            }
+                            // 역명판과 안내 방송 문구
+                            let line = guide.phase == .waiting ? (guide.currentLeg?.line ?? current.line) : current.line
+                            StationSign(line: line, name: current.name,
+                                        before: guide.stops.indices.contains(guide.index - 1) ? guide.stops[guide.index - 1].name : nil,
+                                        after: guide.next?.name)
+                                .padding(.top, 8)
+                            Text(announcement(current))
+                                .font(.pre(15, .medium))
+                                .foregroundStyle(Palette.ink)
+                                .frame(maxWidth: .infinity)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, 14)
+                            Text("\(guide.minutesLeft)분 남음 · \(KST.hm(guide.arrivalTime)) 도착 예정")
+                                .font(.num(13, .regular))
+                                .foregroundStyle(Palette.sub)
+                                .frame(maxWidth: .infinity)
+                                .padding(.top, 4)
                             trackingNote
+                                .frame(maxWidth: .infinity)
                                 .padding(.top, 6)
-                            Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.top, 14)
 
-                            VStack(spacing: 0) {
-                                VStack(spacing: 0) {
-                                    ForEach(guide.stops) { stop in
+                            // 노선별로 나눈 역 목록
+                            ForEach(Array(guide.legs.enumerated()), id: \.offset) { k, leg in
+                                legHeader(leg, number: k)
+                                    .padding(.top, 22)
+                                let from = k == 0 ? leg.firstStop : leg.firstStop + 1
+                                ForEach(Array(max(from, 0)...max(leg.lastStop, from)), id: \.self) { id in
+                                    if guide.stops.indices.contains(id) {
+                                        let stop = guide.stops[id]
                                         Button {
                                             guide.setCurrent(stop.id)
                                         } label: {
                                             StopLine(
                                                 stop: stop,
                                                 mode: stop.id < guide.index ? .passed : (stop.id == guide.index ? .current : .ahead),
-                                                first: stop.id == 0,
-                                                last: stop.id == guide.stops.count - 1
+                                                first: id == from,
+                                                last: id == leg.lastStop
                                             )
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(RowPressStyle())
                                         .id(stop.id)
                                     }
                                 }
                             }
-                            .padding(.top, 8)
 
-                            Text("역을 누르면 지금 위치로 바뀌어요")
+                            Text("역을 누르면 지금 위치를 그 역으로 바꿔요")
                                 .font(.caption13)
-                                .foregroundStyle(Palette.sub)
-                                .lineSpacing(3)
+                                .foregroundStyle(Palette.faint)
                                 .padding(.top, 16)
-                                .padding(.horizontal, 4)
                                 .padding(.bottom, 36)
                         }
                         .padding(.horizontal, 20)
                     }
+                    .onAppear { proxy.scrollTo(max(guide.index - 1, 0), anchor: .top) }
                     .onChange(of: guide.index) { _, id in
                         withAnimation(.easeInOut(duration: 0.4)) { proxy.scrollTo(max(id - 1, 0), anchor: .center) }
                     }
@@ -93,6 +102,40 @@ struct GuidanceListView: View {
             }
         }
         .background(Palette.surface.ignoresSafeArea())
+        .alert("안내를 종료할까요?", isPresented: $confirmStop) {
+            Button("취소", role: .cancel) {}
+            Button("종료", role: .destructive) { guide.stop(); dismiss() }
+        }
+    }
+
+    /// 안내 방송처럼: "이번 역은 동작입니다"
+    private func announcement(_ current: RideStop) -> String {
+        switch guide.step {
+        case .finished: return "\(guide.destination)에 도착했습니다"
+        case .walking: return "\(current.name)역으로 걸어가고 있습니다"
+        case .waiting: return "\(current.name)역에서 열차를 기다리고 있습니다"
+        case .transfer: return "\(current.name)역에서 \(guide.currentLeg?.line.name ?? "")으로 갈아탑니다"
+        case .riding, .alightSoon:
+            if let next = guide.next { return "이번 역은 \(current.name), 다음 역은 \(next.name)입니다" }
+            return "이번 역은 \(current.name)입니다"
+        }
+    }
+
+    /// 노선 머리: 배지 · 노선 이름 · 방면 · 정거장 수
+    private func legHeader(_ leg: RideLeg, number: Int) -> some View {
+        let toward = guide.stops.indices.contains(leg.lastStop) ? guide.stops[leg.lastStop].name : ""
+        return HStack(spacing: 8) {
+            LineBadge(line: leg.line, size: 22)
+            Text(leg.line.name)
+                .font(.pre(15, .semibold))
+                .foregroundStyle(Palette.ink)
+            Text("\(toward) 방면 · \(max(leg.lastStop - leg.firstStop, 0))정거장")
+                .font(.caption13)
+                .foregroundStyle(Palette.sub)
+            Spacer()
+        }
+        .padding(.bottom, 6)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.line(leg.line.color)).frame(height: 2) }
     }
 
     /// 지금 위치를 무엇으로 알아냈는지.
@@ -181,7 +224,7 @@ private struct StopLine: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.name)
-                    .font(.pre(16, mode == .current ? .semibold : .regular))
+                    .font(.pre(16, mode == .current ? .bold : .regular))
                     .foregroundStyle(mode == .passed ? Palette.faint : Palette.ink)
                 if let caption {
                     Text(caption)
@@ -190,10 +233,16 @@ private struct StopLine: View {
                 }
             }
             Spacer()
+            if stop.kind == .transfer, let next = stop.nextLine {
+                LineBadge(line: next, size: 18)
+            }
             if mode == .current {
-                Text("지금")
-                    .font(.caption13)
-                    .foregroundStyle(Palette.accent)
+                Text("이번 역")
+                    .font(.pre(12, .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(height: 20)
+                    .background(Color.line(stop.line.color), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
         }
         .frame(height: 48)
@@ -351,9 +400,9 @@ struct GuideProgressBar: View {
             }
             .background(Palette.night)
             .clipShape(RoundedRectangle(cornerRadius: rounded ? Radius.medium : 0, style: .continuous))
-            .confirmationDialog("안내를 끝낼까요?", isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("안내 끝내기", role: .destructive) { guide.stop() }
-                Button("계속 안내", role: .cancel) {}
+            .alert("안내를 종료할까요?", isPresented: $confirmStop) {
+                Button("취소", role: .cancel) {}
+                Button("종료", role: .destructive) { guide.stop() }
             }
             .animation(.easeOut(duration: 0.2), value: guide.step)
         }

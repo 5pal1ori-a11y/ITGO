@@ -227,7 +227,8 @@ private struct ArrivalColumn: View {
     }
 }
 
-/// 역 이름을 크게 두고, 아래 노선색 선 양 끝에 이전 역과 다음 역을 둔다.
+/// 지하철역 역명판: 노선색 띠 가운데 흰 알약에 지금 역, 양 끝에 ◀ 이전 역 · 다음 역 ▶.
+/// compact는 안내 화면 띠 안에 넣는 작은 크기.
 struct StationSign: View {
     let line: SubwayLine
     let name: String
@@ -235,52 +236,56 @@ struct StationSign: View {
     let after: String?
     var onBefore: (() -> Void)? = nil
     var onAfter: (() -> Void)? = nil
+    var compact = false
 
     var body: some View {
         let tint = Color.line(line.color)
-        VStack(spacing: 10) {
-            Text(name)
-                .font(.pre(28, .bold))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .frame(maxWidth: .infinity)
-                .contentTransition(.opacity)
-            HStack(spacing: 8) {
-                side(before, leading: true, action: onBefore)
-                ZStack {
-                    Rectangle().fill(tint).frame(height: 3)
-                    Circle()
-                        .fill(Palette.surface)
-                        .frame(width: 11, height: 11)
-                        .overlay(Circle().stroke(tint, lineWidth: 3))
-                }
-                .frame(width: 84)
-                side(after, leading: false, action: onAfter)
+        let ink = Color.onColor(hex: line.color)
+        let barHeight: CGFloat = compact ? 26 : 36
+        ZStack {
+            Capsule().fill(tint).frame(height: barHeight)
+            HStack(spacing: 0) {
+                side(before, leading: true, ink: ink, action: onBefore)
+                Spacer(minLength: compact ? 120 : 150)
+                side(after, leading: false, ink: ink, action: onAfter)
             }
+            .frame(height: barHeight)
+            Text(name)
+                .font(.pre(compact ? 16 : 24, .bold))
+                .foregroundStyle(Color(hex: "#14161A"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, compact ? 14 : 20)
+                .frame(minWidth: compact ? 108 : 140, maxWidth: compact ? 150 : 190)
+                .frame(height: compact ? 34 : 54)
+                .background(Color.white, in: Capsule())
+                .overlay(Capsule().stroke(tint, lineWidth: compact ? 3 : 5))
+                .contentTransition(.opacity)
         }
+        .accessibilityElement(children: .contain)
     }
 
-    private func side(_ station: String?, leading: Bool, action: (() -> Void)?) -> some View {
+    private func side(_ station: String?, leading: Bool, ink: Color, action: (() -> Void)?) -> some View {
         Button {
             action?()
         } label: {
             HStack(spacing: 3) {
-                if leading, station != nil { Image(systemName: "chevron.left").font(.system(size: 11, weight: .medium)) }
+                if leading, station != nil { Image(systemName: "arrowtriangle.left.fill").font(.system(size: compact ? 7 : 9)) }
                 Text(station ?? "")
-                    .font(.pre(14, .regular))
+                    .font(.pre(compact ? 12 : 14, .semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if !leading, station != nil { Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium)) }
+                    .minimumScaleFactor(0.6)
+                if !leading, station != nil { Image(systemName: "arrowtriangle.right.fill").font(.system(size: compact ? 7 : 9)) }
             }
-            .foregroundStyle(Palette.sub)
+            .foregroundStyle(ink)
+            .padding(.horizontal, compact ? 10 : 14)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
-            .frame(minHeight: 40)
+            .frame(minHeight: compact ? 26 : 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(station == nil || action == nil)
-        .accessibilityLabel(station.map { "\($0)역으로 이동" } ?? "")
+        .accessibilityLabel(station.map { "\($0)역" } ?? "")
     }
 }
 
