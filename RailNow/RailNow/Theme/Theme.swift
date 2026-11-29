@@ -39,6 +39,17 @@ extension Color {
 }
 
 extension Color {
+    /// 짙은 바탕(안내 띠) 위에 쓰는 노선색: 어두운 노선색은 늘 밝혀 읽히게 한다.
+    static func lineOnDark(_ hex: String) -> Color {
+        let base = UIColor(Color(hex: hex))
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        base.getRed(&r, green: &g, blue: &b, alpha: &a)
+        let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
+        guard lum < 0.5 else { return Color(base) }
+        let k = min(0.55, (0.5 - lum) * 1.6)
+        return Color(UIColor(red: r + (1 - r) * k, green: g + (1 - g) * k, blue: b + (1 - b) * k, alpha: a))
+    }
+
     /// 노선 구분용 색. 다크 모드에서 어두운 노선색(1호선 남색 등)은 바탕과 구분되게 밝힌다.
     static func line(_ hex: String) -> Color {
         let base = UIColor(Color(hex: hex))

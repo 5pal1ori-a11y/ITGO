@@ -285,17 +285,34 @@ struct GuidanceView: View {
                 HStack(alignment: .center, spacing: 12) {
                     LineBadge(line: line, size: 30)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(guide.headline)
-                            .font(.pre(21, .bold))
-                            .foregroundStyle(.white)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.75)
-                            .contentTransition(.opacity)
-                        if !overview {
-                            Text(detail(current))
-                                .font(.pre(14, .regular))
-                                .foregroundStyle(.white.opacity(0.75))
-                                .lineLimit(1)
+                        // 타고 가는 중: 안내 방송처럼 "이번 정거장은 ○○ 입니다", 할 일은 그 아래
+                        if guide.step == .riding || guide.step == .alightSoon {
+                            (Text("이번 정거장은 ").foregroundColor(.white)
+                             + Text(current.name).foregroundColor(Color.lineOnDark(line.color))
+                             + Text(" 입니다").foregroundColor(.white))
+                                .font(.pre(21, .bold))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.75)
+                                .contentTransition(.opacity)
+                            if !overview {
+                                Text("\(guide.headline) · \(guide.minutesLeft)분 남음")
+                                    .font(.pre(14, .regular))
+                                    .foregroundStyle(.white.opacity(0.8))
+                                    .lineLimit(1)
+                            }
+                        } else {
+                            Text(guide.headline)
+                                .font(.pre(21, .bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.75)
+                                .contentTransition(.opacity)
+                            if !overview {
+                                Text(detail(current))
+                                    .font(.pre(14, .regular))
+                                    .foregroundStyle(.white.opacity(0.75))
+                                    .lineLimit(1)
+                            }
                         }
                     }
                     Spacer(minLength: 8)

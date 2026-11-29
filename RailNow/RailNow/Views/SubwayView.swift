@@ -481,6 +481,20 @@ private struct TrainChip: View {
     let line: SubwayLine
     let placed: PlacedTrain
 
+    /// 노선색 열차 기호와 진행 방향 화살표
+    private func tramMark(tint: Color, up: Bool) -> some View {
+        VStack(spacing: 1) {
+            Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                .font(.system(size: 6))
+                .foregroundStyle(tint)
+            Image(systemName: "tram.fill")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(Color.onColor(hex: line.color))
+                .frame(width: 16, height: 16)
+                .background(tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+        }
+    }
+
     private var label: String {
         let d = SubwayLine.normalize(placed.train.destination)
         if d.isEmpty { return placed.train.number }
@@ -490,31 +504,37 @@ private struct TrainChip: View {
     var body: some View {
         let tint = Color.line(line.color)
         let up = placed.towardStart
+        // 이번정거장 모티브: 노선색 테두리의 작은 열차 카드(행선지 + 열차 번호), 옆에 열차 기호와 진행 방향
         HStack(spacing: 4) {
             if !up { Spacer(minLength: 0) }
-            // 열차: 노선색 작은 사각에 열차 기호, 옆에 진행 방향
-            Image(systemName: "tram.fill")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.onColor(hex: line.color))
-                .frame(width: 17, height: 17)
-                .background(tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Image(systemName: up ? "arrow.up" : "arrow.down")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Palette.sub)
-            Text(label)
-                .font(.pre(12.5, .medium))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            if placed.train.express {
-                Text("급행")
-                    .font(.pre(10.5, .semibold))
-                    .foregroundStyle(Palette.error)
+            if !up { tramMark(tint: tint, up: up) }
+            VStack(spacing: 0) {
+                HStack(spacing: 2) {
+                    Text(label)
+                        .font(.pre(11.5, .semibold))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    if placed.train.express {
+                        Text("급").font(.pre(9.5, .bold)).foregroundStyle(Palette.error)
+                    }
+                }
+                if !placed.train.number.isEmpty {
+                    Text(placed.train.number)
+                        .font(.num(9.5, .regular))
+                        .foregroundStyle(Palette.sub)
+                        .lineLimit(1)
+                }
             }
+            .padding(.horizontal, 5)
+            .frame(minWidth: 40, minHeight: 30)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(tint, lineWidth: 1.5))
+            if up { tramMark(tint: tint, up: up) }
             if up { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, 6)
-        .frame(width: sideColumn - 4, height: 28)
+        .padding(.horizontal, 3)
+        .frame(width: sideColumn - 2, height: 40)
         .opacity(placed.train.estimated ? 0.6 : 1)
         .contentShape(Rectangle())
         .accessibilityLabel("\(label)행 열차, \(placed.train.statusText)")
