@@ -469,15 +469,24 @@ private enum PlatformArt {
         for z in stride(from: 1.0, to: zf, by: 0.6) {
             pen.line(V3(psd, top, z), V3(wall, top, z), pen.tone(RGB(hex: "#C9C8C3"), z), 1)
         }
+        // 실제 승강장처럼 띄엄띄엄 놓인 형광등(두 줄)
+        var bars: [(x: Double, a: Double, b: Double)] = []
+        for x in [-1.05, 0.95] {
+            for z in stride(from: z0 + 0.2, to: zf, by: 2.6) {
+                bars.append((x, z, z + 1.3))
+            }
+        }
         ctx.drawLayer { layer in
             layer.addFilter(.blur(radius: 12))
             let glow = pen.on(layer)
-            for x in [-1.1, 0.9] {
-                glow.fill(fy(top - 0.02, x, x + 0.4, z0, zf), color: .white.opacity(0.6))
+            for bar in bars {
+                glow.fill(fy(top - 0.02, bar.x - 0.08, bar.x + 0.3, bar.a, bar.b), color: .white.opacity(0.8))
             }
         }
-        for x in [-1.1, 0.9] {
-            pen.fill(fy(top - 0.02, x + 0.08, x + 0.32, z0, zf), color: .white)
+        let housing = RGB(hex: "#C9CCCF")
+        for bar in bars {
+            pen.fill(fy(top - 0.015, bar.x - 0.04, bar.x + 0.26, bar.a - 0.04, bar.b + 0.04), housing, z: bar.a)
+            pen.fill(fy(top - 0.02, bar.x, bar.x + 0.22, bar.a, bar.b), color: .white)
         }
 
         // 벽: 판 이음 · 노선색 띠 · 역명판 · 의자
@@ -554,12 +563,12 @@ private enum PlatformArt {
         }
 
         // 스크린도어: 유리 · 틀 · 문 띠 · 바닥 승차 위치
-        let frame = RGB(hex: "#8C939A")
+        let frame = RGB(hex: "#3F444A")
         for z in stride(from: z0 - 1, to: zf, by: module) {
             let d0 = z + 0.55
             let d1 = z + 2.05
             if d1 > z0 {
-                pen.fill(wx(psd, 0.02, glass, max(d0, z0), d1), color: Color(hex: "#AAC8D2").opacity(0.10))
+                pen.fill(wx(psd, 0.02, glass, max(d0, z0), d1), color: Color(hex: "#0A0E12").opacity(0.28))
             }
             if d1 > z0 + 0.2 {
                 // 유리에 비스듬히 맺힌 빛
@@ -568,11 +577,11 @@ private enum PlatformArt {
                          [st(0, .white.opacity(0.16)), st(0.35, .white.opacity(0.03)), st(0.7, .white.opacity(0)), st(1, .white.opacity(0.10))])
             }
             for edge in [z + 0.5, z + 0.6, d1, d1 + 0.05] where edge > z0 + 0.1 {
-                pen.line(V3(psd, 0, edge), V3(psd, glass, edge), pen.tone(frame, edge), max(1, cam.f * 0.06 / edge))
+                pen.line(V3(psd, 0, edge), V3(psd, glass, edge), pen.tone(frame, edge), max(1, cam.f * 0.078 / edge))
             }
             let mid = (d0 + d1) / 2
             if mid > z0 + 0.1 {
-                pen.line(V3(psd, 0, mid), V3(psd, glass, mid), pen.tone(RGB(hex: "#A9B0B6"), mid), max(1, cam.f * 0.036 / mid))
+                pen.line(V3(psd, 0, mid), V3(psd, glass, mid), pen.tone(RGB(hex: "#4A5056"), mid), max(1, cam.f * 0.042 / mid))
                 let s0 = max(d0 + 0.1, z0 + 0.05)
                 if d1 - 0.1 > s0 {
                     pen.fill(wx(psd + 0.005, 1.25, 1.33, s0, d1 - 0.1), tint)
@@ -585,16 +594,18 @@ private enum PlatformArt {
             }
         }
         // 유리 위 머리판과 아래 문턱
-        pen.fill(wx(psd, glass, top, z0, zf), RGB(hex: "#2E3237"), z: 3)
-        pen.fill(wx(psd + 0.01, glass, glass + 0.12, z0, zf), tint, z: 3)
+        // 유리 위 머리판: 흰 판에 노선색 가는 줄, 문마다 작은 안내판
+        pen.fill(wx(psd, glass, top, z0, zf), RGB(hex: "#F1F2F2"), z: 3)
+        pen.fill(wx(psd + 0.01, glass, glass + 0.07, z0, zf), RGB(hex: "#3A3E43"), z: 3)
+        pen.fill(wx(psd + 0.01, glass + 0.62, glass + 0.68, z0, zf), tint, z: 3)
         for z in stride(from: z0 - 1 + 0.55, to: zf, by: module) where z + 1.5 >= z0 {
-            pen.fill(wx(psd + 0.01, glass + 0.3, glass + 0.55, max(z + 0.3, z0), z + 1.2), RGB(hex: "#0F1113"))
+            pen.fill(wx(psd + 0.01, glass + 0.2, glass + 0.45, max(z + 0.3, z0), z + 1.2), RGB(hex: "#2B3A4E"))
         }
         pen.fill(wx(psd, 0, 0.12, z0, zf), RGB(hex: "#7D838A"), z: 3)
 
         var lights: [[V3]] = []
-        for x in [-1.1, 0.9] {
-            lights.append(fy(top - 0.02, x - 0.1, x + 0.5, z0, zf))
+        for x in [-1.05, 0.95] {
+            lights.append(fy(top - 0.02, x - 0.15, x + 0.45, z0, zf))
         }
         pen.finish(lights: lights, haze: 0.22)
         // 전광판 매다는 봉
@@ -624,7 +635,8 @@ private struct PlatformLayer: View, Equatable {
 }
 
 /// 화면 전체 승강장: 승강장에 서서 앞을 바라본 모습.
-/// 천장 조명 · 벽과 노선색 띠 · 역명판 · 의자 · 점자 블록 · 스크린도어, 유리 너머 선로.
+/// 실제 승강장 사진을 보고 그렸다: 띄엄띄엄 놓인 형광등 · 벽과 노선색 띠 · 역명판 · 의자 · 점자 블록 ·
+/// 어두운 유리 스크린도어와 흰 머리판, 유리 너머 선로.
 /// arriving(0~1)이 1에 가까울수록 열차가 터널에서 들어와 유리 너머에 선다.
 struct PlatformFullScene: View {
     let line: SubwayLine
