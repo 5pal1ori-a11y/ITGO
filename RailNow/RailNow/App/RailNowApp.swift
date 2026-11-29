@@ -89,7 +89,9 @@ struct RootView: View {
         #if DEBUG
         .overlay {
             // 시뮬레이터 스크린샷용: -screenshotSheet widgets
-            if UserDefaults.standard.string(forKey: "screenshotSheet") == "widgets" { WidgetGallery() }
+            let shot = UserDefaults.standard.string(forKey: "screenshotSheet") ?? ""
+            if shot == "widgets" { WidgetGallery() }
+            if shot == "widgets2" { WidgetGallery(second: true) }
         }
         #endif
         #if DEBUG

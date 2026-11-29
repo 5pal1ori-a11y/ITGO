@@ -92,6 +92,7 @@ jobs:
               shoot 11-guidewait -screenshotSheet guidewait
               shoot 6-railalarm -screenshotTab rail -screenshotSheet railalarm
               shoot 22-widgets -screenshotSheet widgets
+              shoot 23-widgets2 -screenshotSheet widgets2
               shoot 12-home-guide -screenshotSheet guidebar
               shoot 14-walk -screenshotSheet guidewalk
               shoot 17-guidedone -screenshotSheet guidedone
@@ -156,13 +157,14 @@ jobs:
                 xcrun simctl bootstatus "$WUDID" -b
                 xcrun simctl install "$WUDID" "$WAPP"
                 WBID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$WAPP/Info.plist")
-                limit 90 xcrun simctl launch "$WUDID" "$WBID" -watchDemo 1
-                sleep 12
-                limit 40 xcrun simctl io "$WUDID" screenshot shots/watch-1-home.png
-                xcrun simctl terminate "$WUDID" "$WBID" || true
-                limit 90 xcrun simctl launch "$WUDID" "$WBID" -watchDemo 1 -watchDemoBoard 1
-                sleep 12
-                limit 40 xcrun simctl io "$WUDID" screenshot shots/watch-2-board.png
+                n=0
+                for demo in home plain board guide; do
+                  n=$((n + 1))
+                  xcrun simctl terminate "$WUDID" "$WBID" || true
+                  limit 90 xcrun simctl launch "$WUDID" "$WBID" -watchDemo "$demo"
+                  sleep 10
+                  limit 40 xcrun simctl io "$WUDID" screenshot "shots/watch-$n-$demo.png"
+                done
               ) || echo "워치 화면 촬영 실패"
             fi
           fi

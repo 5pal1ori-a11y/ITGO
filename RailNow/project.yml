@@ -105,6 +105,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true
         WKCompanionAppBundleIdentifier: com.metro.itgo
+        NSLocationWhenInUseUsageDescription: 가까운 역을 찾는 데 위치를 사용해요. 위치는 워치 안에서만 쓰고 저장하거나 밖으로 보내지 않아요.
         ItgoProjectRef: $(SUPABASE_PROJECT_REF)
     settings:
       base:
