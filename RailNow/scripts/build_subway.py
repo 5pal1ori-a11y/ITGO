@@ -205,6 +205,8 @@ def cities(src, seoul_lines):
                 continue   # 목록에 없는 노선(공사 중 등)은 넣지 않는다
             picked.append((city, spec, l))
             names_by_city[city].update(s["name"] for s in l["stops"])
+    order = list(CITY_LINES.values())
+    picked.sort(key=lambda x: order.index(x[1]))   # 도시 안에서 1호선부터 차례로
     out = []
     for city, (lid, name, short, colour), l in picked:
         def fix(n):
