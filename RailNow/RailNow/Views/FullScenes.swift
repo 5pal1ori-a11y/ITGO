@@ -1187,8 +1187,8 @@ private enum TrainArt {
     /// 천장 가운데 안내 표시기 자리
     static func monitorRect(_ size: CGSize) -> CGRect {
         let u = Double(size.width) / 390
-        let y = (Double(size.height) * 0.305).rounded() + 9 * u
-        return CGRect(x: 100 * u, y: y, width: 190 * u, height: 20 * u)
+        let y = (Double(size.height) * 0.305).rounded() + 7 * u
+        return CGRect(x: 80 * u, y: y, width: 230 * u, height: 31 * u)
     }
 
     private struct Glass {
@@ -1225,7 +1225,7 @@ private enum TrainArt {
     // MARK: 창밖
 
     static func outside(_ ctx: GraphicsContext, size: CGSize, tint: RGB, pos: Double, speed: Double,
-                        platform: Double, above: Bool, hour: Int) {
+                        platform: Double, above: Bool, hour: Int, time: Double) {
         let base = Brush(ctx, size)
         var clipped = ctx
         clipped.clip(to: glassPath(base))
@@ -1235,7 +1235,7 @@ private enum TrainArt {
         let scroll = pos * 520 * u
         let all = b.box(0, b.y(top), w, b.y(end) - b.y(top))
         if above {
-            sky(b, scroll: scroll, hour: hour, area: all)
+            sky(b, scroll: scroll, hour: hour, time: time, area: all)
         } else {
             tunnel(b, scroll: scroll, speed: speed, area: all)
         }
@@ -1260,36 +1260,72 @@ private enum TrainArt {
         b.vgrad(0, y0, w, 16 * u, [st(0, .white.opacity(0.16)), st(1, .white.opacity(0))])
     }
 
-    /// 터널: 어두운 벽의 이음매와 전선이 지나가고, 등불이 빠를수록 길게 늘어진다
+    /// 선로를 따라 되풀이되는 것들: 화면에 걸친 것마다 draw(x, 순번)를 부른다. factor가 작을수록 멀리 있어 천천히 지나간다.
+    private static func each(_ b: Brush, gap: Double, factor: Double, offset: Double, scroll: Double, _ draw: (Double, Int) -> Void) {
+        let sc = scroll * factor
+        let k0 = Int((sc / gap).rounded(.down))
+        let count = Int((b.w / gap).rounded(.up)) + 3
+        for k in (k0 - 2)..<(k0 + count) {
+            draw(Double(k) * gap - sc + offset, k)
+        }
+    }
+
+    /// 순번마다 늘 같은 0~1 값
+    private static func hash(_ k: Int, _ m: Int) -> Double {
+        Double((((k * 37 + m * 101) % 97) + 97) % 97) / 97
+    }
+
+    /// 터널: 판을 댄 벽과 전선, 불 켜진 광고판, 초록 비상구 표지, 작은 파란 표시등, 빠를수록 길게 늘어지는 등불
     private static func tunnel(_ b: Brush, scroll: Double, speed: Double, area: CGRect) {
         let u = b.u, w = b.w
         let y0 = b.y(winTop), y1 = b.y(winBottom)
         let h = y1 - y0
-        b.grad(Path(area), 0, y0, 0, y1, [st(0, hx("#0D0F12")), st(0.5, hx("#1C2024")), st(1, hx("#0A0C0E"))])
-        let joint = 86 * u
-        let j0 = Int((scroll / joint).rounded(.down))
-        for k in (j0 - 1)...(j0 + 7) {
-            let x = Double(k) * joint - scroll
+        b.grad(Path(area), 0, y0, 0, y1, [st(0, hx("#0E1014")), st(0.45, hx("#20252B")), st(1, hx("#0B0D10"))])
+        each(b, gap: 86 * u, factor: 1, offset: 0, scroll: scroll) { x, _ in
             b.rect(x, y0, 2, h, .white.opacity(0.05))
             b.rect(x + 2, y0, 1, h, .black.opacity(0.3))
         }
-        let cables: [(Double, String, Double)] = [(0.30, "#3D4248", 2), (0.36, "#2D3237", 1.5), (0.44, "#474C52", 2.5), (0.80, "#30353A", 2)]
+        b.rect(0, y0 + h * 0.62, w, h * 0.38, .black.opacity(0.25))
+        b.rect(0, y0 + h * 0.62, w, 1.5 * u, rgb(190, 200, 210, 0.28))
+        let cables: [(Double, String, Double)] = [(0.30, "#3D4248", 2), (0.36, "#2D3237", 1.5), (0.44, "#474C52", 2.5)]
         for cable in cables {
             b.rect(0, y0 + h * cable.0, w, cable.2 * u, hx(cable.1))
         }
-        let clampGap = 43 * u
-        let c0 = Int((scroll / clampGap).rounded(.down))
-        for k in (c0 - 1)...(c0 + 12) {
-            b.rect(Double(k) * clampGap - scroll, y0 + h * 0.29, 3 * u, h * 0.18, hx("#22262A"))
+        each(b, gap: 43 * u, factor: 1, offset: 0, scroll: scroll) { x, _ in
+            b.rect(x, y0 + h * 0.29, 3 * u, h * 0.18, hx("#22262A"))
         }
-        let gap = 300 * u
-        let g0 = Int((scroll / gap).rounded(.down))
+        // 안에서 불이 켜진 광고판(가끔)
+        let adColors: [(String, String)] = [("#FFB65C", "#FFE7B8"), ("#6FC7E8", "#D5F1FB"), ("#F58FB4", "#FCD9E6")]
+        each(b, gap: 640 * u, factor: 1, offset: 260 * u, scroll: scroll) { x, k in
+            let pick = adColors[((k % 3) + 3) % 3]
+            let y = y0 + h * 0.5, ah = h * 0.36, aw = 110 * u
+            b.glow(x + aw / 2, y + ah / 2, from: 4, to: aw * 0.9, [st(0, rgb(255, 236, 200, 0.30)), st(1, rgb(255, 236, 200, 0))],
+                   in: b.box(x - aw * 0.4, y - ah, aw * 1.8, ah * 3))
+            b.rrect(x - 2 * u, y - 2 * u, aw + 4 * u, ah + 4 * u, 2 * u, hx("#5B6067"))
+            b.grad(Path(b.box(x, y, aw, ah)), x, y, x + aw, y + ah, [st(0, hx(pick.0)), st(1, hx(pick.1))])
+            b.dot(x + 18 * u, y + ah / 2, ah * 0.3, .white.opacity(0.85))
+            b.rect(x + 36 * u, y + ah * 0.28, 56 * u, ah * 0.16, .white.opacity(0.9))
+            b.rect(x + 36 * u, y + ah * 0.58, 38 * u, ah * 0.12, .white.opacity(0.7))
+        }
+        // 초록 비상구 표지와 작은 파란 표시등
+        each(b, gap: 410 * u, factor: 1, offset: 90 * u, scroll: scroll) { x, _ in
+            let sy = y0 + h * 0.12
+            b.glow(x + 8 * u, sy + 4.5 * u, from: 0, to: 24 * u, [st(0, rgb(60, 220, 130, 0.35)), st(1, rgb(60, 220, 130, 0))],
+                   in: b.box(x - 20 * u, y0, 56 * u, h * 0.5))
+            b.rrect(x, sy, 16 * u, 9 * u, 1.5 * u, hx("#19A15B"))
+            b.rect(x + 3 * u, sy + 3 * u, 6 * u, 3 * u, .white.opacity(0.9))
+        }
+        each(b, gap: 128 * u, factor: 1, offset: 30 * u, scroll: scroll) { x, _ in
+            let y = y0 + h * 0.7
+            b.glow(x, y, from: 0, to: 10 * u, [st(0, rgb(110, 180, 255, 0.7)), st(1, rgb(110, 180, 255, 0))], in: b.box(x - 10 * u, y - 10 * u, 20 * u, 20 * u))
+            b.dot(x, y, 1.4 * u, hx("#CFE6FF"))
+        }
+        // 따뜻한 등불
         let lamp = rgb(255, 226, 160)
-        for k in (g0 - 1)...(g0 + 3) {
-            let x = Double(k) * gap - scroll + 120 * u
+        each(b, gap: 300 * u, factor: 1, offset: 120 * u, scroll: scroll) { x, _ in
             let y = y0 + h * 0.2
             let len = (6 + 60 * speed) * u
-            b.glow(x + 4 * u, y + 1.7 * u, from: 0, to: 34 * u, [st(0, rgb(255, 214, 140, 0.45)), st(1, rgb(255, 214, 140, 0))],
+            b.glow(x + 4 * u, y + 1.7 * u, from: 0, to: 34 * u, [st(0, rgb(255, 214, 140, 0.5)), st(1, rgb(255, 214, 140, 0))],
                    in: b.box(x - 36 * u, y - 36 * u, 72 * u + len, 72 * u))
             b.grad(b.round(x, y, len, 3.4 * u, 1.7 * u), x, 0, x + len, 0, [st(0, lamp), st(1, lamp.opacity(0))])
         }
@@ -1337,66 +1373,142 @@ private enum TrainArt {
         b.vgrad(0, y0, w, h, [st(0, rgb(255, 236, 200, 0.22)), st(1, rgb(70, 45, 20, 0.20))])
     }
 
-    /// 지상 구간: 시간대에 맞는 하늘, 천천히 가는 먼 건물과 빠르게 지나가는 전주
-    private static func sky(_ b: Brush, scroll: Double, hour: Int, area: CGRect) {
+    /// 지상 구간: 시간대에 맞는 하늘(해·달·별·구름), 먼 산, 탑이 있는 먼 도시, 강과 다리, 아파트, 나무, 전주.
+    /// 멀리 있는 것일수록 천천히 지나간다.
+    private static func sky(_ b: Brush, scroll: Double, hour: Int, time t: Double, area: CGRect) {
         let u = b.u, w = b.w
         let y0 = b.y(winTop), y1 = b.y(winBottom)
-        let day = hour >= 7 && hour < 19
+        let h = y1 - y0
+        let day = hour >= 7 && hour < 17
+        let dusk = hour >= 17 && hour < 19
+        let night = !day && !dusk
         let colors: [Color]
-        if hour >= 7 && hour < 17 {
-            colors = [hx("#69B4EE"), hx("#BFE2F8")]
-        } else if hour >= 17 && hour < 19 {
-            colors = [hx("#4B3F7A"), hx("#F0895C"), hx("#FFC870")]
+        if day {
+            colors = [hx("#5FAEEC"), hx("#A9D6F5"), hx("#E4F3FB")]
+        } else if dusk {
+            colors = [hx("#3F3A7A"), hx("#C96A7A"), hx("#FFB36B"), hx("#FFE0A0")]
         } else {
-            colors = [hx("#080C22"), hx("#1B2552")]
+            colors = [hx("#060A1E"), hx("#121C46"), hx("#263566")]
         }
         b.ctx.fill(Path(area), with: .linearGradient(Gradient(colors: colors), startPoint: CGPoint(x: 0, y: y0), endPoint: CGPoint(x: 0, y: y1)))
-        if day {
-            // 구름
-            let loop = w + 120 * u
-            for k in 0..<3 {
-                var x = (Double(k) * 170 * u - scroll * 0.03).truncatingRemainder(dividingBy: loop)
-                if x < 0 { x += loop }
-                x -= 60 * u
-                let y = y0 + (14 + Double(k) * 13) * u
-                let puffs: [(Double, Double, Double)] = [(0, 0, 9), (12, 0, 12), (26, 0, 9), (13, 4, 7)]
-                for puff in puffs {
-                    b.dot(x + puff.0 * u, y + puff.1 * u, puff.2 * u, .white.opacity(0.85))
-                }
-            }
-        } else {
-            for k in 0..<30 {
-                b.rect(Double((k * 53) % 390) * u, y0 + Double((k * 29) % 60) * u, 1.2, 1.2, .white.opacity(0.8))
+        // 해 또는 달
+        let win = window(b)
+        let sx = win.x + win.w * 0.78
+        let sy = y0 + h * (dusk ? 0.62 : 0.22)
+        let halo = night ? rgb(220, 230, 255, 0.45) : (dusk ? rgb(255, 220, 150, 0.9) : rgb(255, 250, 220, 0.85))
+        b.glow(sx, sy, from: 0, to: 46 * u, [st(0, halo), st(1, rgb(255, 240, 200, 0))], in: b.box(sx - 50 * u, sy - 50 * u, 100 * u, 100 * u))
+        b.dot(sx, sy, (night ? 7 : 9) * u, hx(night ? "#F4F1DC" : (dusk ? "#FFD98A" : "#FFFBE6")))
+        if night {
+            b.dot(sx + 3.4 * u, sy - 2 * u, 6 * u, hx("#121C46"))
+            for k in 0..<40 {
+                let twinkle = 0.5 + 0.5 * sin(t * 2 + Double(k) * 1.9)
+                b.rect(Double((k * 53) % 390) * u, y0 + Double((k * 29) % 70) * u, 1.3, 1.3, .white.opacity(0.35 + 0.5 * twinkle))
             }
         }
-        let layers: [(Double, Int, String, String, Int)] = [(0.12, 34, "#9DB0C4", "#131A36", 3), (0.3, 54, "#7F93A8", "#0D1228", 7)]
-        let lit = day ? Color.white.opacity(0.35) : rgb(255, 214, 140, 0.9)
-        for layer in layers {
-            let span = 40 * u
-            let k0 = Int((scroll * layer.0 / span).rounded(.down))
-            for k in (k0 - 1)...(k0 + 11) {
-                let seed = (((k * 37 + layer.4 * 11) % 97) + 97) % 97
-                let bh = (Double(layer.1) * 0.5 + Double(seed % layer.1)) * u
-                let bw = span - 3 * u
-                let x = Double(k) * span - scroll * layer.0
-                b.rect(x, y1 - bh, bw, bh, hx(day ? layer.2 : layer.3))
+        // 구름
+        let cloud = night ? rgb(120, 135, 180, 0.35) : (dusk ? rgb(255, 225, 205, 0.8) : Color.white.opacity(0.9))
+        let puffs: [(Double, Double, Double)] = [(0, 2, 8), (11, 0, 11), (24, 2, 8), (12, 5, 8), (36, 4, 6)]
+        each(b, gap: 150 * u, factor: 0.02, offset: 0, scroll: scroll) { x, k in
+            let y = y0 + (10 + hash(k, 1) * 26) * u
+            let s = 0.8 + hash(k, 2) * 0.6
+            for puff in puffs {
+                b.dot(x + puff.0 * u * s, y + puff.1 * u * s, puff.2 * u * s, cloud)
+            }
+        }
+        // 먼 산
+        var hills = Path()
+        hills.move(to: CGPoint(x: 0, y: y1))
+        for x in stride(from: -20 * u, through: w + 20 * u, by: 10 * u) {
+            let xs = x + scroll * 0.015
+            let rise = 0.30 + 0.10 * sin(xs / (46 * u)) + 0.05 * sin(xs / (19 * u) + 1.3)
+            hills.addLine(to: CGPoint(x: x, y: y1 - h * rise))
+        }
+        hills.addLine(to: CGPoint(x: w, y: y1))
+        hills.closeSubpath()
+        b.fill(hills, hx(day ? "#8FB3CF" : (dusk ? "#7A5F8C" : "#111938")))
+        // 탑이 있는 먼 도시
+        let far = hx(day ? "#9CB2C8" : (dusk ? "#6C5A86" : "#182247"))
+        let lit = rgb(255, 214, 140, 0.85)
+        each(b, gap: 30 * u, factor: 0.06, offset: 0, scroll: scroll) { x, k in
+            let bh = (18 + hash(k, 3) * 30) * u
+            let top = y1 - h * 0.16 - bh
+            b.rect(x, top, 26 * u, bh + h * 0.16, far)
+            if !day {
                 var row = 0
-                for yy in stride(from: y1 - bh + 4 * u, to: y1 - 3 * u, by: 7 * u) {
+                for yy in stride(from: top + 3 * u, to: y1 - 6 * u, by: 5 * u) {
                     var col = 0
-                    for xx in stride(from: x + 4 * u, to: x + bw - 4 * u, by: 7 * u) {
-                        if (((k * 7 + row * 3 + col * 5) % 3) + 3) % 3 == 0 { b.rect(xx, yy, 3 * u, 3.5 * u, lit) }
+                    for xx in stride(from: x + 3 * u, to: x + 23 * u, by: 5 * u) {
+                        if (((k * 7 + row * 3 + col) % 4) + 4) % 4 == 0 { b.rect(xx, yy, 2 * u, 2.4 * u, lit) }
                         col += 1
                     }
                     row += 1
                 }
             }
+            if ((k % 11) + 11) % 11 == 4 {
+                b.rect(x + 11 * u, top - 22 * u, 3 * u, 22 * u, far)
+                b.oval(x + 12.5 * u, top - 16 * u, 6 * u, 3 * u, far)
+                if night { b.dot(x + 12.5 * u, top - 23 * u, 1.2 * u, hx("#FF6B5E")) }
+            }
         }
-        let pole = hx(day ? "#4A4F57" : "#05070F")
-        let poleGap = 190 * u
-        let p0 = Int((scroll / poleGap).rounded(.down))
-        for k in (p0 - 1)...(p0 + 3) {
-            let x = Double(k) * poleGap - scroll
-            b.rect(x, y0 - 10 * u, 4 * u, y1 - y0 + 20 * u, pole)
+        // 강과 물비늘, 이따금 지나가는 다리
+        let ry = y1 - h * 0.2
+        b.vgrad(0, ry, w, y1 - ry, [st(0, hx(day ? "#7FB8DE" : (dusk ? "#C98A86" : "#16214A"))), st(1, hx(day ? "#4F8FC0" : (dusk ? "#7B5C8C" : "#0C1330")))])
+        let shimmer = night ? rgb(255, 214, 140, 0.35) : Color.white.opacity(0.55)
+        each(b, gap: 22 * u, factor: 0.12, offset: 0, scroll: scroll) { x, k in
+            b.rect(x + hash(k, 5) * 12 * u, ry + 3 + hash(k, 6) * h * 0.14, (6 + hash(k, 7) * 10) * u, 1, shimmer)
+        }
+        let bridge = hx(day ? "#E9EDF1" : (dusk ? "#F3D9C8" : "#3A4670"))
+        each(b, gap: 520 * u, factor: 0.14, offset: 120 * u, scroll: scroll) { x, _ in
+            b.rect(x, ry - 5 * u, 240 * u, 3 * u, bridge)
+            for i in 0...6 {
+                let px = x + Double(i) * 40 * u
+                b.rect(px - 1.5 * u, ry - 5 * u, 3 * u, h * 0.2, bridge)
+                if i < 6 {
+                    var arch = Path()
+                    arch.move(to: CGPoint(x: px, y: ry - 5 * u))
+                    arch.addQuadCurve(to: CGPoint(x: px + 40 * u, y: ry - 5 * u), control: CGPoint(x: px + 20 * u, y: ry - 22 * u))
+                    b.ctx.stroke(arch, with: .color(bridge), lineWidth: CGFloat(1.6 * u))
+                }
+            }
+        }
+        // 가까운 아파트
+        let near = hx(day ? "#C9D3DC" : (dusk ? "#8A6F8E" : "#0E1533"))
+        let roof = hx(day ? "#AEB9C4" : (dusk ? "#705A78" : "#0A1028"))
+        let paneLit = day ? Color.white.opacity(0.75) : rgb(255, 214, 140, 0.95)
+        let paneDark = day ? rgb(120, 150, 180, 0.55) : rgb(20, 28, 60, 0.8)
+        each(b, gap: 64 * u, factor: 0.3, offset: 0, scroll: scroll) { x, k in
+            if hash(k, 8) < 0.35 { return }
+            let bh = (38 + hash(k, 9) * 36) * u
+            let bw = 48 * u
+            let top = y1 - bh
+            b.rect(x, top, bw, bh, near)
+            b.rect(x, top, bw, 2 * u, roof)
+            b.rect(x + bw - 5 * u, top, 5 * u, bh, .black.opacity(0.10))
+            var row = 0
+            for yy in stride(from: top + 6 * u, to: y1 - 4 * u, by: 6.5 * u) {
+                var col = 0
+                for xx in stride(from: x + 4 * u, to: x + bw - 8 * u, by: 6.5 * u) {
+                    let on = (((k * 5 + row * 2 + col) % 3) + 3) % 3 == 0
+                    b.rect(xx, yy, 4 * u, 3.4 * u, on ? paneLit : paneDark)
+                    col += 1
+                }
+                row += 1
+            }
+        }
+        // 선로 옆 나무
+        let leaf = hx(day ? "#4E9A5B" : (dusk ? "#5B5A6A" : "#0B1A22"))
+        let leafLight = hx(day ? "#6DB56F" : (dusk ? "#7A6A72" : "#10242C"))
+        let trunk = hx(day ? "#6B4A2E" : "#141414")
+        each(b, gap: 26 * u, factor: 0.55, offset: 0, scroll: scroll) { x, k in
+            let r = (7 + hash(k, 10) * 5) * u
+            b.rect(x + r - 1 * u, y1 - r * 1.3, 2 * u, r * 1.3, trunk)
+            b.dot(x + r, y1 - r * 1.5, r, leaf)
+            b.dot(x + r - r * 0.3, y1 - r * 1.7, r * 0.6, leafLight)
+        }
+        // 선로 바로 옆 전주와 전차선
+        let pole = hx(day ? "#4A4F57" : (dusk ? "#3B2F45" : "#05070F"))
+        each(b, gap: 190 * u, factor: 1, offset: 0, scroll: scroll) { x, _ in
+            b.rect(x, y0 - 10 * u, 4 * u, h + 20 * u, pole)
             b.rect(x - 12 * u, y0 + 16 * u, 28 * u, 2 * u, pole)
         }
         b.rect(0, y0 + 12 * u, w, 1, .black.opacity(day ? 0.45 : 0.6))
@@ -1837,10 +1949,10 @@ struct TrainFullScene: View {
                     Group {
                         Canvas { ctx, size in
                             TrainArt.outside(ctx, size: size, tint: RGB(hex: line.color), pos: pos, speed: speed,
-                                             platform: platform, above: aboveGround, hour: hour)
+                                             platform: platform, above: aboveGround, hour: hour, time: rel)
                         }
                         TrainInteriorLayer(hex: line.color, korail: korail, size: size).equatable()
-                        StationTicker(current: current, next: next)
+                        StationTicker(line: line, current: current, next: next, phase: rel)
                             .frame(width: monitor.width, height: monitor.height)
                             .offset(x: monitor.minX, y: monitor.minY)
                     }
@@ -1859,39 +1971,69 @@ struct TrainFullScene: View {
     }
 }
 
-/// 천장 가운데 LED 안내 표시기: 이번 역(초록)과 다음 역(주황). 역이 바뀌면 새 이름이 아래에서 위로 밀려 올라온다.
+/// 천장 가운데 안내 화면: 노선 배지, 이번 역(밝게)과 다음 역, 그 사이로 흐르는 화살표, 아래 노선색 줄.
+/// 역이 바뀌면 새 이름이 아래에서 위로 밀려 올라온다.
 private struct StationTicker: View {
+    let line: SubwayLine
     let current: String
     let next: String?
+    /// 화살표가 흐르는 박자(초)
+    let phase: Double
 
     var body: some View {
-        HStack(spacing: 10) {
-            item(label: "이번 역", name: current, color: P.ledGreen)
+        let tint = Color.lineOnDark(line.color)
+        HStack(spacing: 8) {
+            LineBadge(line: line, size: 18)
+            station(label: "이번 역", name: current, tint: tint, strong: true)
             if let next {
-                item(label: "다음", name: next, color: P.amber)
+                arrows(tint)
+                station(label: "다음 역", name: next, tint: tint, strong: false)
             }
         }
-        .font(.system(size: 12, weight: .bold, design: .monospaced))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(hex: "#0B0C0E"))
-        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 3, style: .continuous).stroke(Color(hex: "#33373C"), lineWidth: 2))
-        .shadow(color: .black.opacity(0.3), radius: 3, y: 2)
+        .background(LinearGradient(colors: [Color(hex: "#1B2130"), Color(hex: "#0E1119")], startPoint: .top, endPoint: .bottom))
+        .overlay(alignment: .top) {
+            LinearGradient(colors: [.white.opacity(0.14), .white.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 9)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(tint).frame(height: 2.5) }
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(LinearGradient(colors: [Color(hex: "#E6E9EC"), Color(hex: "#8D939A")], startPoint: .top, endPoint: .bottom), lineWidth: 1.5)
+        )
+        .shadow(color: .black.opacity(0.35), radius: 4, y: 3)
         .animation(.easeInOut(duration: 0.35), value: current)
     }
 
-    private func item(label: String, name: String, color: Color) -> some View {
-        HStack(spacing: 4) {
+    private func station(label: String, name: String, tint: Color, strong: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             Text(label)
+                .font(.system(size: 7.5, weight: .bold))
+                .foregroundStyle(tint)
             Text(name)
+                .font(.system(size: 13, weight: strong ? .heavy : .bold))
+                .foregroundStyle(strong ? Color.white : Color.white.opacity(0.72))
+                .shadow(color: tint.opacity(strong ? 0.7 : 0), radius: 3)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .id(name)
                 .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity),
                                         removal: .move(edge: .top).combined(with: .opacity)))
         }
-        .foregroundStyle(color)
-        .shadow(color: color.opacity(0.6), radius: 2)
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+    }
+
+    /// 다음 역 쪽으로 차례로 밝아지는 화살표 셋
+    private func arrows(_ tint: Color) -> some View {
+        HStack(spacing: -2) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .heavy))
+                    .foregroundStyle(tint)
+                    .opacity(0.25 + 0.75 * max(0, sin(phase * 3.2 - Double(i) * 0.9)))
+            }
+        }
     }
 }
