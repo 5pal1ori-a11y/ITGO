@@ -165,8 +165,8 @@ struct HomeView: View {
         .frame(height: height, alignment: .top)
         .frame(maxWidth: .infinity)
         .background(Palette.surface)
-        .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.10), radius: 12, y: -1)
+        .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
+        .shadow(color: .black.opacity(0.06), radius: 6, y: -1)
         .animation(.spring(response: 0.35, dampingFraction: 0.86), value: stop)
     }
 

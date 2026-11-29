@@ -212,8 +212,8 @@ struct NetworkMapView: View {
                                     .font(.system(size: 9, weight: .semibold))
                                     .foregroundStyle(.white)
                                     .frame(width: 20, height: 20)
-                                    .background(dot.color, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                                    .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+                                    .background(dot.color, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
                             } else {
                                 Circle()
                                     .fill(dot.color)

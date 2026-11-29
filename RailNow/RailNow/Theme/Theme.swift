@@ -101,9 +101,10 @@ enum Palette {
     }
 }
 
-/// 모서리 규칙: 작은 배지·칩 10, 버튼·입력칸 14, 묶음(섹션)·시트 20
-/// 모서리 규칙: 배지·입력칸·아이콘 칸 small, 버튼·조작부 medium, 카드·목록 묶음 large
+/// 모서리 규칙(네 단계만 쓴다): 표식·작은 배지 tiny, 입력칸·작은 버튼·아이콘 칸 small,
+/// 큰 버튼·지도 위 조작부 medium, 묶음·아래에서 올라오는 판 large
 enum Radius {
+    static let tiny: CGFloat = 4
     static let small: CGFloat = 6
     static let medium: CGFloat = 10
     static let large: CGFloat = 12

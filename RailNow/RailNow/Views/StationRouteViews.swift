@@ -79,22 +79,25 @@ struct StationSheet: View {
                 StationSign(line: current, name: name, before: spot.upNext, after: spot.downNext,
                             onBefore: { if let n = spot.upNext { move(to: n) } },
                             onAfter: { if let n = spot.downNext { move(to: n) } })
-                    .padding(.top, 18)
-                    .padding(.bottom, 20)
+                    .padding(.top, 14)
+                    .padding(.bottom, 6)
 
-                Rectangle().fill(Palette.hairline).frame(height: 0.5)
-                // 승강장 전광판: 방면마다 이번 열차와 다음 열차
-                VStack(spacing: 8) {
+                // 방면마다 이번 열차와 다음 열차
+                VStack(spacing: 0) {
                     if let up = spot.upNext {
                         DepartureBoard(title: "\(up) 방면", leading: true,
                                        rows: boardRows(store.arrivals(at: spot, towardStart: true, limit: 2)))
+                            .padding(.vertical, 14)
+                    }
+                    if spot.upNext != nil, spot.downNext != nil {
+                        Rectangle().fill(Palette.hairline).frame(height: 0.5)
                     }
                     if let down = spot.downNext {
                         DepartureBoard(title: "\(down) 방면", leading: false,
                                        rows: boardRows(store.arrivals(at: spot, towardStart: false, limit: 2)))
+                            .padding(.vertical, 14)
                     }
                 }
-                .padding(.vertical, 12)
 
                 Rectangle().fill(Palette.hairline).frame(height: 0.5)
                 // 편의 정보: 이 역에서 내릴 때 빠른하차(방향별)
@@ -236,8 +239,8 @@ private struct ArrivalColumn: View {
     }
 }
 
-/// 지하철역 역명판: 노선색 띠 가운데 흰 알약에 지금 역, 양 끝에 ◀ 이전 역 · 다음 역 ▶.
-/// compact는 안내 화면 띠 안에 넣는 작은 크기.
+/// 지금 역과 앞뒤 역: ‹ 이전 역 · 이번 역 · 다음 역 › 을 글자로만 쓰고, 그 아래 가는 노선과 역 표식을 둔다.
+/// compact는 안내 화면의 짙은 머리 안에 넣는 작은 크기(노선은 생략. 바로 아래 진행 막대가 그 역할을 한다).
 struct StationSign: View {
     let line: SubwayLine
     let name: String
@@ -248,46 +251,47 @@ struct StationSign: View {
     var compact = false
 
     var body: some View {
-        let tint = Color.line(line.color)
-        let ink = Color.onColor(hex: line.color)
-        let barHeight: CGFloat = compact ? 26 : 36
-        // 가운데 흰 판과 양옆 역 이름이 겹치지 않게 한 줄로 놓고, 노선색 띠는 뒤에 깐다
-        HStack(spacing: 0) {
-            side(before, leading: true, ink: ink, action: onBefore)
-            Text(name)
-                .font(.pre(compact ? 16 : 24, .bold))
-                .foregroundStyle(Color(hex: "#14161A"))
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .padding(.horizontal, compact ? 14 : 20)
-                .frame(minWidth: compact ? 108 : 140, maxWidth: compact ? 150 : 190)
-                .frame(height: compact ? 34 : 54)
-                .background(Color.white, in: Capsule())
-                .overlay(Capsule().stroke(tint, lineWidth: compact ? 3 : 5))
-                .contentTransition(.opacity)
-                .layoutPriority(1)
-            side(after, leading: false, ink: ink, action: onAfter)
+        let tint = compact ? Color.lineOnDark(line.color) : Color.line(line.color)
+        VStack(spacing: compact ? 0 : 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                side(before, leading: true, action: onBefore)
+                Text(name)
+                    .font(.pre(compact ? 17 : 26, .bold))
+                    .foregroundStyle(compact ? Color.white : Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.opacity)
+                    .layoutPriority(1)
+                side(after, leading: false, action: onAfter)
+            }
+            if !compact {
+                ZStack {
+                    Capsule().fill(tint).frame(height: 3)
+                    Circle()
+                        .fill(Palette.surface)
+                        .frame(width: 11, height: 11)
+                        .overlay(Circle().stroke(tint, lineWidth: 3))
+                }
+            }
         }
-        .background(Capsule().fill(tint).frame(height: barHeight))
         .accessibilityElement(children: .contain)
     }
 
-    private func side(_ station: String?, leading: Bool, ink: Color, action: (() -> Void)?) -> some View {
+    private func side(_ station: String?, leading: Bool, action: (() -> Void)?) -> some View {
         Button {
             action?()
         } label: {
             HStack(spacing: 3) {
-                if leading, station != nil { Image(systemName: "arrowtriangle.left.fill").font(.system(size: compact ? 7 : 9)) }
+                if leading, station != nil { Image(systemName: "chevron.left").font(.system(size: compact ? 9 : 10, weight: .semibold)) }
                 Text(station ?? "")
-                    .font(.pre(compact ? 12 : 14, .semibold))
+                    .font(.pre(compact ? 13 : 14.5, .medium))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                if !leading, station != nil { Image(systemName: "arrowtriangle.right.fill").font(.system(size: compact ? 7 : 9)) }
+                if !leading, station != nil { Image(systemName: "chevron.right").font(.system(size: compact ? 9 : 10, weight: .semibold)) }
             }
-            .foregroundStyle(ink)
-            .padding(.horizontal, compact ? 10 : 14)
+            .foregroundStyle(compact ? Color.white.opacity(0.62) : Palette.sub)
             .frame(maxWidth: .infinity, alignment: leading ? .leading : .trailing)
-            .frame(minHeight: compact ? 26 : 40)
+            .frame(minHeight: compact ? 28 : 40)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -527,15 +531,15 @@ struct StationStrip: View {
                         if let first = ks.first, let last = ks.last {
                             Rectangle()
                                 .fill(tint)
-                                .frame(width: x(Double(last)) - x(Double(first)), height: 4)
+                                .frame(width: x(Double(last)) - x(Double(first)), height: 3)
                                 .position(x: (x(Double(first)) + x(Double(last))) / 2, y: 80)
                         }
                         ForEach(ks, id: \.self) { k in
                             let center = k == 0
                             Circle()
                                 .fill(center ? tint : Palette.surface)
-                                .frame(width: center ? 18 : 12, height: center ? 18 : 12)
-                                .overlay(Circle().stroke(center ? Palette.surface : tint, lineWidth: 3))
+                                .frame(width: center ? 13 : 9, height: center ? 13 : 9)
+                                .overlay(Circle().stroke(center ? Palette.surface : tint, lineWidth: 2.5))
                                 .position(x: x(Double(k)), y: 80)
                             Text(name(k) ?? "")
                                 .font(.pre(center ? 13.5 : 12.5, center ? .semibold : .regular))

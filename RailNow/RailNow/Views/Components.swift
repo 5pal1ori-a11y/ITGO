@@ -515,65 +515,55 @@ struct RowDivider: View {
 }
 
 
-/// 승강장 전광판: 까만 판에 노란 LED 글씨로 다음 열차를 보여 준다(지하철역 모티브).
+/// 한 방면의 다음 열차 목록. 상자 없이 글자 크기·굵기·색으로만 위계를 만든다.
+/// 첫 열차는 크게, 뒤 열차는 작게. 곧 도착하는 열차의 시간만 강조색.
 /// rows: (행선지, 위치 설명, 남은 시간 글자, 곧 도착인지)
 struct DepartureBoard: View {
     let title: String
     var leading = true
     let rows: [(destination: String, place: String, when: String, soon: Bool)]
-    var empty = "들어오는 열차가 없습니다"
-
-    private let amber = Color(hex: "#FFB400")
-    // 한글은 보통 글꼴(고정폭이면 글자 사이가 벌어져 보인다), 숫자만 자리 고정
-    private let led = Font.system(size: 15, weight: .semibold).monospacedDigit()
+    var empty = "들어오는 열차가 없어요"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 4) {
-                if leading { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 7)) }
+                if leading { Image(systemName: "chevron.left").font(.system(size: 10, weight: .semibold)) }
                 Text(title)
-                if !leading { Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7)) }
-                Spacer()
+                if !leading { Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)) }
+                Spacer(minLength: 0)
             }
-            .font(.pre(12.5, .medium))
-            .foregroundStyle(.white.opacity(0.65))
+            .font(.pre(13, .medium))
+            .foregroundStyle(Palette.sub)
+            .padding(.bottom, 4)
 
             if rows.isEmpty {
                 Text(empty)
-                    .font(led)
-                    .foregroundStyle(amber.opacity(0.5))
+                    .font(.body15)
+                    .foregroundStyle(Palette.faint)
+                    .frame(minHeight: 32)
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { k, row in
-                HStack(spacing: 8) {
-                    Text("\(k + 1)")
-                        .font(.system(size: 11, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.black)
-                        .frame(width: 16, height: 16)
-                        .background(amber.opacity(k == 0 ? 1 : 0.6), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(row.destination)
-                        .font(led)
-                        .foregroundStyle(amber)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    Text(row.place)
-                        .font(.system(size: 12, weight: .regular).monospacedDigit())
-                        .foregroundStyle(amber.opacity(0.65))
+                        .font(.pre(k == 0 ? 17 : 15, k == 0 ? .semibold : .regular))
+                        .foregroundStyle(k == 0 ? Palette.ink : Palette.sub)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
-                    Spacer(minLength: 4)
+                    Text(row.place)
+                        .font(.caption13)
+                        .foregroundStyle(k == 0 ? Palette.sub : Palette.faint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: 6)
                     Text(row.when)
-                        .font(led)
-                        .foregroundStyle(row.soon ? Color(hex: "#FF5A4E") : amber)
+                        .font(.num(k == 0 ? 19 : 15, k == 0 ? .semibold : .regular))
+                        .foregroundStyle(row.soon ? Palette.accent : (k == 0 ? Palette.ink : Palette.sub))
                         .lineLimit(1)
                         .contentTransition(.numericText())
                 }
-                .opacity(k == 0 ? 1 : 0.85)
+                .frame(minHeight: k == 0 ? 32 : 26)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(hex: "#111213"), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: "#2C2D30"), lineWidth: 2))
     }
 }

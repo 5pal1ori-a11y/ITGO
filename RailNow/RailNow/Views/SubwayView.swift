@@ -481,20 +481,6 @@ private struct TrainChip: View {
     let line: SubwayLine
     let placed: PlacedTrain
 
-    /// 노선색 열차 기호와 진행 방향 화살표
-    private func tramMark(tint: Color, up: Bool) -> some View {
-        VStack(spacing: 1) {
-            Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
-                .font(.system(size: 6))
-                .foregroundStyle(tint)
-            Image(systemName: "tram.fill")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(Color.onColor(hex: line.color))
-                .frame(width: 16, height: 16)
-                .background(tint, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-        }
-    }
-
     private var label: String {
         let d = SubwayLine.normalize(placed.train.destination)
         if d.isEmpty { return placed.train.number }
@@ -504,38 +490,31 @@ private struct TrainChip: View {
     var body: some View {
         let tint = Color.line(line.color)
         let up = placed.towardStart
-        // 이번정거장 모티브: 노선색 테두리의 작은 열차 카드(행선지 + 열차 번호), 옆에 열차 기호와 진행 방향
-        HStack(spacing: 4) {
+        // 열차 이름표: 진행 방향 세모(노선색) + 행선지. 얇은 테두리만 두르고 색 면은 쓰지 않는다.
+        HStack(spacing: 0) {
             if !up { Spacer(minLength: 0) }
-            if !up { tramMark(tint: tint, up: up) }
-            VStack(spacing: 0) {
-                HStack(spacing: 2) {
-                    Text(label)
-                        .font(.pre(11.5, .semibold))
-                        .foregroundStyle(Palette.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                    if placed.train.express {
-                        Text("급").font(.pre(9.5, .bold)).foregroundStyle(Palette.error)
-                    }
-                }
-                if !placed.train.number.isEmpty {
-                    Text(placed.train.number)
-                        .font(.num(9.5, .regular))
-                        .foregroundStyle(Palette.sub)
-                        .lineLimit(1)
+            HStack(spacing: 4) {
+                Image(systemName: up ? "arrowtriangle.up.fill" : "arrowtriangle.down.fill")
+                    .font(.system(size: 7))
+                    .foregroundStyle(tint)
+                Text(label)
+                    .font(.pre(12, .semibold))
+                    .foregroundStyle(Palette.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                if placed.train.express {
+                    Text("급").font(.pre(10, .bold)).foregroundStyle(Palette.error)
                 }
             }
-            .padding(.horizontal, 5)
-            .frame(minWidth: 40, minHeight: 30)
-            .background(Palette.surface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(tint, lineWidth: 1.5))
-            if up { tramMark(tint: tint, up: up) }
+            .padding(.horizontal, 7)
+            .frame(height: 26)
+            .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).stroke(Palette.hairline, lineWidth: 1))
             if up { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, 3)
+        .padding(.horizontal, 4)
         .frame(width: sideColumn - 2, height: 40)
-        .opacity(placed.train.estimated ? 0.6 : 1)
+        .opacity(placed.train.estimated ? 0.7 : 1)
         .contentShape(Rectangle())
         .accessibilityLabel("\(label)행 열차, \(placed.train.statusText)")
     }
@@ -759,9 +738,9 @@ private struct CarStrip: View {
                     let weak = weakCooling?.contains(k) == true
                     VStack(spacing: 2) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous)
                                 .fill(weak ? Color(hex: "#DCEBFA") : Palette.raised)
-                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous)
                                 .stroke(tint.opacity(0.6), lineWidth: 1)
                             if weak {
                                 Image(systemName: "snowflake").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color(hex: "#3B82C4"))

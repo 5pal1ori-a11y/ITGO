@@ -237,14 +237,14 @@ struct GuidanceView: View {
                                 .foregroundStyle(Palette.ink)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous))
                         }
                         Image(systemName: "tram.fill")
                             .font(.system(size: pin.mine ? 13 : 10, weight: .semibold))
                             .foregroundStyle(.white)
                             .frame(width: pin.mine ? 26 : 20, height: pin.mine ? 26 : 20)
-                            .background(pin.color, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+                            .background(pin.color, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
                     }
                     .allowsHitTesting(false)
                 }
@@ -524,8 +524,8 @@ struct GuidanceView: View {
         .padding(16)
         .background(
             Palette.surface
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.10), radius: 10, y: -1)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 6, y: -1)
                 .ignoresSafeArea(edges: .bottom)
         )
     }
@@ -617,8 +617,8 @@ struct GuidanceView: View {
         }
         .background(
             Palette.surface
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.10), radius: 10, y: -1)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 6, y: -1)
                 .ignoresSafeArea(edges: .bottom)
         )
     }
@@ -718,8 +718,8 @@ private struct StopDot: View {
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: 20, height: 20)
-                .background(Palette.night, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+                .background(Palette.night, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
         } else if stop.kind == .transfer {
             // 환승: 갈아탈 노선 색 테두리
             Circle()
@@ -782,7 +782,7 @@ private struct ExitBadge: View {
                         .foregroundStyle(Color(hex: "#FFD400"))
                         .padding(.horizontal, 6)
                         .frame(height: 20)
-                        .background(Color(hex: "#26272A"), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .background(Color(hex: "#26272A"), in: RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous))
                     if !first.label.isEmpty {
                         Text(first.label).font(.caption13).foregroundStyle(Palette.sub).lineLimit(1)
                     }

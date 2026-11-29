@@ -90,8 +90,8 @@ struct WalkGuidanceView: View {
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.white)
                     .frame(width: 24, height: 24)
-                    .background(Palette.night, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
+                    .background(Palette.night, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.small, style: .continuous).stroke(Palette.surface, lineWidth: 1.5))
             }
             UserAnnotation()
         }
@@ -245,8 +245,8 @@ struct WalkGuidanceView: View {
         }
         .background(
             Palette.surface
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.10), radius: 10, y: -1)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
+                .shadow(color: .black.opacity(0.06), radius: 6, y: -1)
                 .ignoresSafeArea(edges: .bottom)
         )
     }

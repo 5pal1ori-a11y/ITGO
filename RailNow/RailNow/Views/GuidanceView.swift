@@ -242,7 +242,7 @@ private struct StopLine: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 7)
                     .frame(height: 20)
-                    .background(Color.line(stop.line.color), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(Color.line(stop.line.color), in: RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous))
             }
         }
         .frame(height: 48)
@@ -355,7 +355,7 @@ struct GuideProgressBar: View {
                             .foregroundStyle(.white)
                             .frame(width: 30, height: 30)
                             .background(Color.line((guide.currentLeg?.line ?? guide.current!.line).color),
-                                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                        in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                         VStack(alignment: .leading, spacing: 2) {
                             Text(guide.headline)
                                 .font(.pre(15, .semibold))

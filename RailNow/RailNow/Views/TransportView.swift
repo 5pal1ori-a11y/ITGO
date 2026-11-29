@@ -7,18 +7,17 @@ struct TransportView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // 남색 머리: 길찾기 화면은 아래 입력칸까지 이어지고, 기차는 여기서 둥글게 끝난다.
+            // 화면 전환: 상자 없이 큰 글자만. 고른 것은 진하게, 나머지는 옅게.
             BrandHeader {
-                HStack(spacing: 4) {
-                    mode("길찾기", icon: "arrow.triangle.turn.up.right.diamond.fill", .routes)
-                    mode("지하철", icon: "tram.fill", .subway)
-                    mode("기차", icon: "train.side.front.car", .rail)
+                HStack(alignment: .firstTextBaseline, spacing: 20) {
+                    mode("길찾기", .routes)
+                    mode("지하철", .subway)
+                    mode("기차", .rail)
+                    Spacer(minLength: 0)
                 }
-                .padding(3)
-                .background(Palette.track, in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                 .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 10)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
             }
 
             switch store.transportMode {
@@ -31,24 +30,20 @@ struct TransportView: View {
         .ignoresSafeArea(.keyboard)
     }
 
-    private func mode(_ title: String, icon: String, _ value: TransportMode) -> some View {
+    private func mode(_ title: String, _ value: TransportMode) -> some View {
         let on = store.transportMode == value
         return Button {
             withAnimation(.easeInOut(duration: 0.2)) { store.transportMode = value }
         } label: {
-            HStack(spacing: 6) {
-                Text(title).font(.pre(14.5, on ? .semibold : .regular))
-            }
-            .foregroundStyle(on ? Palette.ink : Palette.sub)
-            .frame(maxWidth: .infinity)
-            .frame(height: 34)
-            .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(on ? Palette.surface : Color.clear)
-                    .shadow(color: .black.opacity(on ? 0.06 : 0), radius: 2, y: 1)
-            )
+            Text(title)
+                .font(.pre(23, .bold))
+                .foregroundStyle(on ? Palette.ink : Palette.faint)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.96))
+        .buttonStyle(PressStyle(scale: 0.97))
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -426,7 +421,7 @@ struct RoutesPane: View {
                         .foregroundStyle(faster ? .white : Palette.accent)
                         .frame(width: 58, height: 32)
                         .background(faster ? Palette.accent : Palette.accentSoft,
-                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                 }
                 .foregroundStyle(Palette.ink)
                 .padding(.horizontal, 16)
@@ -506,7 +501,7 @@ private struct RouteOptionCard: View {
                         .foregroundStyle(best ? .white : Palette.accent)
                         .frame(width: 58, height: 32)
                         .background(best ? Palette.accent : Palette.accentSoft,
-                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    in: RoundedRectangle(cornerRadius: Radius.small, style: .continuous))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.95))
@@ -643,7 +638,7 @@ struct RouteDetailSheet: View {
                 .padding(.bottom, 120)
             }
             .background(Palette.surface)
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: Radius.large, topTrailingRadius: Radius.large, style: .continuous))
             .offset(y: -14)
             .padding(.bottom, -14)
         }
@@ -882,7 +877,7 @@ private struct SegmentBar: View {
                     }
                     .foregroundStyle(part.line == nil ? Palette.sub : Color.onColor(hex: part.line?.color ?? "#000000"))
                     .frame(width: width, height: 22)
-                    .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .background(part.line.map { Color.line($0.color) } ?? Palette.raised, in: RoundedRectangle(cornerRadius: Radius.tiny, style: .continuous))
                 }
             }
         }
