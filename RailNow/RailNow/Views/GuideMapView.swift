@@ -39,6 +39,11 @@ struct GuidanceView: View {
             }
         }
         .onAppear {
+            #if DEBUG
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "guidelist" {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) { showList = true }
+            }
+            #endif
             location.start()
             // 역까지 걸어가는 중이면 내 위치를 따라가고, 아니면 다음에 내릴 역까지 보여 준다.
             if guide.walkMinutesLeft != nil && location.location != nil {

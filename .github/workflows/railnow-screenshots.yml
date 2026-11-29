@@ -90,6 +90,7 @@ jobs:
               shoot 14-walk -screenshotSheet guidewalk
               shoot 17-guidedone -screenshotSheet guidedone
               shoot 18-walkguide -screenshotTab routes -screenshotSheet walkguide
+              shoot 21-guidelist -screenshotSheet guidelist
             fi
           done
 
