@@ -76,7 +76,15 @@ struct RootView: View {
         .onAppear {
             // 시뮬레이터 스크린샷용: -screenshotSheet guide | guidewait | guidebar
             let mode = UserDefaults.standard.string(forKey: "screenshotSheet") ?? ""
-            if mode == "guidewalk" {
+            if mode == "guidesim" {
+                // GPS 이동 재생 시험: 성수 → 잠실(2호선 지상 구간). 위치는 시뮬레이터가 움직인다.
+                if let plan = RouteFinder.shared.plan(from: "성수", to: "잠실") {
+                    guide.start(plan)
+                    store.showGuide = true
+                }
+                return
+            }
+                        if mode == "guidewalk" {
                 // 위치가 잡힌 뒤 가장 가까운 역에서 판교까지 안내를 시작한다(걷는 길이 지도에 보이게).
                 location.start()
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) {

@@ -91,6 +91,21 @@ jobs:
             fi
           done
 
+          # GPS 이동 재생: 성수→잠실(2호선 지상 구간)을 초속 25m로 지나가며 안내가 역을 제대로 넘기는지 본다
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl location "$UDID" set 37.54457,127.05610 || true
+          xcrun simctl terminate "$UDID" "$BID" || true
+          xcrun simctl launch "$UDID" "$BID" -screenshotSheet guidesim
+          sleep 10
+          xcrun simctl io "$UDID" screenshot "shots/sim-0-start.png"
+          xcrun simctl location "$UDID" start --speed=25 37.54457,127.05610 37.54071,127.07017 37.53715,127.08618 37.53514,127.09472 37.52067,127.10384 37.51380,127.10191 || echo "location start 실패"
+          for i in 1 2 3 4 5; do
+            sleep 50
+            xcrun simctl io "$UDID" screenshot "shots/sim-$i.png"
+          done
+          xcrun simctl location "$UDID" clear || true
+          MODE=light
+
           # 작은 화면(iPhone SE 등)에서 잘림·겹침 확인
           SMALL=$(xcrun simctl list devices available -j | python3 -c "
           import json, sys

@@ -1,0 +1,41 @@
+name: ITGO 잇고 정차 감지 시뮬레이션
+
+# 정차 감지 로직(StopDetector)에 실제 열차·승객 움직임을 흉내 낸 센서 신호를 넣어 역을 정확히 세는지 검사한다.
+on:
+  workflow_dispatch: {}
+  push:
+    branches: ["railnow-shots-*"]
+    paths:
+      - "RailNow/RailNow/Services/StopDetector.swift"
+      - "RailNow/Tests/**"
+      - ".github/workflows/railnow-sim-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  simulate:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run simulation
+        run: |
+          set -o pipefail
+          swiftc -O RailNow/RailNow/Services/StopDetector.swift RailNow/Tests/StopDetectorSim/main.swift -o /tmp/sim
+          /tmp/sim | tee /tmp/sim.txt
+          {
+            echo "## 정차 감지 시뮬레이션"
+            echo '```'
+            cat /tmp/sim.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Report
+        if: always()
+        run: |
+          while IFS= read -r line; do
+            case "$line" in
+              PASS*) echo "::notice::$line" ;;
+              FAIL*) echo "::error::$line" ;;
+            esac
+          done < /tmp/sim.txt
