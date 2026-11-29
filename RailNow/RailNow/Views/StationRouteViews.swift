@@ -83,17 +83,18 @@ struct StationSheet: View {
                     .padding(.bottom, 20)
 
                 Rectangle().fill(Palette.hairline).frame(height: 0.5)
-                HStack(alignment: .top, spacing: 0) {
+                // 승강장 전광판: 방면마다 이번 열차와 다음 열차
+                VStack(spacing: 8) {
                     if let up = spot.upNext {
-                        ArrivalColumn(title: up, leading: true, arrivals: store.arrivals(at: spot, towardStart: true, limit: 2))
-                    }
-                    if spot.upNext != nil && spot.downNext != nil {
-                        Rectangle().fill(Palette.hairline).frame(width: 0.5)
+                        DepartureBoard(title: "\(up) 방면", leading: true,
+                                       rows: boardRows(store.arrivals(at: spot, towardStart: true, limit: 2)))
                     }
                     if let down = spot.downNext {
-                        ArrivalColumn(title: down, leading: false, arrivals: store.arrivals(at: spot, towardStart: false, limit: 2))
+                        DepartureBoard(title: "\(down) 방면", leading: false,
+                                       rows: boardRows(store.arrivals(at: spot, towardStart: false, limit: 2)))
                     }
                 }
+                .padding(.vertical, 12)
 
                 Rectangle().fill(Palette.hairline).frame(height: 0.5)
                 // 편의 정보: 이 역에서 내릴 때 빠른하차(방향별)
@@ -132,6 +133,13 @@ struct StationSheet: View {
                 await store.refreshSubway(current, minInterval: 15)
                 try? await Task.sleep(nanoseconds: 20_000_000_000)
             }
+        }
+    }
+
+    private func boardRows(_ arrivals: [Arrival]) -> [(destination: String, place: String, when: String, soon: Bool)] {
+        arrivals.map { a in
+            (a.destinationText + (a.train.express ? " 급행" : "") + (a.train.lastCar ? " 막차" : ""),
+             a.whereText, a.whenText, a.minutes <= 1)
         }
     }
 

@@ -460,6 +460,18 @@ struct GuidanceView: View {
 
             if !overview {
             VStack(alignment: .leading, spacing: 8) {
+                // 열차를 기다릴 때: 승강장 전광판처럼 다음 열차
+                if (guide.step == .waiting || guide.step == .transfer), let incoming = guide.incoming,
+                   let line = guide.currentLeg?.line {
+                    DepartureBoard(
+                        title: "\(line.name) · \(guide.next?.name ?? "") 방면",
+                        leading: false,
+                        rows: [(incoming.destination.isEmpty ? "다음 열차" : incoming.destination,
+                                incoming.stops < 0.15 ? "승강장" : "\(Int(incoming.stops.rounded(.up)))정거장 전",
+                                incoming.stops < 0.15 ? "도착" : (incoming.minutes <= 1 ? "곧 도착" : "\(incoming.minutes)분"),
+                                incoming.minutes <= 1)]
+                    )
+                }
                 if let target, guide.stops.indices.contains(target.id - 1), guide.phase != .finished {
                     FastExitLine(station: target.name, line: target.line,
                                  previous: guide.stops[target.id - 1].name, nextLine: target.nextLine)

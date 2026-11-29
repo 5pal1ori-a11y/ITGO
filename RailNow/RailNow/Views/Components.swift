@@ -513,3 +513,66 @@ struct RowDivider: View {
         Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.leading, inset)
     }
 }
+
+
+/// 승강장 전광판: 까만 판에 노란 LED 글씨로 다음 열차를 보여 준다(지하철역 모티브).
+/// rows: (행선지, 위치 설명, 남은 시간 글자, 곧 도착인지)
+struct DepartureBoard: View {
+    let title: String
+    var leading = true
+    let rows: [(destination: String, place: String, when: String, soon: Bool)]
+    var empty = "들어오는 열차가 없습니다"
+
+    private let amber = Color(hex: "#FFB400")
+    private let led = Font.system(size: 15, weight: .semibold, design: .monospaced)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 4) {
+                if leading { Image(systemName: "arrowtriangle.left.fill").font(.system(size: 7)) }
+                Text(title)
+                if !leading { Image(systemName: "arrowtriangle.right.fill").font(.system(size: 7)) }
+                Spacer()
+            }
+            .font(.pre(12.5, .medium))
+            .foregroundStyle(.white.opacity(0.65))
+
+            if rows.isEmpty {
+                Text(empty)
+                    .font(led)
+                    .foregroundStyle(amber.opacity(0.5))
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { k, row in
+                HStack(spacing: 8) {
+                    Text("\(k + 1)")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.black)
+                        .frame(width: 16, height: 16)
+                        .background(amber.opacity(k == 0 ? 1 : 0.6), in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+                    Text(row.destination)
+                        .font(led)
+                        .foregroundStyle(amber)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    Text(row.place)
+                        .font(.system(size: 12, weight: .regular, design: .monospaced))
+                        .foregroundStyle(amber.opacity(0.65))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    Spacer(minLength: 4)
+                    Text(row.when)
+                        .font(led)
+                        .foregroundStyle(row.soon ? Color(hex: "#FF5A4E") : amber)
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
+                }
+                .opacity(k == 0 ? 1 : 0.85)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(hex: "#111213"), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(Color(hex: "#2C2D30"), lineWidth: 2))
+    }
+}
