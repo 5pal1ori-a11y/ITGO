@@ -167,6 +167,9 @@ struct SubwayView: View {
                         case .preview:
                             Circle().fill(Palette.faint).frame(width: 6, height: 6)
                             Text("미리보기").foregroundStyle(Palette.sub)
+                        case .timetable:
+                            Image(systemName: "clock").font(.system(size: 10, weight: .medium)).foregroundStyle(Palette.sub)
+                            Text("시간표").foregroundStyle(Palette.sub)
                         case .failed:
                             Circle().fill(Palette.error).frame(width: 6, height: 6)
                             Text("연결이 끊겼어요").foregroundStyle(Palette.error)
@@ -275,6 +278,8 @@ struct SubwayView: View {
             text = "역을 누르면 도착 정보가 나와요"
         case .preview:
             text = "미리보기 · 실제 위치와 달라요"
+        case .timetable:
+            text = "운영기관 시간표로 계산한 위치예요 · 지연은 반영되지 않아요"
         case .failed(let message):
             text = "연결 실패 · 미리보기 (\(message))"
         }

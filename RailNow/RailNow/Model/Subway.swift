@@ -12,6 +12,8 @@ struct SubwayLine: Identifiable, Decodable, Hashable {
     let segments: [[String]]
     /// 역 이름 → [위도, 경도]. 노선도 지도에 쓴다.
     let coords: [String: [Double]]
+    /// 운영기관 역 번호(부산 1~4호선 시각표 조회에 쓴다). 없으면 nil
+    let codes: [String: Int]?
     /// 도시(서울·부산·대구·대전·광주). 예전 자료에는 없어서 비면 서울로 본다.
     let city: String?
 
@@ -131,14 +133,18 @@ extension SubwayLine {
         let name = SubwayLine.normalize(train.station)
         let dest = SubwayLine.normalize(train.destination)
 
+        // "시청(부산)"처럼 도시 이름을 붙인 역은 괄호를 지우면 못 찾으므로, 원래 이름을 먼저 찾는다.
+        func index(in stations: [String]) -> Int? {
+            stations.firstIndex(of: train.station) ?? stations.firstIndex(of: name)
+        }
         var found: (segment: Int, index: Int)?
         if let hint = train.segment, hint < segments.count,
-           let i = segments[hint].firstIndex(of: name) {
+           let i = index(in: segments[hint]) {
             found = (hint, i)
         } else {
             // 본선과 지선이 만나는 역은 행선지가 있는 쪽 구간에 놓는다.
             for (si, stations) in segments.enumerated() {
-                guard let i = stations.firstIndex(of: name) else { continue }
+                guard let i = index(in: stations) else { continue }
                 if found == nil { found = (si, i) }
                 if stations.contains(dest) {
                     found = (si, i)

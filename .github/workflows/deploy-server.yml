@@ -107,7 +107,7 @@ jobs:
             code=$(curl -sS -o /tmp/body -w "%{http_code}" "$base/busantime?$q")
             echo "$code busantime $q $(wc -c < /tmp/body) bytes"; head -c 600 /tmp/body; echo
             if [ "$code" = "200" ]; then
-              echo "::notice::200 busantime $q: $(head -c 700 /tmp/body | tr '\n' ' ')"
+              echo "::notice::200 busantime $q: $(python3 -c "import json;d=json.load(open('/tmp/body'));b=d['body'];it=b['items']['item'] if isinstance(b.get('items'),dict) else b.get('items',[]);it=it if isinstance(it,list) else [it];print('total',b.get('totalCount'),'rows',len(it),'dayTypes',sorted({i.get('dayType') for i in it}),'updown',sorted({i.get('updown') for i in it}),'first',it[0] if it else None)" 2>&1 | head -c 600)"
             else
               echo "::warning::$code busantime $q: $(head -c 300 /tmp/body)"
             fi

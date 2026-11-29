@@ -173,7 +173,7 @@ async function loadBusanTime(scode: string, day: string, updown: string): Promis
   let key = Deno.env.get("DATA_GO_KR_KEY") ?? "";
   if (!key) return { at: Date.now(), status: 503, ttl: 0, body: JSON.stringify({ code: "NO_KEY", message: "서버에 공공데이터포털 인증키가 없어요" }) };
   if (!key.includes("%")) key = encodeURIComponent(key);
-  const url = `https://apis.data.go.kr/B551542/trainTime/getTrainTime?serviceKey=${key}&pageNo=1&numOfRows=500` +
+  const url = `https://apis.data.go.kr/B551542/trainTime/getTrainTime?serviceKey=${key}&pageNo=1&numOfRows=3000` +
     `&day=${day}&updown=${updown}&stime=0000&etime=2400&act=json&scode=${scode}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
   const text = await res.text();

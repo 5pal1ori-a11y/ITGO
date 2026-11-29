@@ -220,8 +220,14 @@ def cities(src, seoul_lines):
                 continue
             seg.append(n)
             coords[n] = [st["lat"], st["lon"]]
-        out.append({"id": lid, "name": name, "short": short, "color": colour, "live": None, "loop": False,
-                    "segments": [seg], "coords": coords, "city": city})
+        item = {"id": lid, "name": name, "short": short, "color": colour, "live": None, "loop": False,
+                "segments": [seg], "coords": coords, "city": city}
+        # 부산교통공사 역 번호: 1호선 노포 134 → 다대포해수욕장 95, 2호선 장산 201 →, 3호선 수영 301 →, 4호선 미남 401 →
+        first = {"busan1": (134, -1), "busan2": (201, 1), "busan3": (301, 1), "busan4": (401, 1)}.get(lid)
+        if first:
+            start, step = first
+            item["codes"] = {n: start + step * i for i, n in enumerate(seg)}
+        out.append(item)
     return out
 
 

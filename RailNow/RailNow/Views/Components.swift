@@ -97,6 +97,9 @@ struct SourcePill: View {
             case .preview:
                 Circle().fill(Palette.faint).frame(width: 6, height: 6)
                 Text("미리보기")
+            case .timetable:
+                Image(systemName: "clock").font(.system(size: 10, weight: .medium))
+                Text("시간표")
             case .failed:
                 Circle().fill(Palette.error).frame(width: 6, height: 6)
                 Text("연결 실패")

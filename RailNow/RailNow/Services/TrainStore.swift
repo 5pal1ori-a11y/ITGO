@@ -20,6 +20,7 @@ struct RouteRequest: Equatable {
 enum DataSource: Equatable {
     case live              // 실제 수신 데이터 (지하철 위치 / 열차 시간표)
     case preview           // 인증키 없음: 운행 간격으로 만든 미리보기
+    case timetable         // 운영기관 시간표로 계산한 위치(부산). 지연은 반영되지 않는다
     case failed(String)    // 요청 실패: 미리보기로 대신 표시
 
     var isLive: Bool { self == .live }
@@ -279,6 +280,10 @@ final class TrainStore: ObservableObject {
                 subway[line.id] = SubwayEstimator.trains(line: line, at: now)
                 subwaySource[line.id] = .failed(error.localizedDescription)
             }
+        } else if TimetableStore.supports(line), let runs = try? await TimetableStore.shared.runs(line, at: now) {
+            // 실시간이 없는 도시(부산): 시간표로 지금 위치를 계산한다
+            subway[line.id] = TimetableStore.trains(line: line, runs: runs, at: now)
+            subwaySource[line.id] = .timetable
         } else {
             subway[line.id] = SubwayEstimator.trains(line: line, at: now)
             subwaySource[line.id] = .preview
