@@ -188,68 +188,141 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// 같은 움직임 상태가 몇 초째인지
     private var motionSeconds: TimeInterval { Date().timeIntervalSince(motionSince) }
 
-    // MARK: 정차 감지(가속도로 역 세기)
-    // 지하에서 GPS도 실시간 열차도 없을 때, 큰 지도 앱들처럼 휴대폰 가속도로 "달리는 열차의 흔들림"과
-    // "정차 중의 고요함"을 구분해 정차할 때마다 한 역씩 넘긴다. 시간표의 도착 예정 시각으로 걸러
-    // 역이 아닌 곳에서 잠깐 서는 경우(신호 대기)를 막는다. 걷거나 휴대폰을 만지는 큰 흔들림은 무시한다.
+    // MARK: 정차 감지(가속도·자기장·기압을 합쳐 역 세기)
+    // 지하에서 GPS도 실시간 열차도 없을 때 쓰는 방법. 연구·상용 앱들이 쓰는 세 신호를 합친다.
+    //  · 가속도: 달리는 열차의 잔잔한 흔들림(Transit 앱 방식)
+    //  · 자기장: 열차 모터가 가속·제동할 때 생기는 자기장 변화(서울 지하철 연구, M-Loc)
+    //  · 기압: 터널을 달릴 때 생기는 압력 변화, 역에 서 있으면 안정
+    // 하나라도 "움직임"이면 주행, 셋 다 조용하면 정차로 본다. 걷거나 휴대폰을 만지는 큰 흔들림은 무시한다.
+    // 시간표의 도착 예정 시각으로 걸러 신호 대기로 잠깐 서는 것을 막는다.
 
     private enum Shake { case quiet, ride, busy }
 
     private let accel = CMMotionManager()
+    private let altimeter = CMAltimeter()
     private var accelRunning = false
     private var accelWindow: [Double] = []
-    /// 열차가 달리는 흔들림이 이어진 시간(초)
+    private var magWindow: [Double] = []
+    private var pressures: [(Date, Double)] = []
+    private var pressureActiveUntil = Date.distantPast
+    /// 열차가 달리는 신호가 이어진 시간(초)
     private(set) var rideSeconds: Double = 0
-    /// 고요함이 이어진 시간(초)
+    /// 조용함이 이어진 시간(초)
     private var quietSeconds: Double = 0
     private var dwellCounted = false
     private var lastStopEvent = Date.distantPast
+    /// 기다리는 중 승강장에서 조용히 있다가 출발을 느꼈는지
+    private var platformQuiet: Double = 0
+    private var departureSeen = false
+    /// 가속도만으로 본 주행 시간(초). 승강장에서 옆 선로 열차의 자기장·기압 변화로 탑승을 오판하지 않게, 탑승 판단은 이것만 쓴다.
+    private var accelRideSeconds: Double = 0
 
     private func startStopDetector() {
         guard accel.isDeviceMotionAvailable, !accelRunning else { return }
         accelRunning = true
         accel.deviceMotionUpdateInterval = 0.1
-        accel.startDeviceMotionUpdates(to: .main) { [weak self] data, _ in
-            guard let self, let a = data?.userAcceleration else { return }
-            let magnitude = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
-            Task { @MainActor in self.sample(magnitude) }
+        let frames = CMMotionManager.availableAttitudeReferenceFrames()
+        let handler: CMDeviceMotionHandler = { [weak self] data, _ in
+            guard let self, let data else { return }
+            let a = data.userAcceleration
+            let g = (a.x * a.x + a.y * a.y + a.z * a.z).squareRoot()
+            // 보정된 자기장만 쓴다(보정 전이면 nil)
+            var mag: Double?
+            if data.magneticField.accuracy != .uncalibrated {
+                let m = data.magneticField.field
+                mag = (m.x * m.x + m.y * m.y + m.z * m.z).squareRoot()
+            }
+            Task { @MainActor in self.sample(g, mag: mag) }
+        }
+        if frames.contains(.xArbitraryCorrectedZVertical) {
+            accel.startDeviceMotionUpdates(using: .xArbitraryCorrectedZVertical, to: .main, withHandler: handler)
+        } else {
+            accel.startDeviceMotionUpdates(to: .main, withHandler: handler)
+        }
+        if CMAltimeter.isRelativeAltitudeAvailable() {
+            altimeter.startRelativeAltitudeUpdates(to: .main) { [weak self] data, _ in
+                guard let self, let kPa = data?.pressure.doubleValue else { return }
+                Task { @MainActor in self.pressureSample(kPa) }
+            }
         }
     }
 
     private func stopStopDetector() {
         guard accelRunning else { return }
         accel.stopDeviceMotionUpdates()
+        altimeter.stopRelativeAltitudeUpdates()
         accelRunning = false
         accelWindow = []
+        accelRideSeconds = 0
+        magWindow = []
+        pressures = []
         rideSeconds = 0
         quietSeconds = 0
+        platformQuiet = 0
+        departureSeen = false
     }
 
-    /// 0.1초마다: 최근 3초 흔들림(제곱평균)으로 고요/주행/큰 움직임을 나눈다.
-    private func sample(_ g: Double) {
+    /// 기압: 3초 사이 0.004kPa(약 0.3m 높이) 넘게 바뀌면 달리는 중으로 본다.
+    private func pressureSample(_ kPa: Double) {
+        let now = Date()
+        pressures.append((now, kPa))
+        pressures.removeAll { now.timeIntervalSince($0.0) > 4 }
+        if let first = pressures.first, now.timeIntervalSince(first.0) >= 2.5, abs(kPa - first.1) > 0.004 {
+            pressureActiveUntil = now.addingTimeInterval(3)
+        }
+    }
+
+    /// 0.1초마다: 최근 3초 흔들림, 최근 2초 자기장 변화, 기압 변화를 합쳐 조용/주행/큰 움직임을 나눈다.
+    private func sample(_ g: Double, mag: Double?) {
         accelWindow.append(g)
         if accelWindow.count > 30 { accelWindow.removeFirst(accelWindow.count - 30) }
+        if let mag {
+            magWindow.append(mag)
+            if magWindow.count > 20 { magWindow.removeFirst(magWindow.count - 20) }
+        }
         guard accelWindow.count >= 20 else { return }
         let rms = (accelWindow.reduce(0) { $0 + $1 * $1 } / Double(accelWindow.count)).squareRoot()
-        let shake: Shake = rms < 0.011 ? .quiet : (rms < 0.09 ? .ride : .busy)
+        var magActive = false
+        if magWindow.count >= 15 {
+            let mean = magWindow.reduce(0, +) / Double(magWindow.count)
+            let sd = (magWindow.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(magWindow.count)).squareRoot()
+            magActive = sd > 2.0   // µT: 모터 가속·제동 때 크게 흔들린다
+        }
+        let pressureActive = Date() < pressureActiveUntil
+
+        let shake: Shake
+        if rms >= 0.09 {
+            shake = .busy
+        } else if rms >= 0.011 || magActive || pressureActive {
+            shake = .ride
+        } else {
+            shake = .quiet
+        }
+
+        if rms >= 0.011 && rms < 0.09 { accelRideSeconds += 0.1 } else { accelRideSeconds = max(0, accelRideSeconds - 0.2) }
+
         switch shake {
         case .ride:
             rideSeconds += 0.1
+            if quietSeconds >= 8, phase == .waiting { platformQuiet = quietSeconds }
             quietSeconds = 0
             if rideSeconds > 8 { dwellCounted = false }
+            // 승강장에서 8초 넘게 조용하다가 12초 넘게 달리기 시작: 열차가 떠났다(탔다)
+            if phase == .waiting, platformQuiet >= 8, accelRideSeconds >= 12 { departureSeen = true }
         case .quiet:
             quietSeconds += 0.1
-            // 15초 넘게 달린 뒤 6초 넘게 고요하면 정차 한 번
-            if quietSeconds >= 6, rideSeconds >= 15, !dwellCounted {
+            // 15초 넘게 달린 뒤 5초 넘게 조용하면 정차 한 번
+            if quietSeconds >= 5, rideSeconds >= 15, !dwellCounted {
                 dwellCounted = true
                 stationStopDetected()
                 rideSeconds = 0
             }
             if quietSeconds > 120 { rideSeconds = 0 }
         case .busy:
-            // 걷거나 휴대폰을 만지는 중: 주행 누적을 천천히 깎는다
+            // 걷거나 휴대폰을 만지는 중: 주행 누적을 천천히 깎고, 승강장 대기 기록도 지운다
             rideSeconds = max(0, rideSeconds - 0.3)
             quietSeconds = 0
+            platformQuiet = 0
         }
     }
 
@@ -581,7 +654,7 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
             let station = CLLocation(latitude: c.latitude, longitude: c.longitude)
             let near = lastFix.map { $0.distance(from: station) < 300 } ?? true
             let underground = !fixFresh
-            let riding = (motion == .vehicle && motionSeconds >= 20) || rideSeconds >= 25
+            let riding = (motion == .vehicle && motionSeconds >= 20) || accelRideSeconds >= 25 || departureSeen
             let fast = fixFresh && (lastFix?.speed ?? 0) > 8 && (lastFix.map { $0.distance(from: station) < 1500 } ?? false)
             if (riding && (near || underground)) || fast {
                 boardBySensor()
@@ -607,6 +680,8 @@ final class RideGuide: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     /// 센서로 탑승을 확인했을 때: 열차 번호 없이 시간표로 따라가다가, 실시간 열차가 잡히면 그쪽으로 넘어간다.
     private func boardBySensor() {
+        departureSeen = false
+        platformQuiet = 0
         boardedAt = Date()
         trainNumber = nil
         phase = .riding
