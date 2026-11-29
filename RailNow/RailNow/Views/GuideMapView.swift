@@ -455,14 +455,15 @@ struct GuidanceView: View {
                     switch guide.step {
                     case .waiting, .transfer:
                         PlatformScene(line: line, station: current.name, next: guide.next?.name,
-                                      arriving: guide.incoming.map { $0.stops < 1 ? 1 - $0.stops : 0 } ?? 0)
+                                      arriving: guide.incoming.map { $0.stops < 1 ? 1 - $0.stops : 0 } ?? 0,
+                                      destination: guide.incoming?.destination ?? "")
                     case .riding, .alightSoon:
                         TrainInteriorScene(line: line, current: current.name, next: guide.next?.name)
                     default:
                         EmptyView()
                     }
                 }
-                .frame(height: guide.step == .walking || guide.step == .finished ? 0 : 112)
+                .frame(height: guide.step == .walking || guide.step == .finished ? 0 : 130)
                 .padding(.horizontal, 16)
                 .padding(.top, guide.step == .walking || guide.step == .finished ? 0 : 12)
                 .transition(.opacity)
