@@ -14,18 +14,40 @@ struct GuidanceView: View {
     /// 전체 경로 보기: 위·아래 띠를 줄여 지도를 넓게 쓴다
     @State private var overview = false
     @State private var confirmStop = false
+    /// 승강장·열차 안 그림 대신 지도를 볼지(오른쪽 버튼)
+    @State private var showMap = false
 
     private let geometry = NetworkGeometry.shared
+
+    /// 그림을 보여 줄 단계: 승강장에서 기다릴 때와 타고 가는 중. 걷는 중·도착·전체 경로는 지도.
+    private var useScene: Bool {
+        guard !showMap, !overview else { return false }
+        switch guide.step {
+        case .waiting, .transfer, .riding, .alightSoon: return true
+        default: return false
+        }
+    }
 
     var body: some View {
         Group {
             if guide.current != nil {
-                TimelineView(.periodic(from: .now, by: 5)) { _ in
-                    map
+                ZStack {
+                    if useScene {
+                        scene
+                            .ignoresSafeArea()
+                            .transition(.opacity)
+                    } else {
+                        TimelineView(.periodic(from: .now, by: 5)) { _ in
+                            map
+                        }
+                        .ignoresSafeArea()
+                        .transition(.opacity)
+                    }
                 }
-                .ignoresSafeArea()
+                .animation(.easeInOut(duration: 0.35), value: useScene)
                 .overlay(alignment: .top) { topCard }
                 .overlay(alignment: .bottom) { bottomPanel }
+                .overlay(alignment: .trailing) { viewToggle }
             } else {
                 VStack(spacing: 16) {
                     Text("진행 중인 안내가 없어요")
@@ -62,6 +84,50 @@ struct GuidanceView: View {
             GuidanceListView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
+        }
+    }
+
+    // MARK: 승강장·열차 안 그림
+
+    @ViewBuilder
+    private var scene: some View {
+        if let current = guide.current {
+            let line = (guide.phase == .waiting ? guide.currentLeg?.line : nil) ?? current.line
+            switch guide.step {
+            case .riding, .alightSoon:
+                TrainFullScene(line: line, current: current.name, next: guide.next?.name)
+            default:
+                PlatformFullScene(
+                    line: line, station: current.name, next: guide.next?.name,
+                    arriving: guide.incoming.map { $0.stops < 1 ? 1 - $0.stops : 0 } ?? 0,
+                    destination: guide.incoming?.destination ?? "",
+                    boardTime: guide.incoming.map { $0.stops < 0.15 ? "도착" : ($0.minutes <= 1 ? "곧 도착" : "\($0.minutes)분") } ?? ""
+                )
+            }
+        }
+    }
+
+    /// 오른쪽 가운데 버튼: 그림 ↔ 지도
+    @ViewBuilder
+    private var viewToggle: some View {
+        if guide.step != .walking && guide.step != .finished && !overview {
+            Button {
+                withAnimation(.easeInOut(duration: 0.3)) { showMap.toggle() }
+            } label: {
+                VStack(spacing: 3) {
+                    Image(systemName: showMap ? "tram" : "map")
+                        .font(.system(size: 17, weight: .medium))
+                    Text(showMap ? (guide.phase == .riding ? "열차" : "승강장") : "지도")
+                        .font(.pre(10.5, .semibold))
+                }
+                .foregroundStyle(Palette.ink)
+                .frame(width: 56, height: 56)
+                .background(Palette.surface, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+            }
+            .buttonStyle(PressStyle(scale: 0.94))
+            .padding(.trailing, 14)
+            .accessibilityLabel(showMap ? "그림으로 보기" : "지도로 보기")
         }
     }
 
@@ -448,27 +514,7 @@ struct GuidanceView: View {
     private var ridingPanel: some View {
         let target = guide.target
         return VStack(spacing: 0) {
-            // 지하철역 모티브: 기다릴 때는 승강장, 타고 가는 중에는 열차 안
-            if !overview, let current = guide.current {
-                let line = (guide.phase == .waiting ? guide.currentLeg?.line : nil) ?? current.line
-                Group {
-                    switch guide.step {
-                    case .waiting, .transfer:
-                        PlatformScene(line: line, station: current.name, next: guide.next?.name,
-                                      arriving: guide.incoming.map { $0.stops < 1 ? 1 - $0.stops : 0 } ?? 0,
-                                      destination: guide.incoming?.destination ?? "")
-                    case .riding, .alightSoon:
-                        TrainInteriorScene(line: line, current: current.name, next: guide.next?.name)
-                    default:
-                        EmptyView()
-                    }
-                }
-                .frame(height: guide.step == .walking || guide.step == .finished ? 0 : 130)
-                .padding(.horizontal, 16)
-                .padding(.top, guide.step == .walking || guide.step == .finished ? 0 : 12)
-                .transition(.opacity)
-                .animation(.easeInOut(duration: 0.3), value: guide.step)
-            }
+
             HStack(spacing: 0) {
                 stat(value: "\(guide.minutesLeft)", unit: "분", label: "남은 시간")
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 34)
