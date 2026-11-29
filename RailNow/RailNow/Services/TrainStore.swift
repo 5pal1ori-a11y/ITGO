@@ -240,7 +240,7 @@ final class TrainStore: ObservableObject {
         }
         if let c = args.string(forKey: "screenshotCity") { city = c }
         if let line = args.string(forKey: "screenshotLine") { selectedLineID = line }
-        if args.string(forKey: "screenshotSheet") == "rail" {
+        if ["rail", "railalarm"].contains(args.string(forKey: "screenshotSheet") ?? "") {
             let now = Date()
             focusedRailID = rail.first { $0.kind == .ktx && ($0.position(at: now)?.progress ?? 0) > 0.4 }?.id
         }
@@ -323,6 +323,14 @@ final class TrainStore: ObservableObject {
             railSource = .failed(error.localizedDescription)
             railLoadedFor = stamp
         }
+    }
+
+    /// 하차 알림용: 이 열차가 중간 역에 닿는 시각을 시간표에서 찾는다.
+    func railArrival(of train: RailTrain, at stop: String) async -> RailScheduleService.StopLookup {
+        guard settings.railLive else { return .unknown }
+        var key: String?
+        if case .key(let k) = settings.railRoute { key = k }
+        return await RailScheduleService.arrival(of: train, at: stop, key: key)
     }
 
     func placed(_ line: SubwayLine) -> [PlacedTrain] {

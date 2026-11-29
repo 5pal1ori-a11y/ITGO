@@ -7,6 +7,7 @@ struct RailNowApp: App {
     @StateObject private var guide: RideGuide
     @StateObject private var location = LocationService()
     @StateObject private var router = WalkRouter()
+    @StateObject private var railAlarm = RailAlarm()
 
     @MainActor
     init() {
@@ -27,6 +28,7 @@ struct RailNowApp: App {
                 .environmentObject(guide)
                 .environmentObject(location)
                 .environmentObject(router)
+                .environmentObject(railAlarm)
                 .tint(Palette.accent)
         }
     }

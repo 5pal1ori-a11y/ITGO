@@ -19,6 +19,8 @@ struct RideActivityAttributes: ActivityAttributes {
         var next: String? = nil
         /// 목적지 도착 예정 시각
         var arrival: Date? = nil
+        /// 기차 하차 알림처럼 정거장 수 대신 보여 줄 한 줄(없으면 남은 정거장 수를 쓴다)
+        var note: String? = nil
     }
 
     var destination: String

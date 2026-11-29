@@ -31,10 +31,17 @@ private struct CountRing: View {
     var body: some View {
         ZStack {
             Circle().stroke(hexColor(state.colorHex), lineWidth: size * 0.14)
-            Text("\(state.remaining)")
-                .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .minimumScaleFactor(0.6)
+            if state.remaining < 0 {
+                // 기차 하차 알림: 정거장 수 대신 종
+                Image(systemName: "bell.fill")
+                    .font(.system(size: size * 0.42, weight: .semibold))
+                    .foregroundStyle(.white)
+            } else {
+                Text("\(state.remaining)")
+                    .font(.system(size: size * 0.5, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .minimumScaleFactor(0.6)
+            }
         }
         .frame(width: size, height: size)
     }
@@ -75,6 +82,7 @@ private struct ExtraLine: View {
 }
 
 private func summary(_ state: RideActivityAttributes.ContentState) -> String {
+    if let note = state.note { return note }
     if state.remaining <= 0 { return "\(state.target) \(state.action)" }
     return "\(state.target) \(state.action)까지 \(state.remaining)정거장"
 }

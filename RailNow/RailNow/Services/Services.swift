@@ -217,4 +217,37 @@ enum RailScheduleService {
         guard !out.isEmpty else { throw ServiceError(message: "오늘 시간표를 받지 못했어요") }
         return out
     }
+
+    enum StopLookup {
+        /// 시간표에 있는 도착 시각
+        case time(Date)
+        /// 그 역까지 가는 열차 목록에 이 열차가 없다(서지 않는 것으로 보인다)
+        case notStopping
+        /// 확인하지 못했다
+        case unknown
+    }
+
+    /// 열차가 중간 역에 닿는 시각. 출발역→그 역 시간표에서 같은 열차번호를 찾는다.
+    static func arrival(of train: RailTrain, at stop: String, key: String?) async -> StopLookup {
+        guard train.scheduled, !train.number.isEmpty else { return .unknown }
+        do {
+            let ids = try await stationIDs(key: key)
+            let route = train.route
+            let originNames = train.reversed ? route.destinationNames : route.originNames
+            guard let from = lookup(originNames, in: ids), let to = ids[stop] else { return .unknown }
+            let rows = try await items(
+                "GetStrtpntAlocFndTrainInfo", key: key,
+                query: "&depPlaceId=\(from)&arrPlaceId=\(to)&depPlandTime=\(KST.ymd(train.depart))"
+            )
+            for row in rows where text(row["trainno"]) == train.number {
+                if let time = KST.parseStamp(text(row["arrplandtime"])),
+                   time > train.depart, time <= train.arrive.addingTimeInterval(600) {
+                    return .time(time)
+                }
+            }
+            return rows.isEmpty ? .unknown : .notStopping
+        } catch {
+            return .unknown
+        }
+    }
 }

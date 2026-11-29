@@ -24,10 +24,10 @@ targets:
         SeoulSubwayKey: $(SEOUL_SUBWAY_API_KEY)
         DataGoKrKey: $(DATA_GO_KR_KEY)
         NSSupportsLiveActivities: true   # 탑승 안내를 잠금화면·다이내믹 아일랜드에 표시
-        NSLocationWhenInUseUsageDescription: 가까운 역과 걸어서 걸리는 시간을 알려 드리고, 탑승 안내 중 지금 어느 역을 지나는지 알아내는 데 위치를 사용해요. 위치는 잇고 서버로 보내지 않고 저장하지도 않아요. 걷는 길은 Apple 지도에 물어봐요.
+        NSLocationWhenInUseUsageDescription: 가까운 역과 걸어서 걸리는 시간을 알려 드리고, 탑승 안내와 기차 하차 알림 중 지금 어디를 지나는지 알아내는 데 위치를 사용해요. 위치는 잇고 서버로 보내지 않고 저장하지도 않아요. 걷는 길은 Apple 지도에 물어봐요.
         NSMotionUsageDescription: 지하에서 GPS가 끊겨도 열차를 타고 있는지 알아내는 데 움직임 정보를 사용해요. 기기 밖으로 보내지 않아요.
         UIBackgroundModes:
-          - location   # 안내 중 화면을 꺼도 환승·도착 알림을 주기 위해
+          - location   # 안내·기차 하차 알림 중 화면을 꺼도 환승·도착 알림을 주기 위해
         NSAppTransportSecurity:
           NSExceptionDomains:
             swopenapi.seoul.go.kr:   # 서울시 실시간 지하철 API는 http만 제공

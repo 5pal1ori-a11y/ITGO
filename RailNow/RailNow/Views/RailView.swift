@@ -24,6 +24,7 @@ extension TrainStore {
 
 struct RailView: View {
     @EnvironmentObject private var store: TrainStore
+    @EnvironmentObject private var alarm: RailAlarm
     @State private var filter: RailKind?
     @State private var camera: MapCameraPosition = .region(RailCatalog.koreaRegion)
     @State private var selected: RailTrain?
@@ -38,9 +39,16 @@ struct RailView: View {
         .onChange(of: store.focusedRailID) { _, _ in openFocused() }
         .sheet(item: $selected) { train in
             RailTrainSheet(train: train, source: store.railSource)
-                .presentationDetents([.medium, .large])
+                .presentationDetents(sheetDetents)
                 .presentationDragIndicator(.visible)
         }
+    }
+
+    private var sheetDetents: Set<PresentationDetent> {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "screenshotSheet") == "railalarm" { return [.large] }
+        #endif
+        return [.medium, .large]
     }
 
     private func openFocused() {
@@ -59,6 +67,10 @@ struct RailView: View {
             VStack(alignment: .leading, spacing: 0) {
                 // 지도: 위치 표시만. 열차 정보는 아래 목록에서 비교한다.
                 map(active: active, routes: routes)
+
+                if let plan = alarm.plan {
+                    alarmBar(plan)
+                }
 
                 // 종류 거르기
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -126,6 +138,40 @@ struct RailView: View {
             }
             .padding(.bottom, 28)
         }
+    }
+
+    /// 켜 둔 하차 알림. 누르면 그 열차를 연다.
+    private func alarmBar(_ plan: RailAlarm.Plan) -> some View {
+        Button {
+            if let train = store.rail.first(where: { $0.id == plan.trainID }) { selected = train }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "bell.fill")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(plan.stop)역 하차 알림")
+                        .font(.pre(15, .semibold))
+                        .foregroundStyle(Palette.ink)
+                    Text("\(plan.title) · \(KST.hm(plan.eta)) 도착 예정")
+                        .font(.caption13)
+                        .foregroundStyle(Palette.sub)
+                        .monospacedDigit()
+                }
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(plan.stop)역 하차 알림 켜짐, \(plan.title)")
     }
 
     private func map(active: [ActiveRail], routes: [RailRoute]) -> some View {
@@ -225,11 +271,175 @@ struct RailTrainSheet: View {
     let train: RailTrain
     let source: DataSource
 
+    @EnvironmentObject private var store: TrainStore
+    @EnvironmentObject private var alarm: RailAlarm
+    @Environment(\.scenePhase) private var scenePhase
+    /// 시간표에서 도착 시각을 찾는 중인 역
+    @State private var busy: String?
+    /// 이 열차가 서지 않는 것으로 보이는 역(그래도 켤지 묻는다)
+    @State private var doubt: RailStopTime?
+
     var body: some View {
         TimelineView(.periodic(from: .now, by: 5)) { context in
             content(now: context.date)
         }
         .background(Palette.surface.ignoresSafeArea())
+        .onAppear {
+            alarm.refreshPermissions()
+            #if DEBUG
+            // 시뮬레이터 스크린샷용: -screenshotSheet railalarm
+            if UserDefaults.standard.string(forKey: "screenshotSheet") == "railalarm",
+               let stop = train.stopTimes.first(where: { $0.time > Date().addingTimeInterval(600) }) {
+                alarm.showPreview(train: train, stop: stop)
+            }
+            #endif
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { alarm.refreshPermissions() }
+        }
+        .alert(
+            "\(doubt?.name ?? "")역에 서지 않는 열차 같아요",
+            isPresented: Binding(get: { doubt != nil }, set: { if !$0 { doubt = nil } })
+        ) {
+            Button("그래도 켜기") {
+                if let stop = doubt { alarm.start(train: train, stop: stop, scheduled: stop.time, exact: false) }
+                doubt = nil
+            }
+            Button("취소", role: .cancel) { doubt = nil }
+        } message: {
+            Text("오늘 시간표에서 이 열차의 정차 기록을 찾지 못했어요. 승차권의 도착역을 확인해 주세요.")
+        }
+    }
+
+    /// 하차 알림을 걸 수 있는 열차인지. 미리보기 열차는 실제 시간표가 아니라서 걸지 않는다.
+    private var canAlarm: Bool {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "screenshotSheet") == "railalarm" { return true }
+        #endif
+        return train.scheduled
+    }
+
+    private func toggle(_ stop: RailStopTime, last: Bool) {
+        if alarm.isOn(train, stop: stop.name) {
+            alarm.stop()
+            return
+        }
+        guard busy == nil else { return }
+        if last {
+            alarm.start(train: train, stop: stop, scheduled: train.arrive, exact: true)
+            return
+        }
+        busy = stop.name
+        Task {
+            let found = await store.railArrival(of: train, at: stop.name)
+            busy = nil
+            switch found {
+            case .time(let time):
+                alarm.start(train: train, stop: stop, scheduled: time, exact: true)
+            case .notStopping:
+                doubt = stop
+            case .unknown:
+                alarm.start(train: train, stop: stop, scheduled: stop.time, exact: false)
+            }
+        }
+    }
+
+    private func bell(for stop: RailStopTime, index: Int, now: Date) -> StopRow.Bell? {
+        guard canAlarm, index > 0, stop.time > now else { return nil }
+        if busy == stop.name { return .busy }
+        return alarm.isOn(train, stop: stop.name) ? .on : .off
+    }
+
+    /// 하차 알림 안내·상태
+    @ViewBuilder
+    private var alarmSection: some View {
+        if let plan = alarm.plan, plan.trainID == train.id {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: "bell.fill")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Palette.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(plan.stop)역 하차 알림")
+                            .font(.pre(16, .semibold))
+                            .foregroundStyle(Palette.ink)
+                        Text("\(KST.hm(plan.eta)) 도착 예정 · \(basisText(plan))")
+                            .font(.caption13)
+                            .foregroundStyle(Palette.sub)
+                            .monospacedDigit()
+                    }
+                    Spacer(minLength: 8)
+                    Button("끄기") { alarm.stop() }
+                        .font(.pre(14, .semibold))
+                        .foregroundStyle(Palette.accent)
+                }
+
+                HStack(spacing: 6) {
+                    ForEach(RailAlarm.leads, id: \.self) { minutes in
+                        let on = alarm.lead == minutes
+                        Button {
+                            alarm.lead = minutes
+                        } label: {
+                            Text("\(minutes)분 전")
+                                .font(.pre(13.5, on ? .semibold : .regular))
+                                .foregroundStyle(on ? Palette.background : Palette.ink)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 32)
+                                .background(on ? Palette.ink : Palette.surface, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .sensoryFeedback(.selection, trigger: alarm.lead)
+
+                Text("도착 \(alarm.lead)분 전과 3분 전에 알려 드려요. 화면을 꺼도 울려요.")
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+
+                if alarm.notificationsOff {
+                    warning("알림이 꺼져 있어 울리지 않아요.", action: "설정 열기")
+                } else if alarm.locationOff {
+                    warning("위치를 쓸 수 없어 시간표 시각으로만 알려 드려요. 열차가 늦으면 일찍 울릴 수 있어요.", action: "설정 열기")
+                }
+            }
+            .padding(14)
+            .background(Palette.accentSoft, in: RoundedRectangle(cornerRadius: Radius.large, style: .continuous))
+        } else if canAlarm {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "bell")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Palette.sub)
+                Text(alarm.isActive
+                     ? "다른 열차에 하차 알림이 켜져 있어요. 여기서 내릴 역의 종을 누르면 이 열차로 바뀌어요."
+                     : "내릴 역의 종을 누르면 도착하기 전에 알려 드려요.")
+                    .font(.caption13)
+                    .foregroundStyle(Palette.sub)
+                    .lineSpacing(2)
+            }
+        }
+    }
+
+    private func basisText(_ plan: RailAlarm.Plan) -> String {
+        if alarm.basis == .gps { return "지금 위치로 고친 시각" }
+        return plan.exact ? "시간표 기준" : "어림한 시각"
+    }
+
+    private func warning(_ text: String, action: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.error)
+            Text(text)
+                .font(.caption13)
+                .foregroundStyle(Palette.ink)
+                .lineSpacing(2)
+            Spacer(minLength: 6)
+            Button(action) {
+                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            }
+            .font(.pre(13, .semibold))
+            .foregroundStyle(Palette.accent)
+        }
     }
 
     private func content(now: Date) -> some View {
@@ -285,16 +495,23 @@ struct RailTrainSheet: View {
                 .padding(.top, 28)
                 .padding(.bottom, 8)
 
+                alarmSection
+                    .padding(.top, 14)
+
                 Rectangle().fill(Palette.hairline).frame(height: 0.5).padding(.top, 16)
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
                         ForEach(Array(stops.enumerated()), id: \.offset) { index, stop in
+                            let isLast = index == stops.count - 1
                             StopRow(
                                 stop: stop,
                                 tint: train.kind.color,
                                 passed: stop.time <= now,
                                 first: index == 0,
-                                last: index == stops.count - 1
+                                last: isLast,
+                                bell: bell(for: stop, index: index, now: now),
+                                reserveBell: canAlarm,
+                                action: { toggle(stop, last: isLast) }
                             )
                         }
                     }
@@ -314,18 +531,27 @@ struct RailTrainSheet: View {
 
     private var note: String {
         if train.scheduled {
-            return "중간 역 시각과 위치는 예상값이에요. 지연은 반영되지 않아요."
+            return "중간 역 시각과 위치는 예상값이에요. 지연은 반영되지 않아요. 하차 알림은 참고용이니 안내 방송도 함께 확인해 주세요."
         }
-        return "미리보기 열차예요"
+        return "미리보기 열차예요. 실제 시간표가 아니라서 하차 알림은 쓸 수 없어요."
     }
 }
 
 private struct StopRow: View {
+    enum Bell {
+        case off, on, busy
+    }
+
     let stop: RailStopTime
     let tint: Color
     let passed: Bool
     let first: Bool
     let last: Bool
+    /// 하차 알림 종. nil이면 종을 보이지 않는다(출발역, 이미 지난 역).
+    var bell: Bell? = nil
+    /// 종이 없는 줄도 시각이 같은 자리에 오도록 칸을 비워 둔다.
+    var reserveBell = false
+    var action: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 14) {
@@ -349,6 +575,26 @@ private struct StopRow: View {
                 .font(.num(15, .regular))
                 .foregroundStyle(passed ? Palette.faint : Palette.ink)
                 .monospacedDigit()
+            if let bell {
+                Button(action: action) {
+                    Group {
+                        if bell == .busy {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: bell == .on ? "bell.fill" : "bell")
+                                .font(.system(size: 16, weight: .medium))
+                                .foregroundStyle(bell == .on ? Palette.accent : Palette.faint)
+                        }
+                    }
+                    .frame(width: 40, height: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.impact(weight: .light), trigger: bell == .on)
+                .accessibilityLabel(bell == .on ? "\(stop.name)역 하차 알림 끄기" : "\(stop.name)역 하차 알림 켜기")
+            } else if reserveBell {
+                Color.clear.frame(width: 40, height: 44)
+            }
         }
         .frame(height: 44)
     }
