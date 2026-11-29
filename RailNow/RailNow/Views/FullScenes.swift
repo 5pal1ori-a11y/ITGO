@@ -307,7 +307,7 @@ private struct LEDPanel<Content: View>: View {
 
 /// 승강장: 타일 벽은 우리를 정면으로 보고(깊이 1), 나머지는 저마다의 깊이(1보다 크면 우리 쪽)에 놓인 작은 무대.
 /// 물건은 "벽 좌표"(벽에 붙어 있고 발이 바닥선에 닿은 것처럼)로 그리고, 깊이만큼 소실점 기준으로 키워 앞으로 꺼낸다.
-/// 타일 벽과 노선색 띠 · 노선도 광고판 · 원목 의자 · 분리수거함 · 둥근 타일 기둥 · 소화전 ·
+/// 타일 벽(포인트 타일)과 노선색 띠 · 노선도 광고판 · 원목 의자 · 화분 · 둥근 타일 기둥 · 자판기 · 꼬마전구 ·
 /// 천장 보와 매달린 등·전광판 · 점자 블록 · 승강장 끝돌 · 위에서 내려다본 선로
 private enum PlatformArt {
     static let top = 0.24
@@ -351,11 +351,13 @@ private enum PlatformArt {
         var rng = LCG(seed: 4242)
         wall(b, tint: tint, rng: &rng)
         ceiling(b)
-        ground(b, rng: &rng)
+        fairyLights(b)
+        ground(b, tint: tint, rng: &rng)
         lightBox(b, tint: tint)
-        hydrant(b)
+        vending(b)
+        plant(b, x: 108 * b.u, depth: 1.12, scale: 0.6)
         bench(b)
-        bins(b)
+        plant(b, x: 250 * b.u, depth: 1.32, scale: 0.92)
         column(b, tint: tint, rng: &rng)
         lamps(b)
         boardBox(b)
@@ -384,6 +386,22 @@ private enum PlatformArt {
         b.fill(bevel, .white.opacity(0.35))
         b.fill(shadeLine, rgb(120, 100, 70, 0.10))
         b.fill(stains, rgb(170, 150, 110, 0.07))
+        // 드문드문 놓인 파스텔 포인트 타일
+        let accents = [hx("#F6C9C0"), hx("#CFE3F2"), hx("#F7E3A8"), tint.mix(RGB(hex: "#FFFFFF"), 0.55).color()]
+        var accentShine = Path()
+        var row = 0
+        for ty in stride(from: yCeil, to: yFloor, by: tile) {
+            var col = 0
+            for tx in stride(from: -tile * 0.5, to: w, by: tile) {
+                if (row * 3 + col) % 7 == 0 && row % 2 == 0 {
+                    b.rect(tx + 0.6, ty + 0.6, tile - 1.2, tile - 1.2, accents[(row + col) % accents.count])
+                    accentShine.addRect(b.box(tx + 0.6, ty + 0.6, tile - 1.2, 1))
+                }
+                col += 1
+            }
+            row += 1
+        }
+        b.fill(accentShine, .white.opacity(0.5))
         // 노선색 작은 타일 두 줄
         let bandY = b.y(band)
         let small = tile / 2
@@ -433,7 +451,7 @@ private enum PlatformArt {
     }
 
     /// 안쪽으로 물러나는 바닥 돌판 · 노란 점자 블록 · 승강장 끝돌 · 승강장 옆면 · 위에서 내려다본 선로
-    private static func ground(_ b: Brush, rng: inout LCG) {
+    private static func ground(_ b: Brush, tint: RGB, rng: inout LCG) {
         let u = b.u, w = b.w
         let yFloor = b.y(floor), yEnd = b.y(end)
         let yTact = b.py(yFloor, sTact), yEdge = b.py(yFloor, sEdge), yFace = b.py(yFloor, sFace)
@@ -456,6 +474,18 @@ private enum PlatformArt {
         }
         b.fill(light, .white.opacity(0.35))
         b.fill(dark, rgb(70, 64, 54, 0.25))
+        // 벽 아래를 따라 번갈아 놓인 테두리 타일
+        let b0 = 1.04, b1 = 1.1
+        let borderA = tint.mix(RGB(hex: "#FFFFFF"), 0.35).color()
+        let borderB = hx("#F6EEDC")
+        var k = 0
+        for x in stride(from: -200 * u, to: w + 200 * u, by: 13 * u) {
+            b.quad([(b.px(x, b0), b.py(yFloor, b0)), (b.px(x + 13 * u, b0), b.py(yFloor, b0)),
+                    (b.px(x + 13 * u, b1), b.py(yFloor, b1)), (b.px(x, b1), b.py(yFloor, b1))], k % 2 == 1 ? borderA : borderB)
+            k += 1
+        }
+        b.rect(0, b.py(yFloor, b0), w, 0.8, rgb(90, 84, 72, 0.45))
+        b.rect(0, b.py(yFloor, b1), w, 0.8, rgb(90, 84, 72, 0.45))
         b.vgrad(0, yFloor, w, 14 * u, [st(0, rgb(50, 40, 20, 0.42)), st(1, rgb(50, 40, 20, 0))])
         // 점자 블록
         b.rect(0, yTact, w, yEdge - yTact, hx("#EDBE2B"))
@@ -579,25 +609,109 @@ private enum PlatformArt {
                [st(0, .white.opacity(0.28)), st(0.3, .white.opacity(0)), st(1, .white.opacity(0.06))])
     }
 
-    /// 벽에서 튀어나온 빨간 소화전 함(왼쪽 옆면이 보인다)과 위쪽 표시등
-    private static func hydrant(_ b: Brush) {
+    /// 벽 오른쪽에 기대 선 불 켜진 자판기(깊이 1 → 1.12)
+    private static func vending(_ b: Brush) {
         let u = b.u
-        let x = b.w - 40 * u, y = b.y(0.468), w = 26 * u
-        let h = b.y(0.552) - y
-        let s1 = 1.06
-        b.soft(4) { s in
-            s.rect(x - 4 * u, y + 7 * u, w, h, rgb(50, 38, 18, 0.3))
+        let yFloor = b.y(floor)
+        let x = b.w - 62 * u, w = 34 * u
+        let y = yFloor - 62 * u, h = 62 * u
+        let s1 = 1.12
+        b.soft(5) { s in
+            s.rect(x - 7 * u, y + 8 * u, w, h, rgb(50, 38, 18, 0.36))
         }
-        b.sides(x, y, w, h, from: 1, to: s1, side: hx("#8E241C"), top: hx("#A52A21"), bottom: hx("#7A1F18"))
+        b.sides(x, y, w, h, from: 1, to: s1, side: hx("#2F6E8E"), top: hx("#3C87AC"), bottom: hx("#24566F"))
         let f = b.at(s1)
-        f.rect(x, y, w, h, hx("#C8372D"))
-        f.rect(x, y, w, 1.2, .white.opacity(0.35))
-        f.rect(x + 2 * u, y + 2 * u, w - 4 * u, h - 4 * u, hx("#D9483C"))
-        f.rect(x + 5 * u, y + 7 * u, w - 10 * u, 7 * u, hx("#F6EFE2"))
-        f.rect(x + w - 8 * u, y + h * 0.55, 3 * u, 8 * u, hx("#EDEDED"))
-        f.dot(x + w / 2, y - 8 * u, 4 * u, hx("#E53B2E"))
-        f.dot(x + w / 2 - 1.2 * u, y - 9.2 * u, 1.2 * u, .white.opacity(0.6))
-        f.rect(x + w / 2 - 5 * u, y - 4.5 * u, 10 * u, 2.5 * u, hx("#8C9096"))
+        f.grad(b.round(x, y, w, h, 2 * u), x, 0, x + w, 0, [st(0, hx("#3A8DB5")), st(0.5, hx("#4FA6CF")), st(1, hx("#3A8DB5"))])
+        f.rrect(x + 3 * u, y + 3 * u, w - 6 * u, 7 * u, 1.5 * u, hx("#F7FBFF"))
+        f.rect(x + 6 * u, y + 5.5 * u, 12 * u, 2 * u, hx("#3A8DB5"))
+        // 불 켜진 진열창과 음료 세 줄
+        f.rrect(x + 3 * u, y + 12 * u, w - 6 * u, 30 * u, 1.5 * u, hx("#FFF6DC"))
+        let cans = ["#E8554E", "#F2A93B", "#58B77A", "#5FB3D9", "#9B7CC4", "#F27BA8"]
+        for r in 0..<3 {
+            f.rect(x + 3 * u, y + 21 * u + Double(r) * 10 * u, w - 6 * u, 1, rgb(120, 90, 50, 0.35))
+            for i in 0..<5 {
+                let cx = x + 5 * u + Double(i) * 5.2 * u
+                let cy = y + 14 * u + Double(r) * 10 * u
+                f.rrect(cx, cy, 3.6 * u, 7 * u, 1 * u, hx(cans[(r * 2 + i) % 6]))
+                f.rect(cx + 0.5 * u, cy + 1 * u, 0.8 * u, 5 * u, .white.opacity(0.55))
+            }
+        }
+        f.grad(Path(b.box(x + 3 * u, y + 12 * u, w - 6 * u, 30 * u)), x, y + 12 * u, x + w, y + 42 * u,
+               [st(0, .white.opacity(0.35)), st(0.3, .white.opacity(0)), st(1, .white.opacity(0.08))])
+        // 단추, 동전 구멍, 꺼내는 곳
+        for i in 0..<5 {
+            f.dot(x + 6 * u + Double(i) * 5.4 * u, y + 46 * u, 1.3 * u, hx(i % 2 == 1 ? "#FFD98A" : "#BFE6FF"))
+        }
+        f.rrect(x + w - 9 * u, y + 49 * u, 5 * u, 6 * u, 1 * u, hx("#24566F"))
+        f.rect(x + w - 7.5 * u, y + 51 * u, 2 * u, 0.8 * u, hx("#DDEFF8"))
+        f.rrect(x + 4 * u, y + 52 * u, w - 16 * u, 7 * u, 1.5 * u, hx("#1E4860"))
+        f.rect(x + 5 * u, y + 53 * u, w - 18 * u, 1, .white.opacity(0.3))
+    }
+
+    /// 자판기 불빛이 번지는 자리
+    private static func vendingGlow(_ b: Brush) -> CGPoint {
+        let u = b.u
+        let x = b.w - 62 * u + 17 * u
+        let y = b.y(floor) - 62 * u + 27 * u
+        return CGPoint(x: b.px(x, 1.12), y: b.py(y, 1.12))
+    }
+
+    /// 화분: 흙빛 화분에서 잎이 부채처럼 퍼진다
+    private static func plant(_ b: Brush, x px: Double, depth: Double, scale: Double) {
+        let yFloor = b.y(floor)
+        let m = b.u * scale
+        b.soft(3) { s in
+            s.oval(b.px(px + 3 * m, depth), b.py(yFloor + 0.5 * m, depth), 11 * m * depth, 3 * m * depth, rgb(50, 38, 18, 0.36))
+        }
+        let f = b.at(depth)
+        let leaves: [(Double, Double, Double)] = [(-0.9, 30, 0.34), (-0.45, 38, 0.3), (0, 42, 0.28), (0.5, 36, 0.3), (0.95, 28, 0.34), (-0.2, 26, 0.4), (0.3, 24, 0.4)]
+        let baseY = yFloor - 15 * m
+        for (i, leaf) in leaves.enumerated() {
+            let angle = leaf.0, length = leaf.1 * m
+            let tx = px + sin(angle) * length
+            let ty = yFloor - 16 * m - cos(angle) * length
+            let nx = cos(angle) * length * leaf.2
+            let ny = sin(angle) * length * leaf.2
+            let midX = (px + tx) / 2, midY = (baseY + ty) / 2
+            var shape = Path()
+            shape.move(to: CGPoint(x: px, y: baseY))
+            shape.addQuadCurve(to: CGPoint(x: tx, y: ty), control: CGPoint(x: midX - nx, y: midY - ny))
+            shape.addQuadCurve(to: CGPoint(x: px, y: baseY), control: CGPoint(x: midX + nx, y: midY + ny))
+            shape.closeSubpath()
+            let dark = i % 2 == 1 ? "#3E8E55" : "#2F7A48"
+            let light = i % 2 == 1 ? "#7CC58A" : "#5FB172"
+            f.grad(shape, px, baseY, tx, ty, [st(0, hx(dark)), st(1, hx(light))])
+            f.line(px, baseY, tx, ty, .white.opacity(0.35), 0.7)
+        }
+        let pot = b.poly([(px - 8 * m, yFloor - 16 * m), (px + 8 * m, yFloor - 16 * m), (px + 6 * m, yFloor), (px - 6 * m, yFloor)])
+        f.grad(pot, px - 8 * m, 0, px + 8 * m, 0, [st(0, hx("#B5673F")), st(0.4, hx("#E0926A")), st(1, hx("#9E5632"))])
+        f.grad(b.round(px - 9 * m, yFloor - 18.5 * m, 18 * m, 4 * m, 1.2 * m), px - 9 * m, 0, px + 9 * m, 0,
+               [st(0, hx("#C4754B")), st(0.4, hx("#EDA47C")), st(1, hx("#AA5F38"))])
+    }
+
+    /// 천장 턱 아래 늘어뜨린 꼬마전구
+    private static func fairyLights(_ b: Brush) {
+        let u = b.u
+        let y0 = b.y(ceil) + 5 * u
+        let sag = 9 * u
+        let colors = ["#FFE9A8", "#FFD08A", "#FFF3D0", "#FFC7A0"]
+        var n = 0
+        for x0 in stride(from: -10 * u, to: b.w, by: 58 * u) {
+            let x1 = x0 + 58 * u
+            var wire = Path()
+            wire.move(to: CGPoint(x: x0, y: y0))
+            wire.addQuadCurve(to: CGPoint(x: x1, y: y0), control: CGPoint(x: (x0 + x1) / 2, y: y0 + sag * 2))
+            b.ctx.stroke(wire, with: .color(rgb(70, 60, 50, 0.7)), lineWidth: 0.9)
+            b.rect(x0 - 1 * u, y0 - 2 * u, 2 * u, 3 * u, hx("#6E665A"))
+            for i in 1..<6 {
+                let f = Double(i) / 6
+                let bx = x0 + (x1 - x0) * f
+                let by = y0 + sag * 4 * f * (1 - f) + 1.5 * u
+                b.glow(bx, by, from: 0, to: 5 * u, [st(0, rgb(255, 214, 130, 0.4)), st(1, rgb(255, 214, 130, 0))], in: b.box(bx - 5 * u, by - 5 * u, 10 * u, 10 * u))
+                b.oval(bx, by, 1.9 * u, 2.5 * u, hx(colors[n % 4]))
+                n += 1
+            }
+        }
     }
 
     /// 어두운 쇠 틀 위의 원목 살 의자: 등받이는 깊이 1.17, 앞 모서리는 깊이 1.42. 따뜻한 조명이 나뭇결에 비친다.
@@ -671,26 +785,6 @@ private enum PlatformArt {
             b.ctx.stroke(loop, with: .color(hx("#3A3F45")), style: StrokeStyle(lineWidth: CGFloat(3.4 * u), lineCap: .round, lineJoin: .round))
             b.line(b.px(ax, sf) + 0.2 * u, b.py(seat - 11.5 * u, sf), b.px(ax, sb), b.py(seat - 13.4 * u, sb), hx("#D9A163"), 3 * u, round: true)
             b.line(b.px(ax, sf) - 0.8 * u, b.py(seat - 12.3 * u, sf), b.px(ax, sb) - 0.8 * u, b.py(seat - 14.2 * u, sb), rgb(255, 240, 206, 0.7), 0.9)
-        }
-    }
-
-    /// 분리수거함 둘(뚜껑이 내려다보인다)
-    private static func bins(_ b: Brush) {
-        let u = b.u
-        let yFloor = b.y(floor)
-        let f = b.at(1.3)
-        let x = 246 * u, y = yFloor - 22 * u
-        let pair: [(Double, String)] = [(0, "#3F7FD0"), (13, "#8E959C")]
-        for bin in pair {
-            let bx = x + bin.0 * u
-            let c = RGB(hex: bin.1)
-            b.soft(2) { s in
-                s.oval(b.px(bx + 7.5 * u, 1.3), b.py(yFloor + 0.5 * u, 1.3), 8 * u * 1.3, 2.4 * u * 1.3, rgb(50, 38, 18, 0.34))
-            }
-            f.grad(b.round(bx, y, 11 * u, 22 * u, top: 1, bottom: 3 * u), bx, 0, bx + 11 * u, 0,
-                   [st(0, c.shade(0.72).color()), st(0.35, c.shade(1.08).color()), st(1, c.shade(0.62).color())])
-            f.oval(bx + 5.5 * u, y, 5.5 * u, 2.2 * u, c.shade(1.25).color())
-            f.oval(bx + 5.5 * u, y + 0.2 * u, 3.4 * u, 1.2 * u, rgb(15, 18, 24, 0.8))
         }
     }
 
@@ -826,36 +920,40 @@ private enum PlatformArt {
             let gx = Double(center.x), gy = Double(center.y)
             // 빛기둥
             let cone = b.poly([(gx - 40 * u, gy), (gx + 40 * u, gy), (gx + 120 * u, yTact), (gx - 120 * u, yTact)])
-            glow.grad(cone, 0, gy, 0, yTact, [st(0, rgb(255, 244, 214, night ? 0.20 : 0.16)), st(1, rgb(255, 244, 214, 0))])
+            glow.grad(cone, 0, gy, 0, yTact, [st(0, rgb(255, 244, 214, night ? 0.08 : 0.05)), st(1, rgb(255, 244, 214, 0))])
             // 바닥의 빛 웅덩이(납작한 타원)
             var flat = add
             flat.translateBy(x: CGFloat(gx), y: CGFloat(poolY))
             flat.scaleBy(x: 1, y: 0.3)
             flat.translateBy(x: CGFloat(-gx), y: CGFloat(-poolY))
-            let poolColor = night ? rgb(255, 190, 110, 0.4) : rgb(255, 232, 180, 0.36)
+            let poolColor = night ? rgb(255, 190, 110, 0.2) : rgb(255, 232, 180, 0.14)
             flat.fill(Path(b.box(gx - 100 * u, poolY - 100 * u, 200 * u, 200 * u)), with: .radialGradient(
                 Gradient(colors: [poolColor, poolColor.opacity(0)]), center: CGPoint(x: gx, y: poolY), startRadius: 0, endRadius: CGFloat(90 * u)))
             if night {
                 glow.ctx.fill(Path(area), with: .radialGradient(
-                    Gradient(stops: [st(0, rgb(255, 170, 70, 0.62)), st(0.45, rgb(240, 140, 50, 0.25)), st(1, rgb(240, 140, 50, 0))]),
+                    Gradient(stops: [st(0, rgb(255, 170, 70, 0.34)), st(0.45, rgb(240, 140, 50, 0.12)), st(1, rgb(240, 140, 50, 0))]),
                     center: CGPoint(x: gx, y: gy + 44 * u), startRadius: 2, endRadius: CGFloat(180 * u)))
-                glow.glow(gx, gy, from: 0, to: 46 * u, [st(0, rgb(255, 236, 190, 0.9)), st(1, rgb(255, 236, 190, 0))],
+                glow.glow(gx, gy, from: 0, to: 46 * u, [st(0, rgb(255, 236, 190, 0.5)), st(1, rgb(255, 236, 190, 0))],
                           in: b.box(gx - 70 * u, gy - 46 * u, 140 * u, 92 * u))
             } else {
                 // 낮에도 등 둘레로 따뜻한 빛이 번진다
                 glow.ctx.fill(Path(area), with: .radialGradient(
-                    Gradient(stops: [st(0, rgb(255, 214, 150, 0.30)), st(0.5, rgb(255, 200, 130, 0.10)), st(1, rgb(255, 200, 130, 0))]),
+                    Gradient(stops: [st(0, rgb(255, 214, 150, 0.07)), st(0.5, rgb(255, 200, 130, 0.02)), st(1, rgb(255, 200, 130, 0))]),
                     center: CGPoint(x: gx, y: gy + 36 * u), startRadius: 2, endRadius: CGFloat(170 * u)))
-                glow.glow(gx, gy, from: 0, to: 38 * u, [st(0, rgb(255, 240, 205, 0.75)), st(1, rgb(255, 240, 205, 0))],
+                glow.glow(gx, gy, from: 0, to: 38 * u, [st(0, rgb(255, 240, 205, 0.28)), st(1, rgb(255, 240, 205, 0))],
                           in: b.box(gx - 60 * u, gy - 38 * u, 120 * u, 76 * u))
             }
         }
         if night {
             glow.glow(b.px(64 * u, 1.07), b.py(b.y(0.47), 1.07), from: 4, to: 96 * u,
-                      [st(0, rgb(255, 244, 220, 0.5)), st(0.5, rgb(255, 230, 190, 0.14)), st(1, rgb(255, 230, 190, 0))], in: area)
+                      [st(0, rgb(255, 244, 220, 0.3)), st(0.5, rgb(255, 230, 190, 0.08)), st(1, rgb(255, 230, 190, 0))], in: area)
         }
+        // 자판기 불빛(밤에 더 또렷하다)
+        let machine = vendingGlow(b)
+        glow.glow(Double(machine.x), Double(machine.y), from: 4, to: 70 * u,
+                  [st(0, rgb(255, 236, 190, night ? 0.34 : 0.14)), st(1, rgb(255, 236, 190, 0))], in: area)
         // 전체를 따뜻하게 물들이고, 구석은 어둠으로 빠지며, 고운 입자를 얹는다
-        if !night { b.fill(Path(area), rgb(255, 200, 130, 0.10)) }
+        if !night { b.fill(Path(area), rgb(255, 200, 130, 0.06)) }
         b.ctx.fill(Path(area), with: .radialGradient(
             Gradient(colors: [rgb(40, 22, 8, 0), rgb(40, 22, 8, 0.34)]),
             center: CGPoint(x: b.vx, y: b.vy), startRadius: CGFloat(w * 0.3), endRadius: CGFloat(w * 0.85)))
@@ -1576,10 +1674,10 @@ private enum TrainArt {
         bench(b, korail: korail)
         // 따뜻한 실내등: 전체를 살짝 물들이고, 천장 등에서 빛이 번지고, 구석은 어둡게, 고운 입자
         let area = b.box(0, b.y(top), b.w, b.y(end) - b.y(top))
-        b.fill(Path(area), rgb(255, 206, 140, 0.10))
+        b.fill(Path(area), rgb(255, 206, 140, 0.06))
         var add = b.ctx
         add.blendMode = .plusLighter
-        b.on(add).vgrad(0, b.y(0.30), b.w, 90 * b.u, [st(0, rgb(255, 226, 170, 0.30)), st(1, rgb(255, 226, 170, 0))])
+        b.on(add).vgrad(0, b.y(0.30), b.w, 90 * b.u, [st(0, rgb(255, 226, 170, 0.14)), st(1, rgb(255, 226, 170, 0))])
         b.vgrad(0, b.y(cove), b.w, b.y(end) - b.y(cove), [st(0, rgb(255, 240, 214, 0.05)), st(0.55, .black.opacity(0)), st(1, rgb(30, 18, 10, 0.20))])
         b.ctx.fill(Path(area), with: .radialGradient(
             Gradient(colors: [rgb(40, 22, 8, 0), rgb(40, 22, 8, 0.26)]),
