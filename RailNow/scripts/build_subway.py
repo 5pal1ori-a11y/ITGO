@@ -2,7 +2,8 @@
 """korea-mcp(npm)의 data/subway.json(OpenStreetMap 기반, ODbL 1.0)을 읽어
 앱에서 쓰는 노선별 역 순서 파일(RailNow/Resources/subway.json)을 만든다.
 
-사용: python3 scripts/build_subway.py <korea-mcp/data/subway.json> RailNow/Resources/subway.json
+사용: python3 scripts/build_subway.py <korea-mcp/data/subway.json> RailNow/Resources/subway.json [osm_cities.json]
+세 번째 인자를 주면 서울 밖 도시철도(scripts/fetch_osm_cities.py 결과)도 함께 넣는다.
 """
 import collections
 import json
@@ -159,6 +160,10 @@ def main(src, dst):
             "segments": segs,
             "coords": coords,
         })
+    for l in lines:
+        l["city"] = "서울"
+    if len(sys.argv) > 3:
+        lines += cities(json.load(open(sys.argv[3], encoding="utf-8")), lines)
     out = {
         "attribution": "역·노선 자료 © OpenStreetMap contributors (ODbL 1.0), korea-mcp 가공본 기반",
         "generatedAt": d["generatedAt"],
@@ -169,6 +174,53 @@ def main(src, dst):
         print(l["id"], l["name"], l["color"])
         for s in l["segments"]:
             print("   ", len(s), " ".join(s))
+
+
+# 서울 밖 도시철도: (도시, OSM 노선 key) → (앱 id, 이름, 짧은 표시, 색)
+CITY_LINES = {
+    ("대전", "1"): ("daejeon1", "대전 1호선", "1", "#007448"),
+    ("부산", "1"): ("busan1", "부산 1호선", "1", "#F06A00"),
+    ("부산", "2"): ("busan2", "부산 2호선", "2", "#81BF48"),
+    ("부산", "3"): ("busan3", "부산 3호선", "3", "#BB8C00"),
+    ("부산", "4"): ("busan4", "부산 4호선", "4", "#217DCB"),
+    ("부산", "BGL"): ("busan-gimhae", "부산김해경전철", "김해", "#8652A1"),
+    ("대구", "1"): ("daegu1", "대구 1호선", "1", "#D93F5C"),
+    ("대구", "2"): ("daegu2", "대구 2호선", "2", "#00AA80"),
+    ("대구", "3"): ("daegu3", "대구 3호선", "3", "#FFB100"),
+    ("광주", "1"): ("gwangju1", "광주 1호선", "1", "#009088"),
+}
+
+
+def cities(src, seoul_lines):
+    """OSM 정차역 순서를 노선으로 바꾼다. 다른 도시에도 있는 역 이름(예: 시청)은 '시청(부산)'처럼 도시를 붙인다."""
+    names_by_city = collections.defaultdict(set)
+    for l in seoul_lines:
+        for sg in l["segments"]:
+            names_by_city["서울"].update(sg)
+    picked = []
+    for city, ls in src["cities"].items():
+        for l in ls:
+            spec = CITY_LINES.get((city, l["key"]))
+            if not spec:
+                continue   # 목록에 없는 노선(공사 중 등)은 넣지 않는다
+            picked.append((city, spec, l))
+            names_by_city[city].update(s["name"] for s in l["stops"])
+    out = []
+    for city, (lid, name, short, colour), l in picked:
+        def fix(n):
+            clash = any(n in names for c, names in names_by_city.items() if c != city)
+            return f"{n}({city})" if clash else n
+        seg = []
+        coords = {}
+        for st in l["stops"]:
+            n = fix(st["name"])
+            if seg and seg[-1] == n:
+                continue
+            seg.append(n)
+            coords[n] = [st["lat"], st["lon"]]
+        out.append({"id": lid, "name": name, "short": short, "color": colour, "live": None, "loop": False,
+                    "segments": [seg], "coords": coords, "city": city})
+    return out
 
 
 if __name__ == "__main__":

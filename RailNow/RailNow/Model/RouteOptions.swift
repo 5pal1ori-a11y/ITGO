@@ -20,7 +20,10 @@ struct RouteOption: Identifiable {
 
     var start: String { plan.legs.first?.from ?? "" }
     var totalMinutes: Int { plan.totalMinutes + walkMinutes }
-    var fareText: String { "\(fare.formatted())원" }
+    /// 요금 계산은 수도권 기준이라, 다른 도시 노선이 끼면 금액을 보여 주지 않는다.
+    var fareText: String {
+        plan.legs.allSatisfy({ $0.line.cityName == "서울" }) ? "\(fare.formatted())원" : "도시 요금"
+    }
 
 }
 

@@ -187,7 +187,19 @@ final class TrainStore: ObservableObject {
     @Published var tab: AppTab = .home
     @Published var transportMode: TransportMode = .routes
     @Published var routeRequest: RouteRequest?
-    @Published var selectedLineID: String = "2"
+    @Published var selectedLineID: String = "2" {
+        didSet { UserDefaults.standard.set(selectedLineID, forKey: "selectedLine.v1") }
+    }
+    /// 지하철 화면에서 보는 도시
+    @Published var city: String = UserDefaults.standard.string(forKey: "city.v1") ?? "서울" {
+        didSet {
+            UserDefaults.standard.set(city, forKey: "city.v1")
+            // 도시를 바꾸면 그 도시의 첫 노선으로
+            if catalog.line(selectedLineID)?.cityName != city, let first = catalog.lines(in: city).first {
+                selectedLineID = first.id
+            }
+        }
+    }
     @Published var focusedRailID: String?
     /// 탑승 안내 화면을 띄울지
     @Published var showGuide = false
@@ -208,6 +220,13 @@ final class TrainStore: ObservableObject {
     init(settings: AppSettings) {
         self.settings = settings
         rail = RailCatalog.previewTrains(day: Date())
+        // 지난번에 보던 노선을 다시 연다(도시와 맞지 않으면 그 도시의 첫 노선)
+        if let saved = UserDefaults.standard.string(forKey: "selectedLine.v1"), catalog.lines.contains(where: { $0.id == saved }) {
+            selectedLineID = saved
+        }
+        if catalog.line(selectedLineID)?.cityName != city, let first = catalog.lines(in: city).first {
+            selectedLineID = first.id
+        }
         #if DEBUG
         // 시뮬레이터 스크린샷용 실행 인자: -screenshotTab map|subway|rail|settings -screenshotLine 1 -screenshotSheet rail
         let args = UserDefaults.standard
@@ -218,6 +237,7 @@ final class TrainStore: ObservableObject {
         case "settings": tab = .settings
         default: break
         }
+        if let c = args.string(forKey: "screenshotCity") { city = c }
         if let line = args.string(forKey: "screenshotLine") { selectedLineID = line }
         if args.string(forKey: "screenshotSheet") == "rail" {
             let now = Date()

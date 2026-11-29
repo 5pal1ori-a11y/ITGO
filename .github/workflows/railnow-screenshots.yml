@@ -71,6 +71,8 @@ jobs:
             shoot 4-rail -screenshotTab rail
             if [ "$MODE" = light ]; then
               shoot 7-lines -screenshotTab subway -screenshotLine 2 -screenshotSheet lines
+              shoot 19-busan -screenshotTab subway -screenshotCity 부산 -screenshotLine busan1
+              shoot 20-daejeon -screenshotTab subway -screenshotCity 대전 -screenshotLine daejeon1
               # 설정 탭이 하얗게 나오던 원인 확인용: 앱 로그와 충돌 기록을 남긴다
               xcrun simctl spawn "$UDID" log show --last 40s --style compact --predicate 'process == "RailNow"' > shots/settings-log.txt 2>&1 || true
               ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i railnow > shots/crash-list.txt || true

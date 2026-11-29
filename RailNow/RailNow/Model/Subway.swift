@@ -12,6 +12,10 @@ struct SubwayLine: Identifiable, Decodable, Hashable {
     let segments: [[String]]
     /// 역 이름 → [위도, 경도]. 노선도 지도에 쓴다.
     let coords: [String: [Double]]
+    /// 도시(서울·부산·대구·대전·광주). 예전 자료에는 없어서 비면 서울로 본다.
+    let city: String?
+
+    var cityName: String { city ?? "서울" }
 
     func segmentTitle(_ index: Int) -> String {
         let s = segments[index]
@@ -48,6 +52,21 @@ final class SubwayCatalog {
 
     func line(_ id: String) -> SubwayLine? {
         byID[id] ?? lines.first
+    }
+
+    /// 노선이 있는 도시(서울 먼저, 나머지는 노선이 많은 순)
+    var cities: [String] {
+        var count: [String: Int] = [:]
+        for l in lines { count[l.cityName, default: 0] += 1 }
+        return count.keys.sorted { a, b in
+            if a == "서울" { return true }
+            if b == "서울" { return false }
+            return (count[a] ?? 0, b) > (count[b] ?? 0, a)
+        }
+    }
+
+    func lines(in city: String) -> [SubwayLine] {
+        lines.filter { $0.cityName == city }
     }
 }
 

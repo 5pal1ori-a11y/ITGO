@@ -71,6 +71,7 @@ struct SubwayView: View {
                 .presentationDragIndicator(.visible)
         case .lines:
             LinePickerSheet { id in
+                if let picked = store.catalog.lines.first(where: { $0.id == id }) { store.city = picked.cityName }
                 store.selectedLineID = id
                 sheet = nil
             }
@@ -102,6 +103,7 @@ struct SubwayView: View {
             sheet = nil
             return
         }
+        store.city = target.cityName
         store.selectedLineID = target.id
         segment = spot.segment
         sheet = .station(segment: spot.segment, index: spot.index)
@@ -113,10 +115,23 @@ struct SubwayView: View {
         let count = store.subway[line.id]?.count ?? 0
 
         return VStack(alignment: .leading, spacing: 12) {
+            // 도시 고르기: 서울 · 부산 · 대구 · 대전 · 광주
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 18) {
+                    ForEach(store.catalog.cities, id: \.self) { c in
+                        Chip(title: c, selected: c == line.cityName) {
+                            withAnimation(.easeOut(duration: 0.2)) { store.city = c }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .padding(.top, -6)
+
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 4) {
-                        ForEach(store.catalog.lines) { item in
+                        ForEach(store.catalog.lines(in: line.cityName)) { item in
                             lineChip(item, on: item.id == line.id)
                                 .id(item.id)
                         }
@@ -507,6 +522,7 @@ struct LinePickerSheet: View {
     @Environment(\.dismiss) private var dismiss
     let onPick: (String) -> Void
     @State private var query = ""
+    @State private var pickerCity = "서울"
 
     private func matches(_ line: SubwayLine) -> Bool {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -546,14 +562,35 @@ struct LinePickerSheet: View {
                 .background(Palette.raised, in: RoundedRectangle(cornerRadius: Radius.medium, style: .continuous))
                 .padding(.horizontal, 16)
 
-                let numbered = store.catalog.lines.filter { $0.short.count == 1 && $0.short.first?.isNumber == true && matches($0) }
-                let others = store.catalog.lines.filter { !($0.short.count == 1 && $0.short.first?.isNumber == true) && matches($0) }
-                if !numbered.isEmpty { pickerSection("수도권 전철", numbered) }
-                if !others.isEmpty { pickerSection("광역·경전철", others) }
+                // 도시 고르기
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 18) {
+                        ForEach(store.catalog.cities, id: \.self) { c in
+                            Chip(title: c, selected: c == pickerCity) { pickerCity = c }
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                }
+                .padding(.top, 4)
+
+                // 검색어가 있으면 모든 도시에서 찾는다
+                let pool = query.trimmingCharacters(in: .whitespaces).isEmpty ? store.catalog.lines(in: pickerCity) : store.catalog.lines
+                if pickerCity == "서울" && query.trimmingCharacters(in: .whitespaces).isEmpty {
+                    let numbered = pool.filter { $0.short.count == 1 && $0.short.first?.isNumber == true && matches($0) }
+                    let others = pool.filter { !($0.short.count == 1 && $0.short.first?.isNumber == true) && matches($0) }
+                    if !numbered.isEmpty { pickerSection("수도권 전철", numbered) }
+                    if !others.isEmpty { pickerSection("광역·경전철", others) }
+                } else {
+                    let found = pool.filter { matches($0) }
+                    ForEach(store.catalog.cities.filter { c in found.contains { $0.cityName == c } }, id: \.self) { c in
+                        pickerSection(c == "서울" ? "서울·수도권" : "\(c) 도시철도", found.filter { $0.cityName == c })
+                    }
+                }
                 Color.clear.frame(height: 30)
             }
         }
         .background(Palette.surface.ignoresSafeArea())
+        .onAppear { pickerCity = store.city }
     }
 
     /// 노선 설명: 처음–끝 역, 실시간이 없으면 덧붙인다
