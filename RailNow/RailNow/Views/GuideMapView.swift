@@ -448,6 +448,26 @@ struct GuidanceView: View {
     private var ridingPanel: some View {
         let target = guide.target
         return VStack(spacing: 0) {
+            // 지하철역 모티브: 기다릴 때는 승강장, 타고 가는 중에는 열차 안
+            if !overview, let current = guide.current {
+                let line = (guide.phase == .waiting ? guide.currentLeg?.line : nil) ?? current.line
+                Group {
+                    switch guide.step {
+                    case .waiting, .transfer:
+                        PlatformScene(line: line, station: current.name, next: guide.next?.name,
+                                      arriving: guide.incoming.map { $0.stops < 1 ? 1 - $0.stops : 0 } ?? 0)
+                    case .riding, .alightSoon:
+                        TrainInteriorScene(line: line, current: current.name, next: guide.next?.name)
+                    default:
+                        EmptyView()
+                    }
+                }
+                .frame(height: guide.step == .walking || guide.step == .finished ? 0 : 112)
+                .padding(.horizontal, 16)
+                .padding(.top, guide.step == .walking || guide.step == .finished ? 0 : 12)
+                .transition(.opacity)
+                .animation(.easeInOut(duration: 0.3), value: guide.step)
+            }
             HStack(spacing: 0) {
                 stat(value: "\(guide.minutesLeft)", unit: "분", label: "남은 시간")
                 Rectangle().fill(Palette.hairline).frame(width: 0.5, height: 34)
