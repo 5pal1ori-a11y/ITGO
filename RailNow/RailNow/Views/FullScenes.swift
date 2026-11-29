@@ -148,8 +148,8 @@ private struct Pen {
         ctx.fill(path, with: .linearGradient(Gradient(stops: stops), startPoint: cam.p(a), endPoint: cam.p(b)))
     }
 
-    /// 모서리를 둥글린 다각형을 길에 더한다(rm: 미터 단위 반지름, 변 길이의 30%를 넘지 않는다)
-    func addRounded(_ pts: [V3], _ rm: Double, into path: inout Path) {
+    /// 모서리를 둥글린 다각형을 길에 더한다(rm: 미터 단위 반지름, 가장 짧은 변의 cap 비율을 넘지 않는다)
+    func addRounded(_ pts: [V3], _ rm: Double, cap: Double = 0.3, into path: inout Path) {
         let q = pts.map { cam.p($0) }
         let n = q.count
         guard n >= 3 else { return }
@@ -163,7 +163,7 @@ private struct Pen {
             minSide = min(minSide, (dx * dx + dy * dy).squareRoot())
             zr = min(zr, pts[i].z)
         }
-        let r = CGFloat(min(cam.f * rm / max(zr, 0.6), minSide * 0.3))
+        let r = CGFloat(min(cam.f * rm / max(zr, 0.6), minSide * cap))
         let start = CGPoint(x: (q[n - 1].x + q[0].x) / 2, y: (q[n - 1].y + q[0].y) / 2)
         path.move(to: start)
         for i in 0..<n {
@@ -175,9 +175,9 @@ private struct Pen {
         path.closeSubpath()
     }
 
-    func rounded(_ pts: [V3], _ rm: Double) -> Path {
+    func rounded(_ pts: [V3], _ rm: Double, cap: Double = 0.3) -> Path {
         var p = Path()
-        addRounded(pts, rm, into: &p)
+        addRounded(pts, rm, cap: cap, into: &p)
         return p
     }
 
@@ -209,7 +209,7 @@ private struct Pen {
         let q = pts.map { cam.p($0) }
         var z = Double.greatestFiniteMagnitude
         for v in pts { z = min(z, v.z) }
-        let lw = max(1.2, cam.f * radius * 2 / z)
+        let lw = max(1.6, cam.f * radius * 3.2 / z)
         var path = Path()
         path.move(to: q[0])
         if q.count > 2 {
@@ -252,6 +252,123 @@ private struct LCG {
     mutating func next() -> Double {
         s = (s &* 1103515245 &+ 12345) & 0x7fffffff
         return Double(s) / Double(0x7fffffff)
+    }
+}
+
+/// 작은 승객과 고양이. 카메라를 마주 보는 납작한 그림(거리 z에서 f/z 배율)으로 그린다.
+private enum Folk {
+    enum Pose {
+        case seated(side: Double)   // 긴 의자에 앉아 다리를 통로 쪽으로
+        case bench                  // 승강장 의자에 앉음
+        case standing
+    }
+
+    private static func oval(_ c: CGPoint, _ rx: Double, _ ry: Double) -> Path {
+        Path(ellipseIn: CGRect(x: Double(c.x) - rx, y: Double(c.y) - ry, width: rx * 2, height: ry * 2))
+    }
+
+    /// x: 몸 가운데, base: 앉거나 선 바닥 높이
+    static func person(_ pen: Pen, x: Double, base: Double, z: Double, pose: Pose, body: RGB, hair: RGB,
+                       phase k: Double, time t: Double, bob amp: Double) {
+        let cam = pen.cam
+        let ctx = pen.ctx
+        let u = cam.f / z
+        let bob = sin(t * 2.1 + k * 1.9) * amp
+        func pt(_ dx: Double, _ y: Double) -> CGPoint { cam.p(V3(x + dx, base + y + bob, z)) }
+        var look = 0.0
+        var bodyY = 0.3
+        ctx.fill(oval(cam.p(V3(x, base + 0.01, z)), u * 0.2, u * 0.045), with: .color(Color(hex: "#3C283C").opacity(0.18)))
+        let pants = body.shade(0.72).color()
+        switch pose {
+        case .seated(let s):
+            look = -s
+            for o in [-0.05, 0.07] {
+                var leg = Path()
+                leg.move(to: pt(-s * 0.02, 0.04))
+                leg.addLine(to: cam.p(V3(x - s * 0.26, base + 0.01, z + o)))
+                leg.addLine(to: cam.p(V3(x - s * 0.27, base - 0.26, z + o)))
+                ctx.stroke(leg, with: .color(pants), style: StrokeStyle(lineWidth: CGFloat(u * 0.11), lineCap: .round, lineJoin: .round))
+                ctx.fill(oval(cam.p(V3(x - s * 0.3, base - 0.33, z + o)), u * 0.085, u * 0.05), with: .color(.white))
+            }
+        case .standing:
+            look = -1
+            bodyY = 0.82
+            for o in [-0.07, 0.07] {
+                var leg = Path()
+                leg.move(to: pt(o, 0.5))
+                leg.addLine(to: cam.p(V3(x + o, base + 0.06, z)))
+                ctx.stroke(leg, with: .color(pants), style: StrokeStyle(lineWidth: CGFloat(u * 0.11), lineCap: .round))
+                ctx.fill(oval(cam.p(V3(x + o - 0.02, base + 0.04, z)), u * 0.09, u * 0.05), with: .color(.white))
+            }
+        case .bench:
+            look = -1
+        }
+        // 몸
+        let bc = pt(0, bodyY)
+        ctx.fill(oval(bc, u * 0.19, u * 0.29), with: .color(body.color()))
+        let shine = CGPoint(x: Double(bc.x) + look * u * 0.05, y: Double(bc.y) - u * 0.08)
+        ctx.fill(oval(shine, u * 0.07, u * 0.12), with: .color(.white.opacity(0.22)))
+        // 머리와 머리카락
+        let hc = pt(look * 0.02, bodyY + 0.43)
+        let hr = u * 0.165
+        let hx = Double(hc.x), hy = Double(hc.y)
+        ctx.fill(oval(hc, hr, hr), with: .color(Color(hex: "#FFE3CC")))
+        var cap = Path()
+        cap.move(to: CGPoint(x: hx - hr * 1.03, y: hy - hr * 0.06))
+        cap.addCurve(to: CGPoint(x: hx + hr * 1.03, y: hy - hr * 0.06),
+                     control1: CGPoint(x: hx - hr * 1.03, y: hy - hr * 1.42), control2: CGPoint(x: hx + hr * 1.03, y: hy - hr * 1.42))
+        cap.addQuadCurve(to: CGPoint(x: hx - hr * 1.03, y: hy - hr * 0.06), control: CGPoint(x: hx, y: hy - hr * 0.35))
+        ctx.fill(cap, with: .color(hair.color()))
+        // 얼굴: 가끔 깜빡이는 눈 · 볼 · 웃는 입
+        let fx = hx + look * hr * 0.22
+        let blink = sin(t * 0.9 + k * 2.3) > 0.985 ? 0.15 : 1.0
+        let ink = Color(hex: "#3B2E3A")
+        for e in [-0.36, 0.36] {
+            ctx.fill(oval(CGPoint(x: fx + e * hr, y: hy + hr * 0.12), hr * 0.09, hr * 0.12 * blink), with: .color(ink))
+        }
+        for e in [-0.62, 0.62] {
+            ctx.fill(oval(CGPoint(x: fx + e * hr, y: hy + hr * 0.38), hr * 0.16, hr * 0.1), with: .color(Color(hex: "#FF8296").opacity(0.55)))
+        }
+        var smile = Path()
+        smile.move(to: CGPoint(x: fx - hr * 0.14, y: hy + hr * 0.37))
+        smile.addQuadCurve(to: CGPoint(x: fx + hr * 0.14, y: hy + hr * 0.37), control: CGPoint(x: fx, y: hy + hr * 0.56))
+        ctx.stroke(smile, with: .color(ink), style: StrokeStyle(lineWidth: CGFloat(max(0.7, hr * 0.07)), lineCap: .round))
+    }
+
+    /// 의자에 앉아 숨 쉬는 고양이(꼬리가 살랑거린다)
+    static func cat(_ pen: Pen, x: Double, base: Double, z: Double, side s: Double, phase k: Double, time t: Double) {
+        let cam = pen.cam
+        let ctx = pen.ctx
+        let u = cam.f / z
+        let fur = Color(hex: "#FFF3E0")
+        let ear = Color(hex: "#FFD9A8")
+        ctx.fill(oval(cam.p(V3(x, base + 0.01, z)), u * 0.2, u * 0.04), with: .color(Color(hex: "#3C283C").opacity(0.18)))
+        var tail = Path()
+        tail.move(to: cam.p(V3(x + s * 0.17, base + 0.1, z)))
+        tail.addQuadCurve(to: cam.p(V3(x + s * 0.24, base + 0.4, z)), control: cam.p(V3(x + s * 0.3, base + 0.24 + sin(t * 2 + k) * 0.03, z)))
+        ctx.stroke(tail, with: .color(ear), style: StrokeStyle(lineWidth: CGFloat(u * 0.05), lineCap: .round))
+        let breathe = 1 + sin(t * 1.6 + k) * 0.02
+        ctx.fill(oval(cam.p(V3(x, base + 0.14, z)), u * 0.2, u * 0.14 * breathe), with: .color(fur))
+        let hc = cam.p(V3(x - s * 0.12, base + 0.3, z))
+        let hr = u * 0.11
+        let hx = Double(hc.x), hy = Double(hc.y)
+        for e in [-1.0, 1.0] {
+            var tri = Path()
+            tri.move(to: CGPoint(x: hx + e * hr * 0.95, y: hy - hr * 0.2))
+            tri.addLine(to: CGPoint(x: hx + e * hr * 0.75, y: hy - hr * 1.35))
+            tri.addLine(to: CGPoint(x: hx + e * hr * 0.15, y: hy - hr * 0.8))
+            tri.closeSubpath()
+            ctx.fill(tri, with: .color(ear))
+        }
+        ctx.fill(oval(hc, hr, hr), with: .color(fur))
+        let ink = Color(hex: "#5A463F")
+        for e in [-0.4, 0.4] {
+            var eye = Path()
+            eye.move(to: CGPoint(x: hx + e * hr - hr * 0.15, y: hy + hr * 0.02))
+            eye.addQuadCurve(to: CGPoint(x: hx + e * hr + hr * 0.15, y: hy + hr * 0.02), control: CGPoint(x: hx + e * hr, y: hy - hr * 0.16))
+            ctx.stroke(eye, with: .color(ink), style: StrokeStyle(lineWidth: CGFloat(max(0.7, hr * 0.1)), lineCap: .round))
+        }
+        ctx.fill(oval(CGPoint(x: hx, y: hy + hr * 0.32), hr * 0.09, hr * 0.09), with: .color(Color(hex: "#FF9FB0")))
     }
 }
 
@@ -360,11 +477,8 @@ private enum PlatformArt {
             n += 1
         }
         pen.fill(wx(fw + 0.03, 2.5, 2.75, z0, zf), tint, z: 6)
-        // 선로 바닥 · 침목 · 레일
+        // 선로 바닥 · 레일
         pen.fill(fy(-1.15, psd - 0.2, fw, z0, zf), RGB(hex: "#262E70"), z: 6)
-        for z in stride(from: z0 + 0.2, to: zf, by: 0.7) {
-            pen.fill(fy(-1.13, -2.6, -4.9, z, z + 0.25), RGB(hex: "#4A5AB8"))
-        }
         for x in [-3.0, -4.45] {
             pen.fill(fy(-1.0, x, x + 0.08, z0, zf), RGB(hex: "#DCE6F8"), z: 4)
         }
@@ -440,6 +554,15 @@ private enum PlatformArt {
         }
     }
 
+    /// 열차를 기다리는 작은 사람들(살짝 까딱거린다)
+    static func people(_ ctx: GraphicsContext, size: CGSize, time t: Double) {
+        let pen = makePen(ctx, size)
+        Folk.person(pen, x: 2.05, base: 0.46, z: 11.6, pose: .bench, body: RGB(hex: "#B9A6FF"), hair: RGB(hex: "#2E2A3A"), phase: 4, time: t, bob: 0.006)
+        Folk.person(pen, x: -0.7, base: 0, z: 13, pose: .standing, body: RGB(hex: "#FFB86B"), hair: RGB(hex: "#6B4A3A"), phase: 0, time: t, bob: 0.006)
+        Folk.person(pen, x: -0.95, base: 0, z: 8.2, pose: .standing, body: RGB(hex: "#9AD0FF"), hair: RGB(hex: "#2E2A3A"), phase: 1, time: t, bob: 0.006)
+        Folk.person(pen, x: 0.9, base: 0, z: 6.4, pose: .standing, body: RGB(hex: "#FF9EC4"), hair: RGB(hex: "#4A3528"), phase: 2, time: t, bob: 0.006)
+    }
+
     /// 승강장 본체: 천장 조명 · 벽 · 바닥 · 점자 블록 · 스크린도어
     static func front(_ ctx: GraphicsContext, size: CGSize, tint: RGB) {
         let pen = makePen(ctx, size)
@@ -450,9 +573,6 @@ private enum PlatformArt {
 
         // 천장과 긴 조명
         pen.fill(fy(top, psd, wall, z0, zf), RGB(hex: "#FFFFFF"), z: 4)
-        for z in stride(from: 1.0, to: zf, by: 0.6) {
-            pen.line(V3(psd, top, z), V3(wall, top, z), pen.tone(RGB(hex: "#F1E6D8"), z), 1)
-        }
         // 실제 승강장처럼 띄엄띄엄 놓인 형광등(두 줄)
         var bars: [(x: Double, a: Double, b: Double)] = []
         for x in [-1.05, 0.95] {
@@ -475,10 +595,6 @@ private enum PlatformArt {
 
         // 벽: 판 이음 · 노선색 띠 · 역명판 · 의자
         pen.fill(wx(wall, 0, top, z0, zf), RGB(hex: "#FFF8EC"), z: 3)
-        for z in stride(from: z0 + 0.4, to: zf, by: 1.2) {
-            pen.line(V3(wall, 0, z), V3(wall, top, z), pen.tone(RGB(hex: "#F3E6D3"), z), 1)
-        }
-        pen.line(V3(wall, 1.2, z0), V3(wall, 1.2, zf), .black.opacity(0.06), 1)
         // 바닥 쪽과 천장 쪽으로 은은한 그늘
         let low = Color(hex: "#BE9678")
         pen.fill(wx(wall, 0, 1.2, z0, zf), from: V3(wall, 1.2, 2), to: V3(wall, 0, 2), [st(0, low.opacity(0)), st(1, low.opacity(0.10))])
@@ -514,14 +630,8 @@ private enum PlatformArt {
             }
         }
 
-        // 바닥: 돌판 이음 · 조명 비침
+        // 바닥: 조명 비침
         pen.fill(fy(0, psd, wall, z0, zf), RGB(hex: "#F3EADF"), z: 3)
-        for z in stride(from: z0 + 0.3, to: zf, by: 0.6) {
-            pen.line(V3(psd, 0, z), V3(wall, 0, z), pen.tone(RGB(hex: "#E6D9C8"), z), 1)
-        }
-        for x in [-0.9, 0.1, 1.1] {
-            pen.line(V3(x, 0, z0), V3(x, 0, zf), .black.opacity(0.05), 1)
-        }
         ctx.drawLayer { layer in
             layer.addFilter(.blur(radius: 10))
             let glow = pen.on(layer)
@@ -536,10 +646,10 @@ private enum PlatformArt {
         // 노란 점자 블록
         pen.fill(fy(0.002, psd + 0.35, psd + 0.65, z0, zf), RGB(hex: "#FFD34D"), z: 3)
         let dot = RGB(hex: "#F2B705")
-        for z in stride(from: z0 + 0.05, to: 14.0, by: 0.1) {
-            let r = max(0.4, cam.f * 0.012 / z)
+        for z in stride(from: z0 + 0.1, to: 12.0, by: 0.2) {
+            let r = max(0.5, cam.f * 0.028 / z)
             let color = pen.tone(dot, z)
-            for x in stride(from: psd + 0.39, to: psd + 0.63, by: 0.06) {
+            for x in stride(from: psd + 0.42, to: psd + 0.62, by: 0.1) {
                 let p = cam.p(V3(x, 0.003, z))
                 let dotRect = CGRect(x: Double(p.x) - r, y: Double(p.y) - r, width: r * 2, height: r * 2)
                 ctx.fill(Path(ellipseIn: dotRect), with: .color(color))
@@ -646,6 +756,12 @@ struct PlatformFullScene: View {
                     }
                 }
                 PlatformLayer(kind: .front, hex: line.color, size: size).equatable()
+                TimelineView(.animation(minimumInterval: 1.0 / 20, paused: false)) { context in
+                    let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1000)
+                    Canvas { ctx, size in
+                        PlatformArt.people(ctx, size: size, time: t)
+                    }
+                }
                 TimelineView(.periodic(from: .now, by: 0.5)) { context in
                     let blink = Int(context.date.timeIntervalSinceReferenceDate * 2) % 2 == 0
                     LEDPanel {
@@ -806,7 +922,7 @@ private enum TrainArt {
     }()
 
     static func makePen(_ ctx: GraphicsContext, _ size: CGSize) -> Pen {
-        Pen(ctx: ctx, cam: Cam(size: size, eye: eye, fov: fov), size: size, fog: fog, fogDiv: 34, fogMax: 0.38)
+        Pen(ctx: ctx, cam: Cam(size: size, eye: eye, fov: fov), size: size, fog: fog, fogDiv: 46, fogMax: 0.26)
     }
 
     /// 매달린 LED 안내판이 놓일 자리
@@ -983,7 +1099,7 @@ private enum TrainArt {
     }
 
     static func radius(_ win: Win) -> Double {
-        win.door ? 0.05 : 0.1
+        win.door ? 0.1 : 0.17
     }
 
     static func interior(_ ctx: GraphicsContext, size: CGSize, tint: RGB, korail: Bool) {
@@ -1020,8 +1136,7 @@ private enum TrainArt {
                      [st(0, Color(hex: "#FFFFFF")), st(0.5, Color(hex: "#FFFBF4")), st(1, Color(hex: "#FBEFE0"))])
         }
         pen.fill(fy(2.22, -0.78, 0.78, z0, zEnd), RGB(hex: "#FFFFFF"), z: 3)
-        let panel = RGB(hex: "#F3F6FA")
-        pen.fill(fy(2.2, -0.3, 0.3, z0, zEnd), panel, z: 3)
+        pen.fill(fy(2.2, -0.3, 0.3, z0, zEnd), RGB(hex: "#F3F6FA"), z: 3)
         if !korail {
             // 천장을 따라 달리는 노선색 줄
             let trim = tint.mix(RGB(hex: "#FFFFFF"), 0.3)
@@ -1029,15 +1144,15 @@ private enum TrainArt {
                 pen.fill(fy(2.215, s * 0.43, s * 0.47, z0, zEnd), trim, z: 3)
             }
         }
-        // 에어컨 그릴(어두운 살)
-        pen.fill(fy(2.195, -0.13, 0.13, z0, zEnd - 0.3), RGB(hex: "#B8C6D8"), z: 3)
-        let slat = RGB(hex: "#E4ECF5")
-        for z in stride(from: z0 + 0.1, to: 9.0, by: 0.09) {
-            pen.line(V3(-0.13, 2.195, z), V3(0.13, 2.195, z), pen.tone(slat, z, 0.9), max(0.5, pen.cam.f * 0.014 / z))
+        // 에어컨: 가는 살 대신 통통한 둥근 틈
+        var slots = Path()
+        var inner = Path()
+        for z in stride(from: 1.4, to: zEnd - 0.9, by: 1.25) {
+            pen.addRounded(fy(2.195, -0.13, 0.13, z, z + 0.85), 0.08, cap: 0.45, into: &slots)
+            pen.addRounded(fy(2.194, -0.07, 0.07, z + 0.14, z + 0.71), 0.04, cap: 0.45, into: &inner)
         }
-        for z in stride(from: 1.2, to: zEnd - 0.5, by: 2.2) {
-            pen.fill(fy(2.194, -0.3, 0.3, z, z + 0.12), panel)
-        }
+        pen.ctx.fill(slots, with: .color(Color(hex: "#C9D6E6")))
+        pen.ctx.fill(inner, with: .color(Color(hex: "#AFC0D6")))
         // 조명
         var strips: [(s: Double, a: Double, b: Double, x0: Double, x1: Double)] = []
         for s in [-1.0, 1.0] {
@@ -1158,9 +1273,9 @@ private enum TrainArt {
             pen.ctx.fill(pen.rounded(wx(x, 1.72, 1.93, a + 0.08, b - 0.08), 0.02), with: .color(pen.tone(RGB(hex: "#FFFFFF"), a)))
             pen.fill(wx(x, 1.81, 1.83, a + 0.2, b - 0.2), tint)
             let lineColor = pen.tone(tint, a)
-            for z in stride(from: a + 0.25, to: b - 0.2, by: 0.14) {
+            for z in stride(from: a + 0.3, to: b - 0.25, by: 0.24) {
                 let p = cam.p(V3(x, 1.82, z))
-                let r = max(0.8, cam.f * 0.018 / z)
+                let r = max(1, cam.f * 0.03 / z)
                 let dot = Path(ellipseIn: CGRect(x: Double(p.x) - r, y: Double(p.y) - r, width: r * 2, height: r * 2))
                 pen.ctx.fill(dot, with: .color(.white))
                 pen.ctx.stroke(dot, with: .color(lineColor), lineWidth: CGFloat(max(0.6, cam.f * 0.01 / a)))
@@ -1266,29 +1381,19 @@ private enum TrainArt {
         }
     }
 
-    /// 의자 위 선반(구멍 뚫린 스테인리스), 선반 그림자, 의자 밑 그늘, 바닥에 비친 의자 색
+    /// 의자 위 선반, 선반 그림자, 의자 밑 그늘, 바닥에 비친 의자 색
     private static func rack(_ pen: Pen, s: Double, korail: Bool) {
         let x = s * hw
-        let cam = pen.cam
-        var holes = Path()
         for seg in segs where seg.kind != .door {
             let a = max(seg.a + 0.1, z0)
             let b = seg.b - 0.1
             pen.fill(fy(1.78, x, s * 1.14, a, b), RGB(hex: "#E3EAF2"), z: max(a, 2))
-            for z in stride(from: a + 0.06, to: min(b, 7.0), by: 0.09) {
-                let r = max(0.4, cam.f * 0.012 / z)
-                for xx in [1.2, 1.27, 1.34, 1.41] {
-                    let p = cam.p(V3(s * xx, 1.78, z))
-                    holes.addEllipse(in: CGRect(x: Double(p.x) - r, y: Double(p.y) - r * 0.5, width: r * 2, height: r))
-                }
-            }
             pen.fill(wx(s * 1.14, 1.755, 1.805, a, b), from: V3(s * 1.14, 1.805, 1), to: V3(s * 1.14, 1.755, 1),
                      [st(0, Color(hex: "#FFFFFF")), st(0.5, Color(hex: "#D5DEE8")), st(1, Color(hex: "#B5C0CE"))])
             let dark = Color(hex: "#AA826E")
             pen.fill(wx(x, 1.52, 1.77, a, b), from: V3(x, 1.77, 1.5), to: V3(x, 1.52, 1.5),
                      [st(0, dark.opacity(0.14)), st(1, dark.opacity(0))])
         }
-        pen.ctx.fill(holes, with: .color(Color(hex: "#8C9CB8").opacity(0.5)))
         pen.ctx.drawLayer { layer in
             layer.addFilter(.blur(radius: 7))
             pen.on(layer).fill(fy(0, s * 1.16, s * 0.9, z0, zEnd), color: Color(hex: "#966E64").opacity(0.22))
@@ -1324,8 +1429,8 @@ private enum TrainArt {
             }
             for i in stride(from: n - 1, through: 0, by: -1) {
                 let start = a + pad + Double(i) * sw
-                let end = start + sw - 0.01
-                if end < z0 + 0.02 { continue }
+                let end = start + sw
+                if end < z0 + 0.08 { continue }
                 var c = fabric
                 if seg.kind == .prio {
                     c = prio
@@ -1342,32 +1447,36 @@ private enum TrainArt {
         }
     }
 
-    /// 쿠션 하나: 둥근 등받이 · 통로 쪽이 밝은 앉는 면 · 둥근 앞 모서리 · 가까운 의자는 직물 점무늬
-    private static func seat(_ pen: Pen, s: Double, z0 a: Double, z1 b: Double, _ c: RGB) {
+    /// 쿠션 하나: 폭신하게 부푼 등받이와 앉는 면, 둥근 앞 모서리, 위에 맺힌 작은 윤기
+    private static func seat(_ pen: Pen, s: Double, z0 start: Double, z1 end: Double, _ c: RGB) {
+        let a = start + 0.018
+        let b = end - 0.018
+        guard b > a else { return }
         let top = c.mix(fog, pen.k(a))
-        let back = top.shade(0.95)
-        pen.fill(path: pen.rounded([V3(s * 1.455, 0.48, a), V3(s * 1.455, 0.48, b), V3(s * 1.49, 1.0, b), V3(s * 1.49, 1.0, a)], 0.045),
-                 from: V3(s * 1.455, 0.48, a), to: V3(s * 1.49, 1.0, a),
-                 [st(0, back.shade(0.82).color()), st(0.25, back.shade(0.98).color()), st(0.65, back.shade(1.1).color()), st(1, back.shade(0.96).color())])
-        pen.fill(path: pen.rounded([V3(s * 1.46, 0.455, a), V3(s * 1.46, 0.455, b), V3(s * 1.03, 0.44, b), V3(s * 1.03, 0.44, a)], 0.04),
-                 from: V3(s * 1.46, 0.455, a), to: V3(s * 1.03, 0.44, a),
-                 [st(0, top.shade(0.84).color()), st(0.3, top.shade(0.98).color()), st(0.78, top.shade(1.12).color()), st(1, top.shade(1.02).color())])
-        pen.fill(path: pen.rounded([V3(s * 1.03, 0.447, a), V3(s * 1.03, 0.447, b), V3(s * 1.06, 0.33, b), V3(s * 1.06, 0.33, a)], 0.015),
-                 from: V3(s * 1.03, 0.447, a), to: V3(s * 1.06, 0.33, a),
-                 [st(0, top.color()), st(0.4, top.shade(0.88).color()), st(1, top.shade(0.74).color())])
-        guard a < 4.2 else { return }
-        var dots = Path()
-        let r = max(0.35, pen.cam.f * 0.006 / a)
-        for u in stride(from: 0.12, to: 1.0, by: 0.2) {
-            for v in stride(from: 0.15, to: 1.0, by: 0.22) {
-                let z = a + (b - a) * v
-                let p = pen.cam.p(V3(s * (1.46 - 0.43 * u), 0.452, z))
-                dots.addEllipse(in: CGRect(x: Double(p.x) - r, y: Double(p.y) - r, width: r * 2, height: r * 2))
-                let q = pen.cam.p(V3(s * (1.458 + 0.03 * u), 0.52 + 0.46 * u, z))
-                dots.addEllipse(in: CGRect(x: Double(q.x) - r, y: Double(q.y) - r, width: r * 2, height: r * 2))
-            }
-        }
-        pen.ctx.fill(dots, with: .color(top.shade(1.35).color(0.55)))
+        let back = top.shade(0.97)
+        // 가까운 의자는 화면 밖으로 길게 뻗어서 둥글림을 줄인다
+        let near = a < 2.7
+        let cap = near ? 0.22 : 0.44
+        let rr = near ? 0.06 : 0.11
+        let edge = top.shade(0.8).color(0.7)
+        let edgeWidth = CGFloat(max(0.6, pen.cam.f * 0.008 / a))
+        let backShape = pen.rounded([V3(s * 1.44, 0.5, a), V3(s * 1.44, 0.5, b), V3(s * 1.49, 1.02, b), V3(s * 1.49, 1.02, a)], rr, cap: cap)
+        pen.fill(path: backShape, from: V3(s * 1.44, 0.5, a), to: V3(s * 1.49, 1.02, a),
+                 [st(0, back.shade(0.86).color()), st(0.3, back.color()), st(0.7, back.shade(1.1).color()), st(1, back.shade(0.98).color())])
+        if !near { pen.ctx.stroke(backShape, with: .color(edge), lineWidth: edgeWidth) }
+        let cushion = pen.rounded([V3(s * 1.45, 0.47, a), V3(s * 1.45, 0.47, b), V3(s * 1.0, 0.455, b), V3(s * 1.0, 0.455, a)], rr, cap: cap)
+        pen.fill(path: cushion, from: V3(s * 1.45, 0.47, a), to: V3(s * 1.0, 0.455, a),
+                 [st(0, top.shade(0.86).color()), st(0.3, top.color()), st(0.8, top.shade(1.12).color()), st(1, top.shade(1.04).color())])
+        if !near { pen.ctx.stroke(cushion, with: .color(edge), lineWidth: edgeWidth) }
+        pen.fill(path: pen.rounded([V3(s * 1.0, 0.462, a), V3(s * 1.0, 0.462, b), V3(s * 1.04, 0.33, b), V3(s * 1.04, 0.33, a)], 0.03),
+                 from: V3(s * 1.0, 0.462, a), to: V3(s * 1.04, 0.33, a),
+                 [st(0, top.shade(1.04).color()), st(0.5, top.shade(0.9).color()), st(1, top.shade(0.78).color())])
+        guard a < 8 else { return }
+        let p = pen.cam.p(V3(s * 1.12, 0.468, a + (b - a) * 0.42))
+        let rx = max(1.5, pen.cam.f * 0.05 / a)
+        let ry = max(0.6, pen.cam.f * 0.015 / a)
+        pen.ctx.fill(Path(ellipseIn: CGRect(x: Double(p.x) - rx, y: Double(p.y) - ry, width: rx * 2, height: ry * 2)),
+                     with: .color(.white.opacity(0.35)))
     }
 
     /// 의자 끝판(서울: 스테인리스, 코레일: 흰색)과 선반까지 휘어 올라가는 봉, 문 쪽 짧은 가로 봉
@@ -1395,7 +1504,23 @@ private enum TrainArt {
         pen.pipe([V3(s * 1.46, 1.02, z), V3(s * 1.46, 1.02, z + dz * 0.5), V3(s * 1.46, 1.02, z + dz)], radius: 0.014)
     }
 
-    // MARK: 손잡이(흔들림)
+    // MARK: 승객과 손잡이(움직임)
+
+    /// 의자에 앉은 작은 승객들과 고양이. 열차가 흔들리면 같이 까딱거린다.
+    static func passengers(_ ctx: GraphicsContext, size: CGSize, time t: Double, speed: Double) {
+        let pen = makePen(ctx, size)
+        let amp = 0.01 * max(speed, 0.15)
+        let folks: [(s: Double, z: Double, body: String, hair: String)] = [
+            (-1, 11.2, "#FFB86B", "#6B4A3A"), (1, 9.9, "#9AD0FF", "#2E2A3A"), (-1, 6.4, "#FF9EC4", "#4A3528"),
+            (1, 5.3, "#B8E986", "#3A2E2A"), (-1, 5.4, "#B9A6FF", "#2E2A3A"),
+        ]
+        for (k, folk) in folks.enumerated() {
+            Folk.person(pen, x: folk.s * 1.2, base: 0.46, z: folk.z, pose: .seated(side: folk.s),
+                        body: RGB(hex: folk.body), hair: RGB(hex: folk.hair), phase: Double(k), time: t, bob: amp)
+        }
+        Folk.cat(pen, x: 1.22, base: 0.46, z: 6.7, side: 1, phase: 3, time: t)
+    }
+
 
     /// 손잡이 봉과 삼각 손잡이. 실제처럼 통로 방향을 바라본다. 서울: 왼쪽 빨강·오른쪽 노선색, 코레일: 밤색.
     static func handles(_ ctx: GraphicsContext, size: CGSize, time t: Double, speed: Double, tint: RGB, korail: Bool) {
@@ -1416,7 +1541,7 @@ private enum TrainArt {
                 ctx.stroke(arm, with: .color(pen.tone(bracket, z)),
                            style: StrokeStyle(lineWidth: CGFloat(max(1.2, cam.f * 0.04 / z)), lineCap: .round))
             }
-            pen.fill(wx(x, y - 0.017, y + 0.017, z0, zEnd - 0.3), from: V3(x, y + 0.017, 1), to: V3(x, y - 0.017, 1),
+            pen.fill(wx(x, y - 0.026, y + 0.026, z0, zEnd - 0.3), from: V3(x, y + 0.026, 1), to: V3(x, y - 0.026, 1),
                      [st(0, Color(hex: "#FFFFFF")), st(0.5, Color(hex: "#D5DEE8")), st(1, Color(hex: "#AEBBCB"))])
             let ring = s < 0 ? RGB(hex: "#FF6B6B") : tint.mix(RGB(hex: "#FFFFFF"), 0.12)
             for seg in segs.reversed() where seg.kind != .door {
@@ -1431,17 +1556,17 @@ private enum TrainArt {
                     let top = V3(x, y, z)
                     let mid = V3(x + dx * 0.2, y - 0.2, z + dx * 0.12)
                     let low = V3(x + dx * 0.28, y - 0.28, z + dx * 0.168)
-                    pen.line(top, mid, pen.tone(strap, z), max(1.2, unit * 0.03))
+                    pen.line(top, mid, pen.tone(strap, z), max(1.4, unit * 0.04))
                     pen.line(top, mid, pen.tone(strapEdge, z), max(0.4, unit * 0.006))
-                    pen.line(mid, low, pen.tone(cuff, z), max(1.8, unit * 0.042))
+                    pen.line(mid, low, pen.tone(cuff, z), max(2.2, unit * 0.06), round: true)
                     let apex = V3(x + dx * 0.275, y - 0.275, z + dx * 0.165)
-                    let baseX = x + dx * 0.4
-                    let baseZ = z + dx * 0.24
-                    let tri = pen.rounded([apex, V3(baseX + 0.075, y - 0.4, baseZ), V3(baseX - 0.075, y - 0.4, baseZ)], 0.03)
+                    let baseX = x + dx * 0.43
+                    let baseZ = z + dx * 0.258
+                    let tri = pen.rounded([apex, V3(baseX + 0.095, y - 0.43, baseZ), V3(baseX - 0.095, y - 0.43, baseZ)], 0.045)
                     ctx.stroke(tri, with: .color(pen.tone(c.shade(0.86), z)),
-                               style: StrokeStyle(lineWidth: CGFloat(max(2, unit * 0.034)), lineJoin: .round))
+                               style: StrokeStyle(lineWidth: CGFloat(max(2.2, unit * 0.036)), lineJoin: .round))
                     ctx.stroke(tri, with: .color(pen.tone(c.mix(RGB(hex: "#FFFFFF"), 0.3), z)),
-                               style: StrokeStyle(lineWidth: CGFloat(max(0.9, unit * 0.014)), lineJoin: .round))
+                               style: StrokeStyle(lineWidth: CGFloat(max(0.9, unit * 0.013)), lineJoin: .round))
                 }
             }
         }
@@ -1500,6 +1625,7 @@ struct TrainFullScene: View {
                     }
                     TrainInteriorLayer(hex: line.color, korail: korail, size: size).equatable()
                     Canvas { ctx, size in
+                        TrainArt.passengers(ctx, size: size, time: rel, speed: speed)
                         TrainArt.handles(ctx, size: size, time: rel, speed: speed, tint: RGB(hex: line.color), korail: korail)
                     }
                     TwinMonitor(current: current, next: next)
